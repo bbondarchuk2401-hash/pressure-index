@@ -26,7 +26,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 21:10</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 21:15</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -351,7 +351,7 @@ async function loadChart(c){if($('v-chart').hidden)return;initChart();const j=aw
  chLen=l.length;const k=c+st.tf;if(chKey!==k){chKey=k;fitCh()}
 CH.priceScale('right').applyOptions({autoScale:true});
  drawWalls()}
-function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{if(!__err.length)$('dbg').textContent=`перевірка: монета ${st.coin}, рівнів ${ws.length}, ліній на графіку ${WL.length}, графік ${CS?'є':'нема'}`};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
+function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
 /* вкладки */
 const VIEWS=['home','chart','etf'];
