@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Індекс тиску</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1016;--card:#141a23;--ln:#222b37;--ink:#e6edf3;--mut:#8592a3;--g:#2ec27e;--r:#e5534b;--a:#f2a93b;--v:#a78bfa}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1400px;margin:0 auto;padding:12px 16px 40px}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px}
+h2{font-size:12px;color:var(--mut);margin:0 0 10px;font-weight:600}
+.mut{color:var(--mut)}.g{color:var(--g)}.r{color:var(--r)}.sm{font-size:12px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--v);outline-offset:2px}
+</style></head><body><div class="wrap">
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:10px}
+header h1{font-size:20px;margin:0}
+#upd{margin-inline-start:auto}
+#chips{display:flex;gap:4px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
+#chips button{flex:none;padding:8px 10px;border-radius:8px;color:var(--mut);font-size:13px;min-height:36px}
+#chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
+#px{font-weight:700;font-size:16px}
+</style>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span></header>
+<nav id="chips"></nav>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:12px}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
+#gauge{width:100%;max-width:300px;display:block;margin:0 auto}
+#idx{font-size:52px;font-weight:700;text-align:center;line-height:1;margin-top:-6px}
+#lab{text-align:center;color:var(--mut);margin:4px 0 12px;font-size:16px}
+#sum{border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:13px;color:#c6d0dc}
+.tabs{display:flex;gap:6px;margin:14px 0 6px}.tabs button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px}.tabs button.on{background:#232c3a;color:var(--ink)}
+#hc{width:100%;height:130px;display:block}
+</style>
+<div class="grid">
+<section class="card"><h2 id="t1">Індекс</h2>
+<svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
+<div id="idx">—</div><div id="lab">&nbsp;</div>
+<div id="sum">Чекаю дані…</div>
+<div class="tabs"><button id="hm1" class="on">Індекс</button><button id="hm2">Ціна</button><span id="hr" class="mut sm" style="margin-inline-start:auto"></span></div>
+<canvas id="hc"></canvas>
+</section>
+
+<style>
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) 70px 48px 40px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln)}
+.row b{font-weight:600}.row .sub{display:block;font-size:11px;color:var(--mut)}
+.val{text-align:end;font-size:12px}
+.bar{position:relative;height:6px;background:#1d2530;border-radius:3px}.bar i{position:absolute;top:0;height:6px;border-radius:3px}
+.pt{text-align:end;font-weight:700}.wt{text-align:end;color:var(--mut);font-size:11px}
+#tot{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--ln);border-radius:10px;padding:10px;margin-top:12px}
+#tot b{font-size:24px}
+#warn{color:var(--a);font-size:12px;margin-top:8px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 60px 44px}.row .val,.row .wt{display:none}}
+</style>
+<section class="card"><h2>З чого складений індекс <span style="float:inline-end">бали: внесок −w/2…+w/2</span></h2>
+<div id="comp"></div>
+<div id="tot"><span class="mut sm" id="totf">50 + сума внесків</span><span>Індекс <b id="idx2">—</b></span></div>
+<div id="warn"></div>
+<div id="liqbox" class="sm mut" style="margin-top:10px"></div>
+</section>
+
+<style>
+.big{display:flex;justify-content:space-between;align-items:end}.big b{font-size:34px}
+.split{height:10px;border-radius:5px;background:var(--r);overflow:hidden;margin:8px 0 12px}.split i{display:block;height:100%;background:var(--g)}
+.ven{display:grid;grid-template-columns:110px minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:12px;padding:3px 0}
+.ven .split{margin:0;height:6px}
+.lad{margin-top:14px;font-size:12px}
+.lr{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);gap:6px;align-items:center;height:26px}
+.lr .p{text-align:center;font-weight:600}
+.lr .bd{display:flex;justify-content:flex-end}.lr .bd i,.lr .as i{display:block;height:20px;border-radius:4px;padding:0 6px;line-height:20px;font-style:normal;white-space:nowrap;font-size:11px}
+.lr .bd i{background:#1f5c41}.lr .as i{background:#6b2a2a}
+.lr .bd i.w{background:#2ec27e;color:#04150c;font-weight:700}.lr .as i.w{background:#e5534b;color:#1a0505;font-weight:700}
+.lr.mid{border:1px solid #3a4658;border-radius:8px}
+#bigo{margin-top:12px;font-size:12px}
+#bigo div{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:6px;padding:2px 0}
+</style>
+<section class="card"><h2>Зони тиску · хто тисне <span style="float:inline-end">±1% від ціни</span></h2>
+<div class="big"><div><div class="mut sm">Покупці</div><b class="g" id="pb">—</b><div class="mut sm" id="qb"></div></div><div style="text-align:end"><div class="mut sm">Продавці</div><b class="r" id="pa">—</b><div class="mut sm" id="qa"></div></div></div>
+<div class="split"><i id="sp" style="width:50%"></i></div>
+<div id="vens"></div>
+<div class="lad"><div class="lr mut"><span style="text-align:end">біди</span><span class="p">ціна</span><span>аски</span></div><div id="lad"></div></div>
+<h2 style="margin-top:14px">Найбільша заявка ±1%</h2><div id="bigo"></div>
+</section>
+</div>
+
+<style>
+#rad{margin-top:12px}
+.rt{width:100%;border-collapse:collapse;font-size:13px}
+.rt th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px}
+.rt td{padding:7px 6px;border-top:1px solid var(--ln)}
+.rt tr[data-c]{cursor:pointer}.rt tr[data-c]:hover{background:#1a2230}
+.pill{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700}
+#rbtn{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px}
+</style>
+<section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
+<div class="scroll"><table class="rt"><thead><tr><th>Монета</th><th>Індекс</th><th>Стакан, біди</th><th>Дельта спот 1 год</th><th>Фандинг</th><th>Ліквідації 1 год (Л / Ш)</th></tr></thead><tbody id="rtb"><tr><td colspan="6" class="mut">Скан запуститься автоматично за кілька секунд.</td></tr></tbody></table></div>
+</section>
+
+<p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p>
+</div>
+
+<script>
+{
+const COINS=['BTC','ETH','SOL','XRP','BNB','ADA','SUI','ZEC','XLM','AVAX','TAO','ONDO','WLD','AAVE','HYPE','NEAR','UNI','LINK','QNT','BCH','LTC','HBAR','TRX','APT','ICP','DOT','MORPHO','SKY','LDO','VVV','XAU'];
+const W={book:30,dS:12.5,dP:12.5,fund:20,oi:15,liq:10};
+const $=id=>document.getElementById(id);
+const clip=x=>Math.max(-1,Math.min(1,x));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fq=x=>{const a=Math.abs(x);return a>=1e6?(x/1e6).toFixed(2)+'M':a>=1e4?(x/1e3).toFixed(1)+'K':a>=100?Math.round(x).toLocaleString('uk-UA'):a>=1?x.toFixed(2):x.toFixed(4)};
+const pct=(x,d=1)=>(x>0?'+':'')+x.toFixed(d)+'%';
+const col=v=>v>0?'var(--g)':v<0?'var(--r)':'var(--mut)';
+const lget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(_){return d}};
+const lset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
+const st={coin:lget('lpi_coin','ETH'),hm:'i',hist:{},busy:0,t0:Date.now()};
+if(!COINS.includes(st.coin))st.coin='ETH';
+
+async function J(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){throw new Error(e.name==='AbortError'?'таймаут':e.message==='Failed to fetch'?'нема доступу':e.message)}finally{clearTimeout(t)}}
+const num=a=>a.map(x=>[+x[0],+x[1]]);
+const ctv={};
+async function okCt(c){if(ctv[c])return ctv[c];const j=await J(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${c}-USDT-SWAP`);const d=j.data&&j.data[0];if(!d)throw new Error('нема лістингу');return ctv[c]=+d.ctVal}
+const okB=d=>{if(!d)throw new Error('нема лістингу');return d};
+const byB=j=>{if(!j.result||!j.result.b||!j.result.b.length)throw new Error('нема лістингу');return{b:num(j.result.b),a:num(j.result.a)}};
+/* Binance REST не віддає дані сторонній сторінці (CORS), тому Binance — через WebSocket API */
+function wsApi(url){let w,ready=null,n=0;const q=new Map();
+ const open=()=>ready=new Promise((res,rej)=>{w=new WebSocket(url);w.onopen=()=>res();w.onerror=()=>rej(new Error('нема доступу'));w.onclose=()=>{for(const p of q.values())p.rej(new Error('зʼєднання закрито'));q.clear();ready=null};w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const p=q.get(j.id);if(!p)return;q.delete(j.id);j.status===200?p.res(j.result):p.rej(new Error(j.error&&j.error.msg||'помилка'))}});
+ return async(method,params)=>{if(!ready)open();try{await ready}catch(e){ready=null;throw e}const id='r'+(++n);return new Promise((res,rej)=>{q.set(id,{res,rej});w.send(JSON.stringify({id,method,params}));setTimeout(()=>{if(q.has(id)){q.delete(id);rej(new Error('таймаут'))}},30000)})}}
+const wsS=wsApi('wss://ws-api.binance.com:443/ws-api/v3'),wsF=wsApi('wss://ws-fapi.binance.com/ws-fapi/v1');
+async function kDelta(c){const k=await wsS('klines',{symbol:c+'USDT',interval:'1m',limit:60});let v=0,b=0;for(const x of k){v+=+x[5];b+=+x[9]}if(!v)throw new Error('нема угод');return{d:2*b-v,sh:b/v}}
+/* перп: угоди й фандинг Binance зі стріму, рахуються з моменту вибору монети */
+const PS={c:null,m:new Map(),f:null,t0:0,w:null};
+function perpStream(c){if(PS.c===c)return;if(PS.w){PS.w.onclose=null;PS.w.close()}Object.assign(PS,{c,m:new Map(),f:null,t0:Date.now()});const s=c.toLowerCase()+'usdt';
+ const go=()=>{const w=PS.w=new WebSocket(`wss://fstream.binance.com/market/stream?streams=${s}@aggTrade/${s}@markPrice@1s`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PS.c!==c)return;if(d.e==='markPriceUpdate')PS.f=+d.r*100;else if(d.e==='aggTrade'){const k=Math.floor(d.T/60e3),b=PS.m.get(k)||{b:0,v:0},q=+d.q;b.v+=q;if(!d.m)b.b+=q;PS.m.set(k,b)}};w.onclose=()=>{if(PS.w===w)setTimeout(()=>PS.c===c&&go(),5000)}};go()}
+function pDelta(){const cut=Math.floor(Date.now()/60e3)-59;let v=0,b=0;for(const[k,x]of PS.m){if(k<cut)PS.m.delete(k);else{v+=x.v;b+=x.b}}if(!v)throw new Error('збираю угоди…');return{d:2*b-v,sh:b/v,min:Math.min(60,Math.ceil((Date.now()-PS.t0)/60e3))}}
+/* Binance Perp: знімок через WS API + потік змін (REST біржа сторінці не віддає) */
+const PB={c:null,w:null,bk:null,buf:[],last:0,prev:null,state:''};
+function perpBook(c){if(PB.c===c)return;if(PB.w){PB.w.onclose=null;PB.w.close()}Object.assign(PB,{c,bk:null,buf:[],last:0,prev:null,state:'збираю стакан…'});const s=c.toLowerCase()+'usdt';
+ const snap=async()=>{PB.state='знімок стакану…';try{const j=await wsF('depth',{symbol:c+'USDT',limit:1000});if(PB.c!==c)return;const b=new Map(),a=new Map();for(const[p,q]of j.bids)b.set(+p,+q);for(const[p,q]of j.asks)a.set(+p,+q);PB.lo=+j.bids[j.bids.length-1][0];PB.hi=+j.asks[j.asks.length-1][0];PB.bk={b,a};PB.last=j.lastUpdateId;PB.prev=null;const buf=PB.buf;PB.buf=[];for(const d of buf)if(PB.bk)apply(d);PB.state=''}catch(e){PB.state=e.message;PB.buf=[]}};
+ const apply=d=>{if(d.u<PB.last)return;if(PB.prev!=null&&d.pu!==PB.prev){PB.bk=null;PB.buf=[d];snap();return}PB.prev=d.u;for(const[p,q]of d.b)+q?PB.bk.b.set(+p,+q):PB.bk.b.delete(+p);for(const[p,q]of d.a)+q?PB.bk.a.set(+p,+q):PB.bk.a.delete(+p)};
+ const go=()=>{const w=PB.w=new WebSocket(`wss://fstream.binance.com/public/stream?streams=${s}@depth@500ms`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PB.c!==c)return;if(!PB.bk){PB.buf.push(d);if(PB.buf.length===1)snap();return}apply(d)};w.onclose=()=>{if(PB.w===w){PB.bk=null;PB.buf=[];setTimeout(()=>PB.c===c&&go(),3000)}}};
+ go()}
+function pbArr(){if(!PB.bk)throw new Error(PB.state||'збираю стакан…');const b=[...PB.bk.b].filter(x=>x[1]>0&&x[0]>=PB.lo).sort((x,y)=>y[0]-x[0]),a=[...PB.bk.a].filter(x=>x[1]>0&&x[0]<=PB.hi).sort((x,y)=>x[0]-y[0]);return{b,a}}
+const VEN=[
+ {k:'Binance Spot',f:async c=>{const j=await wsS('depth',{symbol:c+'USDT',limit:1000});return{b:num(j.bids),a:num(j.asks)}}},
+ {k:'Binance Perp',f:async c=>{perpBook(c);return pbArr()}},
+ {k:'OKX Spot',f:async c=>{const j=await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT&sz=400`);const d=okB(j.data&&j.data[0]);return{b:num(d.bids),a:num(d.asks)}}},
+ {k:'OKX Perp',f:async c=>{const m=await okCt(c);const j=await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT-SWAP&sz=400`);const d=okB(j.data&&j.data[0]);const z=a=>a.map(x=>[+x[0],x[1]*m]);return{b:z(d.bids),a:z(d.asks)}}},
+ {k:'Bybit Spot',f:async c=>byB(await J(`https://api.bybit.com/v5/market/orderbook?category=spot&symbol=${c}USDT&limit=200`))},
+ {k:'Bybit Perp',f:async c=>byB(await J(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${c}USDT&limit=500`))},
+ {k:'Coinbase Spot',f:async c=>{const j=await J(`https://api.exchange.coinbase.com/products/${c}-USD/book?level=2`);if(!j.bids)throw new Error('нема лістингу');return{b:num(j.bids),a:num(j.asks)}}}
+];
+
+function zone(o){
+ const bb=o.b[0]&&o.b[0][0],ba=o.a[0]&&o.a[0][0];if(!bb||!ba)throw new Error('порожній стакан');
+ const mid=(bb+ba)/2,cov=Math.max(0,Math.min(.01,1-o.b[o.b.length-1][0]/mid,o.a[o.a.length-1][0]/mid-1)),lo=mid*(1-cov),hi=mid*(1+cov);let B=0,A=0,mb=[0,0],ma=[0,0];
+ for(const[p,q]of o.b){if(p<lo)break;B+=q;if(q>mb[1])mb=[p,q]}
+ for(const[p,q]of o.a){if(p>hi)break;A+=q;if(q>ma[1])ma=[p,q]}
+ if(!(B+A))throw new Error('порожній стакан');
+ return{mid,B,A,mb,ma,full:cov>=.01,cov,lo,hi};
+}
+async function delta(u){const k=await J(u);let v=0,b=0;for(const x of k){v+=+x[5];b+=+x[9]}if(!v)throw new Error('нема угод');return{d:2*b-v,sh:b/v}}
+
+/* ліквідації */
+const LQ=[],seen=new Set();
+function addL(c,side,qty,px,t,ex){const id=ex+t+qty+px;if(seen.has(id))return;seen.add(id);LQ.push({c,side,usd:qty*px,qty,t,ex});const cut=Date.now()-7200e3;while(LQ.length&&LQ[0].t<cut)LQ.shift()}
+function liq1h(c){const cut=Date.now()-3600e3;let L=0,S=0,Lq=0,Sq=0;for(const x of LQ)if(x.c===c&&x.t>=cut){if(x.side==='L'){L+=x.usd;Lq+=x.qty}else{S+=x.usd;Sq+=x.qty}}return{L,S,Lq,Sq}}
+function ws(url,onmsg,onopen){const go=()=>{let w,pi;try{w=new WebSocket(url)}catch(_){return}w.onopen=()=>{pi=onopen&&onopen(w)};w.onmessage=e=>{try{onmsg(JSON.parse(e.data))}catch(_){}};w.onclose=()=>{clearInterval(pi);setTimeout(go,5000)}};go()}
+ws('wss://fstream.binance.com/market/ws/!forceOrder@arr',m=>{const o=m.o;if(!o)return;addL(o.s.replace(/USDT$/,''),o.S==='SELL'?'L':'S',+o.z||+o.q,+o.ap||+o.p,o.T,'Binance')});
+ws('wss://stream.bybit.com/v5/public/linear',m=>{if(!m.topic||!m.topic.startsWith('allLiquidation'))return;for(const x of m.data)addL(x.s.replace(/USDT$/,''),x.S==='Buy'?'L':'S',+x.v,+x.p,+x.T,'Bybit')},w=>{for(let i=0;i<COINS.length;i+=10)w.send(JSON.stringify({op:'subscribe',args:COINS.slice(i,i+10).map(c=>`allLiquidation.${c}USDT`)}));return setInterval(()=>{try{w.send('{"op":"ping"}')}catch(_){}},20000)});
+async function okLiq(c){const m=await okCt(c);const j=await J(`https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=${c}-USDT&state=filled`);for(const d of(j.data||[]))for(const x of(d.details||[]))addL(c,x.posSide==='long'||(x.posSide!=='short'&&x.side==='sell')?'L':'S',x.sz*m,+x.bkPx,+x.ts,'OKX')}
+
+/* шкала */
+const P=v=>{const t=Math.PI*(1-v/100);return[100+80*Math.cos(t),100-80*Math.sin(t)]};
+$('arcs').innerHTML=[[0,20,'#a33b36'],[20,40,'#b0612f'],[40,60,'#8f9bb3'],[60,80,'#2c8a5a'],[80,100,'#1f6e47']].map(([a,b,c])=>{const[x1,y1]=P(a+.8),[x2,y2]=P(b-.8);return`<path d="M${x1} ${y1}A80 80 0 0 1 ${x2} ${y2}" stroke="${c}" stroke-width="16" fill="none"/>`}).join('')+[0,20,40,60,80,100].map(v=>{const t=Math.PI*(1-v/100);return`<text x="${100+60*Math.cos(t)}" y="${103-60*Math.sin(t)}" fill="#8592a3" font-size="8" text-anchor="middle">${v}</text>`}).join('');
+const zoneLab=v=>v<20?'Панічно продають':v<40?'Продають':v<=60?'Паритет':v<80?'Купують':'Сильно купують';
+const nice=x=>{const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e};
+
+$('chips').innerHTML=COINS.map(c=>`<button data-c="${c}">${c}</button>`).join('');
+const markChip=()=>{for(const b of $('chips').children)b.classList.toggle('on',b.dataset.c===st.coin)};
+markChip();
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick(b.dataset.c)});
+function pick(c){st.coin=c;lset('lpi_coin',c);markChip();$('idx').textContent='…';$('upd').textContent='завантаження…';st.hist[c]=lget('lpi_h_'+c,[]);drawH();tick(true)}
+
+async function load(c){
+ const E=e=>({err:e.message||String(e)});
+ perpStream(c);perpBook(c);
+ const[books,dS,oi,tk]=await Promise.all([
+  Promise.all(VEN.map(v=>v.f(c).then(o=>Object.assign({k:v.k,raw:o},zone(o)),e=>({k:v.k,err:e.message})))),
+  kDelta(c).catch(E),
+  J(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${c}USDT&intervalTime=1h&limit=25`).then(j=>{const l=j.result&&j.result.list;if(!l||l.length<2)throw new Error('нема даних');return l}).catch(E),
+  J(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${c}USDT`).then(j=>{const t=j.result&&j.result.list&&j.result.list[0];if(!t)throw new Error('нема даних');return t}).catch(E),
+  okLiq(c).catch(()=>{})
+ ]);
+ if(c!==st.coin)return;
+ let dP;try{dP=pDelta()}catch(e){dP=E(e)}
+ const fu=PS.f!=null?{lastFundingRate:PS.f/100}:!tk.err?{lastFundingRate:+tk.fundingRate,by:1}:{err:'нема даних'};
+ const ok=books.filter(b=>!b.err);
+ const s={},val={},miss=[];
+ // стакан
+ let shAvg=null;
+ if(ok.length){shAvg=ok.reduce((a,b)=>a+b.B/(b.B+b.A),0)/ok.length;s.book=clip((2*shAvg-1)*5);val.book=`${(shAvg*100).toFixed(1)}% бідів`}else miss.push('стакан');
+ if(!dS.err){s.dS=clip((2*dS.sh-1)*9);val.dS=`${dS.d>0?'+':''}${fq(dS.d)} ${c} · ${(dS.sh*100).toFixed(1)}% покупок`}else{val.dS=dS.err;miss.push('дельта спот')}
+ if(!dP.err){s.dP=clip((2*dP.sh-1)*9)*Math.min(1,dP.min/30);val.dP=`${dP.d>0?'+':''}${fq(dP.d)} ${c} · ${(dP.sh*100).toFixed(1)}% покупок${dP.min<60?` · за ${dP.min} хв`:''}`}else{val.dP=dP.err;miss.push('дельта перп')}
+ let f=null;if(!fu.err){f=+fu.lastFundingRate*100;s.fund=clip(-f/.0175);val.fund=`${f.toFixed(4)}%`}else{val.fund=fu.err;miss.push('фандинг')}
+ let oiD=null,oiUsd=null,pch=null;
+ if(!tk.err){pch=+tk.price24hPcnt*100;oiUsd=+tk.openInterestValue}
+ if(Array.isArray(oi)&&oi.length>1)oiD=(oi[0].openInterest/oi[oi.length-1].openInterest-1)*100;
+ if(oiD!=null&&pch!=null){s.oi=oiD>0?Math.sign(pch)*Math.min(1,oiD/8):0;val.oi=`${pct(oiD,2)} · ціна ${pct(pch,2)}`}else{val.oi=oi.err||tk.err||'нема даних';miss.push('OI')}
+ const lq=liq1h(c);
+ if(lq.L+lq.S>0){const thr=oiUsd?oiUsd*.001:1e6;s.liq=clip((lq.S-lq.L)/(lq.S+lq.L)*Math.min(1,(lq.L+lq.S)/thr))}else s.liq=0;
+ val.liq=`лонги $${fq(lq.L)} · шорти $${fq(lq.S)}`;
+ let sum=0;for(const k in W)if(s[k]!=null)sum+=.5*W[k]*s[k];
+ const idx=Math.max(0,Math.min(100,50+sum));
+ const price=!tk.err?+tk.lastPrice:ok.length?ok[0].mid:null;
+ render({c,books,ok,s,val,miss,idx,sum,shAvg,dS,dP,f,lq,price,pch});
+ const H=st.hist[c]||(st.hist[c]=lget('lpi_h_'+c,[]));const now=Date.now();
+ if(H.length&&now-H[H.length-1][0]<60e3)H[H.length-1]=[H[H.length-1][0],idx,price];else H.push([now,idx,price]);
+ while(H.length&&H[0][0]<now-864e5)H.shift();lset('lpi_h_'+c,H);drawH();
+}
+
+function render(d){
+ const{c,books,ok,s,val,idx,sum}=d;
+ $('t1').textContent='Індекс · '+c;
+ $('px').textContent=d.price?`${c} ${fq(d.price)}`+(d.pch!=null?`  ${pct(d.pch,2)} 24 год`:''):'';
+ $('px').style.color=col(d.pch||0);
+ const[x,y]=P(idx),t=Math.PI*(1-idx/100);$('nd').setAttribute('x2',100+64*Math.cos(t));$('nd').setAttribute('y2',100-64*Math.sin(t));
+ $('idx').textContent=Math.round(idx);$('lab').textContent=zoneLab(idx);$('idx2').textContent=idx.toFixed(1);
+ $('totf').textContent=`50 (нейтрально) + сума внесків (${sum>0?'+':''}${sum.toFixed(1)})`;
+ const who=(v,a,b,n)=>v==null?'—':Math.abs(v-.5)<.03?n:v>.5?a:b;
+ $('sum').innerHTML=`Хто тисне: стакан ±1% важчий у <b>${who(d.shAvg,'покупців','продавців','рівний')}</b>${d.shAvg!=null?` (${(d.shAvg*100).toFixed(1)}/${(100-d.shAvg*100).toFixed(1)})`:''}; угоди за годину на споті — <b>${d.dS.err?'нема даних':who(d.dS.sh,'покупець','продавець','паритет')}</b>, на перпі — <b>${d.dP.err?'нема даних':who(d.dP.sh,'покупець','продавець','паритет')}</b>. ${d.f==null?'':`Фандинг ${d.f.toFixed(4)}% — ${d.f>.03?'<b>лонги перегріті</b>':d.f<0?'<b>шорти платять лонгам</b>':'плече в лонгах не перегріте'}.`}`;
+ const rows=[['book','Стакан ±1%',`частка бідів, середнє по ${ok.length} майданчиках`],['dS','Дельта угод · спот','Binance Spot, 1 год'],['dP','Дельта угод · перп','Binance Perp, 1 год'],['fund','Фандинг','Binance perp, контр-сигнал'],['liq','Ліквідації','Binance + Bybit + OKX, 1 год'],['oi','Open interest','Bybit Perp, 24 год з напрямом ціни']];
+ rows[2][2]='Binance Perp, 1 год (з відкриття сторінки)';
+ $('comp').innerHTML=rows.map(([k,n,sub])=>{const v=s[k],p=v==null?null:.5*W[k]*v;const bar=v==null?'':`<i style="background:${col(v)};${v<0?'right:50%':'left:50%'};width:${Math.abs(v)*50}%"></i>`;return`<div class="row"><span><b>${n}</b><span class="sub">${sub}</span></span><span class="val">${esc(val[k]||'нема даних')}</span><span class="bar">${bar}</span><span class="pt" style="color:${col(p||0)}">${p==null?'—':(p>0?'+':'')+p.toFixed(1)}</span><span class="wt">${W[k]}%</span></div>`}).join('');
+ $('warn').textContent=d.miss.length?`Не прийшли дані: ${d.miss.join(', ')} — ці складові дають 0 балів, ваги не перерозподіляються.`:'';
+ $('liqbox').textContent=`Ліквідації за 1 год: лонги ${fq(d.lq.Lq)} ${c} ($${fq(d.lq.L)}) · шорти ${fq(d.lq.Sq)} ${c} ($${fq(d.lq.S)}). Binance і Bybit — з ${new Date(st.t0).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}, коли відкрито сторінку.`;
+ // зони
+ const B=ok.reduce((a,b)=>a+b.B,0),A=ok.reduce((a,b)=>a+b.A,0),sh=B+A?B/(B+A):.5;
+ $('pb').textContent=(sh*100).toFixed(1)+'%';$('pa').textContent=(100-sh*100).toFixed(1)+'%';$('qb').textContent=`${fq(B)} ${c}`;$('qa').textContent=`${fq(A)} ${c}`;$('sp').style.width=sh*100+'%';
+ $('vens').innerHTML=books.map(b=>b.err?`<div class="ven mut"><span>${b.k}</span><span>${esc(b.err)}</span><span></span></div>`:`<div class="ven"><span>${b.k}${b.full?'':` <span class="mut">±${(b.cov*100).toFixed(2)}%</span>`}</span><span class="split"><i style="width:${b.B/(b.B+b.A)*100}%"></i></span><span style="text-align:end">${(b.B/(b.B+b.A)*100).toFixed(1)} / ${(b.A/(b.B+b.A)*100).toFixed(1)}</span></div>`).join('')+(ok.some(b=>!b.full)?'<div class="mut sm">±0,xx% — біржа віддала глибину менше ±1%, тоді частка рахується у симетричному вікні, яке вона покриває</div>':'');
+ // драбина
+ if(!ok.length){$('lad').innerHTML='';$('bigo').innerHTML='';return}
+ const ref=(ok.find(b=>b.k==='Binance Perp')||ok[0]).mid,step=nice(ref*.0025),dp=Math.max(0,-Math.floor(Math.log10(step)));
+ const bm=new Map(),am=new Map();
+ for(const b of ok){for(const[p,q]of b.raw.b){if(p<b.lo)break;const k=Math.floor(p/step);bm.set(k,(bm.get(k)||0)+q)}for(const[p,q]of b.raw.a){if(p>b.hi)break;const k=Math.ceil(p/step);am.set(k,(am.get(k)||0)+q)}}
+ const all=[...bm.values(),...am.values()].sort((a,b)=>a-b),med=all[Math.floor(all.length/2)]||1,mx=Math.max(...all,1);
+ const kmid=Math.round(ref/step),ks=[...new Set([...bm.keys(),...am.keys()])].sort((a,b)=>b-a);
+ $('lad').innerHTML=ks.map(k=>{const bq=bm.get(k),aq=am.get(k),cell=(q,cls)=>q?`<i class="${q>=med*2.5?'w':''}" style="width:${Math.max(14,q/mx*100)}%">${q>=med*2.5?'стіна ':''}${fq(q)}</i>`:'';return`<div class="lr${k===kmid?' mid':''}"><span class="bd">${cell(bq)}</span><span class="p">${(k*step).toFixed(dp)}</span><span class="as">${cell(aq)}</span></div>`}).join('');
+ $('bigo').innerHTML='<div class="mut"><span></span><span>бід</span><span>аск</span></div>'+ok.map(b=>`<div><span>${b.k}</span><span class="g">${fq(b.mb[0])} × ${fq(b.mb[1])}</span><span class="r">${fq(b.ma[0])} × ${fq(b.ma[1])}</span></div>`).join('');
+}
+
+function drawH(){
+ const cv=$('hc'),w=cv.clientWidth,h=cv.clientHeight,r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;const x=cv.getContext('2d');x.scale(r,r);
+ const H=(st.hist[st.coin]||[]).filter(a=>st.hm==='i'||a[2]);
+ $('hr').textContent=H.length?`з ${new Date(H[0][0]).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}, точок: ${H.length}`:'історія накопичується';
+ if(H.length<2)return;
+ const vi=st.hm==='i'?1:2,vs=H.map(a=>a[vi]);let lo=st.hm==='i'?0:Math.min(...vs),hi=st.hm==='i'?100:Math.max(...vs);if(hi===lo){hi+=1;lo-=1}
+ const t0=H[0][0],t1=H[H.length-1][0]||t0+1,X=t=>(t-t0)/(t1-t0||1)*(w-4)+2,Y=v=>h-6-(v-lo)/(hi-lo)*(h-12);
+ if(st.hm==='i'){x.strokeStyle='#3a4658';x.setLineDash([4,4]);x.beginPath();x.moveTo(0,Y(50));x.lineTo(w,Y(50));x.stroke();x.setLineDash([])}
+ x.beginPath();H.forEach((a,i)=>i?x.lineTo(X(a[0]),Y(a[vi])):x.moveTo(X(a[0]),Y(a[vi])));x.strokeStyle='#a78bfa';x.lineWidth=1.6;x.stroke();
+ x.lineTo(X(t1),h);x.lineTo(X(t0),h);x.closePath();x.fillStyle='rgba(167,139,250,.15)';x.fill();
+}
+$('hm1').onclick=()=>{st.hm='i';$('hm1').classList.add('on');$('hm2').classList.remove('on');drawH()};
+$('hm2').onclick=()=>{st.hm='p';$('hm2').classList.add('on');$('hm1').classList.remove('on');drawH()};
+const ro=new ResizeObserver(drawH);ro.observe($('hc'));
+
+async function tick(force){if(st.busy&&!force)return;st.busy=1;try{await load(st.coin);$('upd').textContent='оновлено '+new Date().toLocaleTimeString('uk-UA')}catch(e){$('upd').textContent='помилка: '+e.message}finally{st.busy=0}}
+
+/* радар */
+async function pool(a,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<a.length)await fn(a[i++])}))}
+let rBusy=0;
+async function radar(){
+ if(rBusy)return;rBusy=1;$('rs').textContent='сканую…';
+ try{
+ const fm={};try{const j=await J('https://api.bybit.com/v5/market/tickers?category=linear');for(const x of j.result.list)fm[x.symbol]=+x.fundingRate*100}catch(_){}
+ const R=[];let done=0;
+ await pool(COINS,3,async c=>{const r={c,f:fm[c+'USDT']};
+  try{const z=zone(byB(await J(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${c}USDT&limit=500`)));r.sh=z.B/(z.B+z.A)}catch(_){}
+  try{r.d=await kDelta(c)}catch(_){}
+  let p=0,n=0;if(r.sh!=null){p+=.5*W.book*clip((2*r.sh-1)*5);n++}if(r.d){p+=.5*W.dS*clip((2*r.d.sh-1)*9);n++}if(r.f!=null){p+=.5*W.fund*clip(-r.f/.0175);n++}
+  r.i=n?50+p:null;R.push(r);$('rs').textContent=`сканую… ${++done}/${COINS.length}`});
+ R.sort((a,b)=>(b.i==null?-1:Math.abs(b.i-50))-(a.i==null?-1:Math.abs(a.i-50)));
+ $('rtb').innerHTML=R.map(r=>{const l=liq1h(r.c),bg=r.i==null?'#232c3a':r.i>=60?'#1f5c41':r.i<=40?'#6b2a2a':'#2a3442';return`<tr data-c="${r.c}"><td><b>${r.c}</b></td><td><span class="pill" style="background:${bg}">${r.i==null?'—':r.i.toFixed(1)}</span></td><td>${r.sh==null?'—':(r.sh*100).toFixed(1)+'%'}</td><td style="color:${r.d?col(r.d.sh-.5):''}">${r.d?(r.d.sh*100).toFixed(1)+'% покупок':'—'}</td><td>${r.f==null?'—':r.f.toFixed(4)+'%'}</td><td>$${fq(l.L)} / $${fq(l.S)}</td></tr>`}).join('');
+ $('rs').textContent='скан о '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+' · сортування від найсильнішого перекосу';
+ }finally{rBusy=0}
+}
+$('rtb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-c]');if(tr){pick(tr.dataset.c);scrollTo({top:0,behavior:'smooth'})}});
+$('rbtn').onclick=radar;
+
+st.hist[st.coin]=lget('lpi_h_'+st.coin,[]);drawH();
+tick(true);setInterval(tick,15000);
+setTimeout(radar,4000);setInterval(radar,180000);
+}
+</script>
+</body></html>
