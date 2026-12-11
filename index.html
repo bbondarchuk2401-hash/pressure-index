@@ -26,7 +26,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 20:55</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 21:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -117,7 +117,7 @@ header h1{font-size:20px;margin:0}
 <section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label></h2>
 <div id="ch"></div>
 <div class="sm" id="wtx" style="margin-top:8px"></div>
-<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — найбільші стіни ±1% зі зведеного стакану всіх майданчиків: зелені — біди (покупці), червоні — аски (продавці); товща лінія — більша стіна. Стіна — рівень у 2,5+ раза більший за медіану стакану.</div>
+<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна).</div>
 </section>
 </main>
 <main id="v-etf" hidden>
@@ -300,8 +300,12 @@ function render(d){
  const all=[...bm.values(),...am.values()].sort((a,b)=>a-b),med=all[Math.floor(all.length/2)]||1,mx=Math.max(...all,1);
  const kmid=Math.round(ref/step),ks=[...new Set([...bm.keys(),...am.keys()])].sort((a,b)=>b-a);
  $('lad').innerHTML=ks.map(k=>{const bq=bm.get(k),aq=am.get(k),cell=(q,cls)=>q?`<i class="${q>=med*2.5?'w':''}" style="width:${Math.max(14,q/mx*100)}%">${q>=med*2.5?'стіна ':''}${fq(q)}</i>`:'';return`<div class="lr${k===kmid?' mid':''}"><span class="bd">${cell(bq)}</span><span class="p">${(k*step).toFixed(dp)}</span><span class="as">${cell(aq)}</span></div>`}).join('');
- const W2=[];for(const[k,q]of bm)if(q>=med*2.5)W2.push({s:'b',p:bp.get(k)/q,q,r:q/med});for(const[k,q]of am)if(q>=med*2.5)W2.push({s:'a',p:ap.get(k)/q,q,r:q/med});
- st.walls=[...W2.filter(w=>w.s==='b').sort((x,y)=>y.q-x.q).slice(0,4),...W2.filter(w=>w.s==='a').sort((x,y)=>y.q-x.q).slice(0,4)];st.wc=c;drawWalls();
+ /* стіни для графіка: дрібні кошики 0,05% ціни, по 3 найбільші з кожного боку */
+ const fs=nice(ref*.0005),FB=new Map(),FA=new Map();
+ for(const b of ok){for(const[p,q]of b.raw.b){if(p<b.lo)break;const k=Math.floor(p/fs),x=FB.get(k)||[0,0];x[0]+=q;x[1]+=p*q;FB.set(k,x)}for(const[p,q]of b.raw.a){if(p>b.hi)break;const k=Math.ceil(p/fs),x=FA.get(k)||[0,0];x[0]+=q;x[1]+=p*q;FA.set(k,x)}}
+ const fq2=[...FB.values(),...FA.values()].map(x=>x[0]).sort((a,b)=>a-b),fmed=fq2[Math.floor(fq2.length/2)]||1;
+ const top=(M,sd)=>[...M.values()].sort((x,y)=>y[0]-x[0]).slice(0,3).map(x=>({s:sd,p:x[1]/x[0],q:x[0],r:x[0]/fmed}));
+ st.walls=[...top(FB,'b'),...top(FA,'a')];st.wc=c;drawWalls();
  $('bigo').innerHTML='<div class="mut"><span></span><span>бід</span><span>аск</span></div>'+ok.map(b=>`<div><span>${b.k}</span><span class="g">${fq(b.mb[0])} × ${fq(b.mb[1])}</span><span class="r">${fq(b.ma[0])} × ${fq(b.ma[1])}</span></div>`).join('');
 }
 
@@ -343,8 +347,8 @@ async function loadChart(c){if($('v-chart').hidden)return;initChart();const j=aw
  chLen=l.length;const k=c+st.tf;if(chKey!==k){chKey=k;fitCh()}
 CH.priceScale('right').applyOptions({autoScale:true});
  drawWalls()}
-function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Стіни зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)}`).join(' · '):'Стін зараз немає: жоден рівень ±1% не перевищує медіану стакану в 2,5 раза.';if(!CS)return;for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length)return;
- for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=6?4:w.r>=4?3:2,lineStyle:0,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)}`}))}
+function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';if(!CS)return;for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length)return;
+ for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}))}
 /* вкладки */
 const VIEWS=['home','chart','etf'];
 function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);$('chips').hidden=v==='etf';$('px').hidden=v==='etf';if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}window.scrollTo(0,0)}
