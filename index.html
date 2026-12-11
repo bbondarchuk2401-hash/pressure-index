@@ -97,6 +97,18 @@ header h1{font-size:20px;margin:0}
 .pill{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700}
 #rbtn{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px}
 </style>
+<style>
+#chs{margin-top:12px}
+#chs h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tf{display:flex;gap:4px}.tf button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px;min-height:32px}.tf button.on{background:#232c3a;color:var(--ink)}
+#ch{height:440px;margin-top:6px}
+@media(max-width:600px){#ch{height:340px}}
+#wl{accent-color:var(--g)}
+</style>
+<section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label></h2>
+<div id="ch"></div>
+<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — найбільші стіни ±1% зі зведеного стакану всіх майданчиків: зелені — біди (покупці), червоні — аски (продавці); товща лінія — більша стіна. Стіна — рівень у 2,5+ раза більший за медіану стакану.</div>
+</section>
 <section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
 <div class="scroll"><table class="rt"><thead><tr><th>Монета</th><th>Індекс</th><th>Стакан, біди</th><th>Дельта спот 1 год</th><th>Фандинг</th><th>Ліквідації 1 год (Л / Ш)</th></tr></thead><tbody id="rtb"><tr><td colspan="6" class="mut">Скан запуститься автоматично за кілька секунд.</td></tr></tbody></table></div>
 </section>
@@ -104,6 +116,7 @@ header h1{font-size:20px;margin:0}
 <p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 {
 const COINS=['BTC','ETH','SOL','XRP','BNB','ADA','SUI','ZEC','XLM','AVAX','TAO','ONDO','WLD','AAVE','HYPE','NEAR','UNI','LINK','QNT','BCH','LTC','HBAR','TRX','APT','ICP','DOT','MORPHO','SKY','LDO','VVV','XAU'];
@@ -193,7 +206,8 @@ async function load(c){
   kDelta(c).catch(E),
   J(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${c}USDT&intervalTime=1h&limit=25`).then(j=>{const l=j.result&&j.result.list;if(!l||l.length<2)throw new Error('нема даних');return l}).catch(E),
   J(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${c}USDT`).then(j=>{const t=j.result&&j.result.list&&j.result.list[0];if(!t)throw new Error('нема даних');return t}).catch(E),
-  okLiq(c).catch(()=>{})
+  okLiq(c).catch(()=>{}),
+  loadChart(c).catch(e=>{$('chn').textContent='Графік: '+e.message})
  ]);
  if(c!==st.coin)return;
  let dP;try{dP=pDelta()}catch(e){dP=E(e)}
@@ -245,10 +259,13 @@ function render(d){
  if(!ok.length){$('lad').innerHTML='';$('bigo').innerHTML='';return}
  const ref=(ok.find(b=>b.k==='Binance Perp')||ok[0]).mid,step=nice(ref*.0025),dp=Math.max(0,-Math.floor(Math.log10(step)));
  const bm=new Map(),am=new Map();
- for(const b of ok){for(const[p,q]of b.raw.b){if(p<b.lo)break;const k=Math.floor(p/step);bm.set(k,(bm.get(k)||0)+q)}for(const[p,q]of b.raw.a){if(p>b.hi)break;const k=Math.ceil(p/step);am.set(k,(am.get(k)||0)+q)}}
+ const bp=new Map(),ap=new Map();
+ for(const b of ok){for(const[p,q]of b.raw.b){if(p<b.lo)break;const k=Math.floor(p/step);bm.set(k,(bm.get(k)||0)+q);bp.set(k,(bp.get(k)||0)+p*q)}for(const[p,q]of b.raw.a){if(p>b.hi)break;const k=Math.ceil(p/step);am.set(k,(am.get(k)||0)+q);ap.set(k,(ap.get(k)||0)+p*q)}}
  const all=[...bm.values(),...am.values()].sort((a,b)=>a-b),med=all[Math.floor(all.length/2)]||1,mx=Math.max(...all,1);
  const kmid=Math.round(ref/step),ks=[...new Set([...bm.keys(),...am.keys()])].sort((a,b)=>b-a);
  $('lad').innerHTML=ks.map(k=>{const bq=bm.get(k),aq=am.get(k),cell=(q,cls)=>q?`<i class="${q>=med*2.5?'w':''}" style="width:${Math.max(14,q/mx*100)}%">${q>=med*2.5?'стіна ':''}${fq(q)}</i>`:'';return`<div class="lr${k===kmid?' mid':''}"><span class="bd">${cell(bq)}</span><span class="p">${(k*step).toFixed(dp)}</span><span class="as">${cell(aq)}</span></div>`}).join('');
+ const W2=[];for(const[k,q]of bm)if(q>=med*2.5)W2.push({s:'b',p:bp.get(k)/q,q,r:q/med});for(const[k,q]of am)if(q>=med*2.5)W2.push({s:'a',p:ap.get(k)/q,q,r:q/med});
+ st.walls=[...W2.filter(w=>w.s==='b').sort((x,y)=>y.q-x.q).slice(0,4),...W2.filter(w=>w.s==='a').sort((x,y)=>y.q-x.q).slice(0,4)];st.wc=c;drawWalls();
  $('bigo').innerHTML='<div class="mut"><span></span><span>бід</span><span>аск</span></div>'+ok.map(b=>`<div><span>${b.k}</span><span class="g">${fq(b.mb[0])} × ${fq(b.mb[1])}</span><span class="r">${fq(b.ma[0])} × ${fq(b.ma[1])}</span></div>`).join('');
 }
 
@@ -267,6 +284,29 @@ $('hm1').onclick=()=>{st.hm='i';$('hm1').classList.add('on');$('hm2').classList.
 $('hm2').onclick=()=>{st.hm='p';$('hm2').classList.add('on');$('hm1').classList.remove('on');drawH()};
 const ro=new ResizeObserver(drawH);ro.observe($('hc'));
 
+/* графік */
+let CH=null,CS=null,CV=null,chKey='',WL=[];
+const TF=[['5','5 хв'],['15','15 хв'],['60','1 год'],['240','4 год']];
+st.tf=lget('lpi_tf','15');if(!TF.some(t=>t[0]===st.tf))st.tf='15';
+$('tfs').innerHTML=TF.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
+const markTf=()=>{for(const b of $('tfs').children)b.classList.toggle('on',b.dataset.v===st.tf)};markTf();
+$('tfs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.tf=b.dataset.v;lset('lpi_tf',st.tf);markTf();loadChart(st.coin).catch(er=>{$('chn').textContent='Графік: '+er.message})});
+$('wl').addEventListener('change',drawWalls);
+function initChart(){if(CH)return;if(!window.LightweightCharts)throw new Error('бібліотека графіка не завантажилась');
+ CH=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3',fontFamily:'Inter,system-ui,sans-serif'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0}});
+ CS=CH.addCandlestickSeries({upColor:'#2ec27e',downColor:'#e5534b',wickUpColor:'#2ec27e',wickDownColor:'#e5534b',borderVisible:false});
+ CV=CH.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});CH.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}})}
+async function loadChart(c){initChart();const j=await J(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${c}USDT&interval=${st.tf}&limit=500`);
+ const l=(j.result&&j.result.list||[]).slice().reverse();if(!l.length)throw new Error('нема свічок для '+c);if(c!==st.coin)return;
+ const off=-new Date().getTimezoneOffset()*60,px=+l[l.length-1][4],d=Math.max(2,Math.min(6,4-Math.floor(Math.log10(px))));
+ CS.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
+ CS.setData(l.map(x=>({time:+x[0]/1000+off,open:+x[1],high:+x[2],low:+x[3],close:+x[4]})));
+ CV.setData(l.map(x=>({time:+x[0]/1000+off,value:+x[5],color:+x[4]>=+x[1]?'rgba(46,194,126,.35)':'rgba(229,83,75,.35)'})));
+ $('cht').textContent=c+'USDT';
+ const k=c+st.tf;if(chKey!==k){chKey=k;CH.timeScale().setVisibleLogicalRange({from:l.length-140,to:l.length+8})}
+ drawWalls()}
+function drawWalls(){if(!CS)return;for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||st.wc!==st.coin)return;
+ for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=6?4:w.r>=4?3:2,lineStyle:0,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)}`}))}
 async function tick(force){if(st.busy&&!force)return;st.busy=1;try{await load(st.coin);$('upd').textContent='оновлено '+new Date().toLocaleTimeString('uk-UA')}catch(e){$('upd').textContent='помилка: '+e.message}finally{st.busy=0}}
 
 /* радар */
