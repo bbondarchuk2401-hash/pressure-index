@@ -111,7 +111,7 @@ const W={book:30,dS:12.5,dP:12.5,fund:20,oi:15,liq:10};
 const $=id=>document.getElementById(id);
 const clip=x=>Math.max(-1,Math.min(1,x));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fq=x=>{const a=Math.abs(x);return a>=1e6?(x/1e6).toFixed(2)+'M':a>=1e4?(x/1e3).toFixed(1)+'K':a>=100?Math.round(x).toLocaleString('uk-UA'):a>=1?x.toFixed(2):x.toFixed(4)};
+const fq=x=>{const a=Math.abs(x);if(!a)return'0';return a>=1e6?(x/1e6).toFixed(2)+'M':a>=1e4?(x/1e3).toFixed(1)+'K':a>=100?Math.round(x).toLocaleString('uk-UA'):a>=1?x.toFixed(2):x.toFixed(4)};
 const pct=(x,d=1)=>(x>0?'+':'')+x.toFixed(d)+'%';
 const col=v=>v>0?'var(--g)':v<0?'var(--r)':'var(--mut)';
 const lget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(_){return d}};
