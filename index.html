@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Тиск">
 <title>Індекс тиску</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -7,7 +8,8 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.wrap{max-width:1400px;margin:0 auto;padding:12px 16px 40px}
+.wrap{max-width:1400px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
 .card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px}
 h2{font-size:12px;color:var(--mut);margin:0 0 10px;font-weight:600}
 .mut{color:var(--mut)}.g{color:var(--g)}.r{color:var(--r)}.sm{font-size:12px}
@@ -24,7 +26,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 20:45</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -37,6 +39,7 @@ header h1{font-size:20px;margin:0}
 .tabs{display:flex;gap:6px;margin:14px 0 6px}.tabs button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px}.tabs button.on{background:#232c3a;color:var(--ink)}
 #hc{width:100%;height:130px;display:block}
 </style>
+<main id="v-home">
 <div class="grid">
 <section class="card"><h2 id="t1">Індекс</h2>
 <svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
@@ -97,12 +100,18 @@ header h1{font-size:20px;margin:0}
 .pill{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700}
 #rbtn{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px}
 </style>
+<section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
+<div class="scroll"><table class="rt"><thead><tr><th>Монета</th><th>Індекс</th><th>Стакан, біди</th><th>Дельта спот 1 год</th><th>Фандинг</th><th>Ліквідації 1 год (Л / Ш)</th></tr></thead><tbody id="rtb"><tr><td colspan="6" class="mut">Скан запуститься автоматично за кілька секунд.</td></tr></tbody></table></div>
+</section>
+
+<p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p>
+</main>
+<main id="v-chart" hidden>
 <style>
-#chs{margin-top:12px}
+#chs{margin-top:0}
 #chs h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tf{display:flex;gap:4px}.tf button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px;min-height:32px}.tf button.on{background:#232c3a;color:var(--ink)}
-#ch{height:440px;margin-top:6px}
-@media(max-width:600px){#ch{height:340px}}
+#ch{height:max(360px,calc(100vh - 330px));margin-top:6px}
 #wl{accent-color:var(--g)}
 </style>
 <section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label></h2>
@@ -110,11 +119,37 @@ header h1{font-size:20px;margin:0}
 <div class="sm" id="wtx" style="margin-top:8px"></div>
 <div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — найбільші стіни ±1% зі зведеного стакану всіх майданчиків: зелені — біди (покупці), червоні — аски (продавці); товща лінія — більша стіна. Стіна — рівень у 2,5+ раза більший за медіану стакану.</div>
 </section>
-<section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
-<div class="scroll"><table class="rt"><thead><tr><th>Монета</th><th>Індекс</th><th>Стакан, біди</th><th>Дельта спот 1 год</th><th>Фандинг</th><th>Ліквідації 1 год (Л / Ш)</th></tr></thead><tbody id="rtb"><tr><td colspan="6" class="mut">Скан запуститься автоматично за кілька секунд.</td></tr></tbody></table></div>
-</section>
-
-<p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p>
+</main>
+<main id="v-etf" hidden>
+<style>
+#ea{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#ea button{border:1px solid var(--ln);border-radius:10px;padding:8px 12px;text-align:start;min-height:56px;background:var(--card)}
+#ea button.on{border-color:var(--v);background:#1c2230}
+#ea b{display:block;font-size:15px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kp div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px}
+.kp b{display:block;font-size:24px;margin-top:2px}
+#ech{height:300px}
+.et{width:100%;border-collapse:collapse;font-size:13px}.et th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px}.et td{padding:7px 6px;border-top:1px solid var(--ln)}
+</style>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 10px">Потоки спотових крипто-ETF (США) <span id="es" class="mut sm" style="font-weight:400"></span></h2>
+<div id="ea"></div>
+<div class="kp" id="ek"></div>
+<section class="card"><h2>Чистий потік по днях, $ — зелений приплив, червоний відтік</h2><div id="ech"></div></section>
+<section class="card" style="margin-top:12px"><h2 id="eth">Фонди</h2><div class="scroll"><table class="et"><thead><tr><th>Тікер</th><th>Емітент</th><th>Потік за день</th><th>Активи (AUM)</th><th>Комісія</th></tr></thead><tbody id="etb"></tbody></table></div></section>
+<p class="mut sm" style="margin-top:12px">Джерело: DefiLlama (etfs.llama.fi). Потоки рахуються за торговий день біржі США і з'являються після закриття торгів, тому найсвіжіший день — вчорашній або попередній робочий. Оновлення раз на 10 хв.</p>
+</main>
+<style>
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+#nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;min-height:58px;color:var(--mut);font-size:12px}
+#nav button.on{color:var(--ink)}#nav button.on svg{stroke:var(--v)}
+#nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<nav id="nav">
+<button data-v="home"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/></svg>Головна</button>
+<button data-v="chart"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 8h-2v6h2M12 6v12M12 9h-2v5h2M18 3v15M18 6h-2v7h2"/></svg>Графік</button>
+<button data-v="etf"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>ETF</button>
+</nav>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -309,6 +344,33 @@ CH.priceScale('right').applyOptions({autoScale:true});
  drawWalls()}
 function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Стіни зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)}`).join(' · '):'Стін зараз немає: жоден рівень ±1% не перевищує медіану стакану в 2,5 раза.';if(!CS)return;for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length)return;
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=6?4:w.r>=4?3:2,lineStyle:0,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)}`}))}
+/* вкладки */
+const VIEWS=['home','chart','etf'];
+function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);$('chips').hidden=v==='etf';$('px').hidden=v==='etf';if(v==='etf'){initEtfChart();if(!EF)loadEtf()}window.scrollTo(0,0)}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(location.hash.slice(1)===v||(v==='home'&&!location.hash))show(v);else location.hash=v==='home'?'':v});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+/* ETF */
+const ETFA=[['bitcoin','BTC'],['ethereum','ETH'],['solana','SOL'],['hyperliquid','HYPE']];
+let EF=null,ES=null,ECH=null,EHS=null;st.ea=lget('lpi_ea','bitcoin');
+const fm=v=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':String(Math.round(a));return(v<0?'−':v>0?'+':'')+'$'+t};
+const fa=v=>'$'+(v>=1e9?(v/1e9).toFixed(2)+'B':(v/1e6).toFixed(0)+'M');
+function initEtfChart(){if(ECH||!window.LightweightCharts)return;ECH=LightweightCharts.createChart($('ech'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37'}});EHS=ECH.addHistogramSeries({priceFormat:{type:'custom',formatter:v=>fm(v)}});if(EF)renderEtf()}
+async function loadEtf(){$('es').textContent='завантаження…';try{const[sn,fl]=await Promise.all([J('https://etfs.llama.fi/snapshot'),J('https://etfs.llama.fi/flows')]);ES=sn;EF=fl;$('es').textContent='· перевірено '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});renderEtf()}catch(e){$('es').textContent='· помилка: '+e.message}}
+function series(a){return EF.filter(x=>x.gecko_id===a).map(x=>({d:x.day.slice(0,10),v:+x.total_flow_usd||0})).sort((x,y)=>x.d<y.d?-1:1)}
+function renderEtf(){if(!EF)return;
+ $('ea').innerHTML=ETFA.map(([id,t])=>{const f=series(id),l=f[f.length-1];return`<button data-a="${id}" class="${id===st.ea?'on':''}">${t}<b style="color:${col(l?l.v:0)}">${l?fm(l.v):'—'}</b><span class="mut sm">${l?l.d.split('-').reverse().join('.'):'нема даних'}</span></button>`}).join('');
+ const f=series(st.ea),t=(ETFA.find(x=>x[0]===st.ea)||[,''])[1];if(!f.length){$('ek').innerHTML='';return}
+ const sum=n=>f.slice(-n).reduce((a,x)=>a+x.v,0),all=f.reduce((a,x)=>a+x.v,0),l=f[f.length-1];
+ let streak=0;const sg=Math.sign(l.v);for(let i=f.length-1;i>=0&&sg&&Math.sign(f[i].v)===sg;i--)streak++;
+ const fund=(ES||[]).filter(x=>x.asset===st.ea).sort((x,y)=>(y.aum||0)-(x.aum||0)),aum=fund.reduce((a,x)=>a+(x.aum||0),0);
+ const K=[['Останній день · '+l.d.split('-').reverse().join('.'),l.v],['5 торгових днів',sum(5)],['20 торгових днів',sum(20)],['З запуску',all]];
+ $('ek').innerHTML=K.map(([n,v])=>`<div><span class="mut sm">${n}</span><b style="color:${col(v)}">${fm(v)}</b></div>`).join('')+`<div><span class="mut sm">Серія</span><b>${streak?streak+' '+(sg>0?'дн. припливу':'дн. відтоку'):'—'}</b></div><div><span class="mut sm">Активи всіх фондів ${t}</span><b>${aum?fa(aum):'—'}</b></div>`;
+ if(EHS){EHS.setData(f.slice(-180).map(x=>({time:x.d,value:x.v,color:x.v>=0?'rgba(46,194,126,.85)':'rgba(229,83,75,.85)'})));ECH.timeScale().fitContent()}
+ $('eth').textContent=`Фонди ${t} · ${fund.length} шт. · потік за ${fund[0]&&fund[0].aum_as_of?fund[0].aum_as_of.split('-').reverse().join('.'):'останній день'}`;
+ $('etb').innerHTML=fund.map(x=>`<tr><td><b>${esc(x.ticker)}</b></td><td>${esc(x.issuer||'')}</td><td style="color:${col(+x.flows||0)}">${x.flows==null?'—':fm(+x.flows)}</td><td>${x.aum?fa(+x.aum):'—'}</td><td>${x.pct_fee!=null?esc(x.pct_fee)+'%':'—'}</td></tr>`).join('');
+}
+$('ea').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.ea=b.dataset.a;lset('lpi_ea',st.ea);renderEtf()});
+setInterval(()=>{if(EF)loadEtf()},600000);
 async function tick(force){if(st.busy&&!force)return;st.busy=1;try{await load(st.coin);$('upd').textContent='оновлено '+new Date().toLocaleTimeString('uk-UA')}catch(e){$('upd').textContent='помилка: '+e.message}finally{st.busy=0}}
 
 /* радар */
@@ -333,7 +395,7 @@ $('rtb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-c]');if
 $('rbtn').onclick=radar;
 
 st.hist[st.coin]=lget('lpi_h_'+st.coin,[]);drawH();
-tick(true);setInterval(tick,15000);
+tick(true);setInterval(tick,15000);show(location.hash.slice(1));
 setTimeout(radar,4000);setInterval(radar,180000);
 }
 </script>
