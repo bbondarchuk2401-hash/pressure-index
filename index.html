@@ -26,7 +26,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 20:50</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 20:55</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -333,7 +333,7 @@ function initChart(){if(CH)return;if(!window.LightweightCharts)throw new Error('
  CH=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3',fontFamily:'Inter,system-ui,sans-serif'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0}});
  CS=CH.addCandlestickSeries({upColor:'#2ec27e',downColor:'#e5534b',wickUpColor:'#2ec27e',wickDownColor:'#e5534b',borderVisible:false,autoscaleInfoProvider:orig=>{const r=orig();const ws=$('wl').checked&&st.wc===st.coin?st.walls||[]:[];if(!r||!ws.length)return r;const ps=ws.map(w=>w.p);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...ps),maxValue:Math.max(r.priceRange.maxValue,...ps)}}}});
  CV=CH.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});CH.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}})}
-async function loadChart(c){initChart();const j=await J(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${c}USDT&interval=${st.tf}&limit=500`);
+async function loadChart(c){if($('v-chart').hidden)return;initChart();const j=await J(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${c}USDT&interval=${st.tf}&limit=500`);
  const l=(j.result&&j.result.list||[]).slice().reverse();if(!l.length)throw new Error('нема свічок для '+c);if(c!==st.coin)return;
  const off=-new Date().getTimezoneOffset()*60,px=+l[l.length-1][4],d=Math.max(2,Math.min(6,4-Math.floor(Math.log10(px))));
  CS.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
@@ -347,7 +347,7 @@ function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textConte
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=6?4:w.r>=4?3:2,lineStyle:0,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)}`}))}
 /* вкладки */
 const VIEWS=['home','chart','etf'];
-function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);$('chips').hidden=v==='etf';$('px').hidden=v==='etf';if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart')setTimeout(fitCh,80);window.scrollTo(0,0)}
+function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);$('chips').hidden=v==='etf';$('px').hidden=v==='etf';if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}window.scrollTo(0,0)}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(location.hash.slice(1)===v||(v==='home'&&!location.hash))show(v);else location.hash=v==='home'?'':v});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* ETF */
