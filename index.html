@@ -26,7 +26,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 21:55</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 11.12 22:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -188,14 +188,14 @@ async function kDelta(c){const k=await wsS('klines',{symbol:c+'USDT',interval:'1
 /* перп: угоди й фандинг Binance зі стріму, рахуються з моменту вибору монети */
 const PS={c:null,m:new Map(),f:null,t0:0,w:null};
 function perpStream(c){if(PS.c===c)return;if(PS.w){PS.w.onclose=null;PS.w.close()}Object.assign(PS,{c,m:new Map(),f:null,t0:Date.now()});const s=c.toLowerCase()+'usdt';
- const go=()=>{const w=PS.w=new WebSocket(`wss://fstream.binance.com/market/stream?streams=${s}@aggTrade/${s}@markPrice@1s`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PS.c!==c)return;if(d.e==='markPriceUpdate')PS.f=+d.r*100;else if(d.e==='aggTrade'){const k=Math.floor(d.T/60e3),b=PS.m.get(k)||{b:0,v:0},q=+d.q;b.v+=q;if(!d.m)b.b+=q;PS.m.set(k,b)}};w.onclose=()=>{if(PS.w===w)setTimeout(()=>PS.c===c&&go(),5000)}};go()}
+ const go=()=>{const w=PS.w=new WebSocket(`wss://fstream.binance.com/market/stream?streams=${s}@aggTrade/${s}@markPrice@1s`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PS.c!==c)return;if(d.e==='markPriceUpdate')PS.f=+d.r*100;else if(d.e==='aggTrade'){const k=Math.floor(d.T/60e3),b=PS.m.get(k)||{b:0,v:0},q=+d.q;b.v+=q;if(!d.m)b.b+=q;PS.m.set(k,b)}};w.onclose=()=>{if(PS.w===w)setTimeout(()=>PS.c===c&&go(),15000)}};go()}
 function pDelta(){const cut=Math.floor(Date.now()/60e3)-59;let v=0,b=0;for(const[k,x]of PS.m){if(k<cut)PS.m.delete(k);else{v+=x.v;b+=x.b}}if(!v)throw new Error('збираю угоди…');return{d:2*b-v,sh:b/v,min:Math.min(60,Math.ceil((Date.now()-PS.t0)/60e3))}}
 /* Binance Perp: знімок через WS API + потік змін (REST біржа сторінці не віддає) */
 const PB={c:null,w:null,bk:null,buf:[],last:0,prev:null,state:''};
 function perpBook(c){if(PB.c===c)return;if(PB.w){PB.w.onclose=null;PB.w.close()}Object.assign(PB,{c,bk:null,buf:[],last:0,prev:null,state:'збираю стакан…'});const s=c.toLowerCase()+'usdt';
  const snap=async()=>{PB.state='знімок стакану…';try{const j=await wsF('depth',{symbol:c+'USDT',limit:1000});if(PB.c!==c)return;const b=new Map(),a=new Map();for(const[p,q]of j.bids)b.set(+p,+q);for(const[p,q]of j.asks)a.set(+p,+q);PB.lo=+j.bids[j.bids.length-1][0];PB.hi=+j.asks[j.asks.length-1][0];PB.bk={b,a};PB.last=j.lastUpdateId;PB.prev=null;const buf=PB.buf;PB.buf=[];for(const d of buf)if(PB.bk)apply(d);PB.state=''}catch(e){PB.state=e.message;PB.buf=[]}};
  const apply=d=>{if(d.u<PB.last)return;if(PB.prev!=null&&d.pu!==PB.prev){PB.bk=null;PB.buf=[d];snap();return}PB.prev=d.u;for(const[p,q]of d.b)+q?PB.bk.b.set(+p,+q):PB.bk.b.delete(+p);for(const[p,q]of d.a)+q?PB.bk.a.set(+p,+q):PB.bk.a.delete(+p)};
- const go=()=>{const w=PB.w=new WebSocket(`wss://fstream.binance.com/public/stream?streams=${s}@depth@500ms`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PB.c!==c)return;if(!PB.bk){PB.buf.push(d);if(PB.buf.length===1)snap();return}apply(d)};w.onclose=()=>{if(PB.w===w){PB.bk=null;PB.buf=[];setTimeout(()=>PB.c===c&&go(),3000)}}};
+ const go=()=>{const w=PB.w=new WebSocket(`wss://fstream.binance.com/public/stream?streams=${s}@depth@500ms`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PB.c!==c)return;if(!PB.bk){PB.buf.push(d);if(PB.buf.length===1)snap();return}apply(d)};w.onclose=()=>{if(PB.w===w){PB.bk=null;PB.buf=[];setTimeout(()=>PB.c===c&&go(),15000)}}};
  go()}
 function pbArr(){if(!PB.bk)throw new Error(PB.state||'збираю стакан…');const b=[...PB.bk.b].filter(x=>x[1]>0&&x[0]>=PB.lo).sort((x,y)=>y[0]-x[0]),a=[...PB.bk.a].filter(x=>x[1]>0&&x[0]<=PB.hi).sort((x,y)=>x[0]-y[0]);return{b,a}}
 const VEN=[
@@ -222,7 +222,7 @@ async function delta(u){const k=await J(u);let v=0,b=0;for(const x of k){v+=+x[5
 const LQ=[],seen=new Set();
 function addL(c,side,qty,px,t,ex){const id=ex+t+qty+px;if(seen.has(id))return;seen.add(id);LQ.push({c,side,usd:qty*px,qty,t,ex});const cut=Date.now()-7200e3;while(LQ.length&&LQ[0].t<cut)LQ.shift()}
 function liq1h(c){const cut=Date.now()-3600e3;let L=0,S=0,Lq=0,Sq=0;for(const x of LQ)if(x.c===c&&x.t>=cut){if(x.side==='L'){L+=x.usd;Lq+=x.qty}else{S+=x.usd;Sq+=x.qty}}return{L,S,Lq,Sq}}
-function ws(url,onmsg,onopen){const go=()=>{let w,pi;try{w=new WebSocket(url)}catch(_){return}w.onopen=()=>{pi=onopen&&onopen(w)};w.onmessage=e=>{try{onmsg(JSON.parse(e.data))}catch(_){}};w.onclose=()=>{clearInterval(pi);setTimeout(go,5000)}};go()}
+function ws(url,onmsg,onopen){const go=()=>{let w,pi;try{w=new WebSocket(url)}catch(_){return}w.onopen=()=>{pi=onopen&&onopen(w)};w.onmessage=e=>{try{onmsg(JSON.parse(e.data))}catch(_){}};w.onclose=()=>{clearInterval(pi);setTimeout(go,15000)}};go()}
 ws('wss://fstream.binance.com/market/ws/!forceOrder@arr',m=>{const o=m.o;if(!o)return;addL(o.s.replace(/USDT$/,''),o.S==='SELL'?'L':'S',+o.z||+o.q,+o.ap||+o.p,o.T,'Binance')});
 ws('wss://stream.bybit.com/v5/public/linear',m=>{if(!m.topic||!m.topic.startsWith('allLiquidation'))return;for(const x of m.data)addL(x.s.replace(/USDT$/,''),x.S==='Buy'?'L':'S',+x.v,+x.p,+x.T,'Bybit')},w=>{for(let i=0;i<COINS.length;i+=10)w.send(JSON.stringify({op:'subscribe',args:COINS.slice(i,i+10).map(c=>`allLiquidation.${c}USDT`)}));return setInterval(()=>{try{w.send('{"op":"ping"}')}catch(_){}},20000)});
 async function okLiq(c){const m=await okCt(c);const j=await J(`https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=${c}-USDT&state=filled`);for(const d of(j.data||[]))for(const x of(d.details||[]))addL(c,x.posSide==='long'||(x.posSide!=='short'&&x.side==='sell')?'L':'S',x.sz*m,+x.bkPx,+x.ts,'OKX')}
