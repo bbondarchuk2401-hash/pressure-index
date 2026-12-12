@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 12:00</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 12:10</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -544,7 +544,7 @@ async function mvFetchOne(a){
  for(let pg=0;pg<4;pg++){
   const f=await HLP({type:'userFillsByTime',user:a,startTime:st,endTime:now,aggregateByTime:true});if(!Array.isArray(f)||!f.length)break;
   f.sort((x,y)=>x.time-y.time);
-  for(const x of f){if(o.x.includes(x.tid))continue;o.x.push(x.tid);
+  for(const x of f){if(x.coin[0]==='@'||x.coin.includes('/')||o.x.includes(x.tid))continue;o.x.push(x.tid);
    const sz=+x.sz,s0=+x.startPosition,e=s0+(x.side==='B'?sz:-sz);let last=null;for(const y of o.m)if(y.c===x.coin&&(!last||y.te>last.te))last=y;
    let m=last&&last.sd===x.side&&x.time-last.te<=18e5?last:null;
    if(!m){m={c:x.coin,sd:x.side,t:x.time,te:x.time,s0,e,v:0,q:0,n:0};o.m.push(m)}
@@ -557,16 +557,16 @@ function mvKind(m){const sg=v=>Math.abs(v)<1e-12?0:Math.sign(v),a=sg(m.s0),b=sg(
  return Math.abs(m.e)>Math.abs(m.s0)?{k:'додав у '+n(b),o:1,s:b}:{k:'скоротив '+n(b),o:0,s:0}}
 function mvList(list,el,st,who){
  const names={};for(const t of list)names[t.a]=t.n||sa(t.a);const cut=Date.now()-864e5;let mv=[];
- for(const t of list){const o=MX.d[t.a];if(!o)continue;for(const m of o.m)if(m.te>=cut&&m.v>=5e4)mv.push({...m,a:t.a,...mvKind(m)})}
+ for(const t of list){const o=MX.d[t.a];if(!o)continue;for(const m of o.m)if(m.te>=cut&&m.v>=5e4&&m.c[0]!=='@')mv.push({...m,a:t.a,...mvKind(m)})}
  if(MVF.f==='open')mv=mv.filter(x=>x.o);mv.sort((x,y)=>y.te-x.te);
  const chk=list.filter(t=>MX.d[t.a]&&MX.d[t.a].t).length;$(st).textContent=`· перевірено ${chk} з ${list.length} гаманців`;
  if(!mv.length){$(el).innerHTML=`<span class="mut">${chk?`За останні 24 год ходів від $50K у ${who} не знайдено${chk<list.length?' (ще перевіряю решту)':''}.`:'Завантажую історію угод…'}</span>`;return}
- $(el).innerHTML=mv.slice(0,50).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.te-x.t>=6e4?'–'+new Date(x.te).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):''}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.s>0?'var(--g)':x.s<0?'var(--r)':'var(--mut)'};font-weight:600">${esc(x.k)}</span><b>${esc(x.c)}</b><span>${fu(x.v)}</span><span class="mut">сер. ціна ${fpx(x.v/x.q)}${x.n>1?` · ${x.n} угод`:''}</span></div>`).join('');
+ $(el).innerHTML=mv.slice(0,50).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.te-x.t>=6e4?'–'+new Date(x.te).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):''}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.s>0?'var(--g)':x.s<0?'var(--r)':'var(--mut)'};font-weight:600">${esc(x.k)}</span><b>${esc(x.c.replace(/^xyz:/,''))}</b>${x.c.startsWith('xyz:')?'<span class="tg">TradFi</span>':''}<span>${fu(x.v)}</span><span class="mut">сер. ціна ${fpx(x.v/x.q)}${x.n>1?` · ${x.n} угод`:''}</span></div>`).join('');
 }
 function trMoves(){if(!TR.lb)return;mvList(trWh(),'mwl','mws','китів');mvList(trTop(),'mvl','mvs','топ-30')}
 async function mvCycle(){
  if(MX.busy||!TR.lb||$('v-moves').hidden||document.hidden)return;MX.busy=1;
- try{const u=[...new Map([...trWh(),...trTop()].map(t=>[t.a,t])).values()].filter(t=>!MX.d[t.a]||Date.now()-MX.d[t.a].t>3e5).sort((x,y)=>((MX.d[x.a]||{}).t||0)-((MX.d[y.a]||{}).t||0));
+ try{const W=trWh(),T=trTop(),I=[];for(let i=0;i<30;i++){if(W[i])I.push(W[i]);if(T[i])I.push(T[i])}const u=[...new Map(I.map(t=>[t.a,t])).values()].filter(t=>!MX.d[t.a]||Date.now()-MX.d[t.a].t>3e5).sort((x,y)=>((MX.d[x.a]||{}).t||0)-((MX.d[y.a]||{}).t||0));
   for(const t of u){if($('v-moves').hidden||document.hidden)break;try{await mvFetchOne(t.a)}catch(e){}mvSave();trMoves();await new Promise(r=>setTimeout(r,3000))}
  }finally{MX.busy=0}
 }
