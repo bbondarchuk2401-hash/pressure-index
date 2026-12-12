@@ -30,7 +30,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 16:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 16:45</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -621,6 +621,19 @@ $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 const AN={d:null,ch:null,ls:null,t:0};
 const ANURL='https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
 async function anLoad(){try{const r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
+/* живий статус активних сетапів за 1-хв свічками Hyperliquid (сервер оновлює із запізненням) */
+AN.live={};
+async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.cfg||{};
+ const act=(d.setups||[]).filter(s=>s.st==='pending'||s.st==='open');let ch=0;
+ for(const s0 of act){try{const s={...s0};const from=Math.max(s.lastT||s.t,s.t);
+  const k=await HLP({type:'candleSnapshot',req:{coin:s.c,interval:'1m',startTime:from,endTime:Date.now()}});const L=s.side==='long'?1:-1;
+  for(const x0 of k){const x={t:x0.t,h:+x0.h,l:+x0.l,c:+x0.c};
+   if(s.st==='pending'){if(x.t>s.t+(cfg.pendingH||6)*36e5){s.st='expired';break}if(L>0?x.l<=s.entry:x.h>=s.entry){s.st='open';s.tf=x.t;s.part=0;s.cur=s.stop;if(L>0?x.l<=s.stop:x.h>=s.stop){s.st='closed';s.res='стоп';break}}continue}
+   if(s.st==='open'){const cur=s.cur??(s.part?s.entry:s.stop);if(L>0?x.l<=cur:x.h>=cur){s.st='closed';s.res=s.part?'беззбиток':'стоп';break}if(!s.part&&(L>0?x.h>=s.tp1:x.l<=s.tp1)){s.part=cfg.tp1Part||.3;s.cur=s.entry}if(L>0?x.h>=s.tp2:x.l<=s.tp2){s.st='closed';s.res='TP2';break}}}
+  const px=k.length?+k[k.length-1].c:s.px,risk=Math.abs(s.entry-s.stop);const r=s.st==='open'||s.st==='closed'?L*(px-s.entry)/risk:0;
+  let shown={...s};if(s.st==='closed'||s.st==='expired'){shown.st='open';shown.note=s.st==='expired'?'ліміт прострочено':'за живими даними вже '+s.res}
+  AN.live[s0.id]={srv:d.updated,t:Date.now(),px,r,note:shown.note,s:{st:shown.st,tf:s.tf,part:s.part}};ch=1}catch(e){}}
+ if(ch&&!$('v-an').hidden)anRender()}
 function anOpen(){if(!AN.d||Date.now()-AN.t>6e4)anLoad();else anRender();if(!AN.tm)AN.tm=setInterval(()=>{if(!$('v-an').hidden&&!document.hidden)anLoad()},12e4)}
 function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},dep=S.dep||945;
  const age=Math.round((Date.now()-d.updated)/6e4);$('ast').textContent=`· оновлено ${new Date(d.updated).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} (${age} хв тому)${d.err?' · помилка: '+d.err:''}`;
@@ -629,8 +642,8 @@ function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},
  $('ask').innerHTML=`<div><span class="mut sm">Сетапів сьогодні</span><b>${tN} / ${cfg.maxDay||10}</b></div><div><span class="mut sm">Активні</span><b>${(S.pending||0)+(S.open||0)}</b><span class="mut sm">ліміт ${S.pending||0} · в позиції ${S.open||0}</span></div><div><span class="mut sm">Закрито</span><b>${S.closed||0}</b><span class="mut sm">+${S.wins||0} / −${S.losses||0} / 0: ${S.be||0}</span></div><div><span class="mut sm">Виграшних</span><b>${wr==null?'—':wr+'%'}</b><span class="mut sm">PF ${S.pf??'—'}</span></div><div><span class="mut sm">Сума R</span><b style="color:${col(S.totalR||0)}">${S.totalR>0?'+':''}${S.totalR??0}R</b></div><div><span class="mut sm">Депозит</span><b style="color:${col(dep-945)}">$${dep.toFixed(2)}</b><span class="mut sm">старт $945</span></div>`;
  if(window.LightweightCharts){if(!AN.ch){AN.ch=LightweightCharts.createChart($('aeq'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true}});AN.ls=AN.ch.addLineSeries({color:'#a78bfa',lineWidth:2})}
   const off=-new Date().getTimezoneOffset()*60,m=new Map();for(const[t,v]of d.eq||[])m.set(Math.floor(t/1e3)+off,v);const pts=[...m].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({time,value}));if(pts.length===1)pts.push({time:pts[0].time+60,value:pts[0].value});AN.ls.setData(pts);AN.ch.timeScale().fitContent()}
- const act=(d.setups||[]).filter(s=>s.st==='pending'||s.st==='open');
- $('aac').innerHTML=act.length?act.map(s=>{const L=s.side==='long',sum=dep*(cfg.riskPct||.005)/(s.stopPct/100);const stg=s.st==='pending'?'чекає ліміт до '+new Date(s.t+(cfg.pendingH||6)*36e5).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):s.part?'в позиції · TP1 взято, стоп у беззбитку':'в позиції з '+new Date(s.tf).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+ const act=(d.setups||[]).filter(s=>s.st==='pending'||s.st==='open').map(s=>AN.live[s.id]&&AN.live[s.id].srv===d.updated?{...s,...AN.live[s.id].s,lv:AN.live[s.id]}:s);if(Date.now()-(AN.lvT||0)>6e4&&act.length)anLive();
+ $('aac').innerHTML=act.length?act.map(s=>{const L=s.side==='long',sum=dep*(cfg.riskPct||.005)/(s.stopPct/100);const tm=t=>new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});const stg=(s.lv?`<b style="color:var(--ink)">наживо ${tm(s.lv.t)}:</b> ${s.st==='open'?`ордер узявся о ${tm(s.tf)}, `:''}ціна ${fpx(s.lv.px)}${s.st==='open'?`, зараз <b style="color:${col(s.lv.r)}">${s.lv.r>0?'+':''}${s.lv.r.toFixed(2)}R</b>`:''} · `:'')+(s.st==='pending'?'чекає ліміт до '+new Date(s.t+(cfg.pendingH||6)*36e5).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):s.part?'в позиції · TP1 взято, стоп у беззбитку':'в позиції з '+new Date(s.tf).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}))+(s.lv&&s.lv.note?` · <b>${s.lv.note}</b>`:'');
   return`<div class="su"><div class="hd1"><b>${esc(s.c)}</b><span class="dir ${L?'L':'S'}">${L?'Вхід лімітом лонг':'Вхід лімітом шорт'}</span><span class="stg">оцінка ${s.score}</span><span class="mut sm">${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${stg}</span></div>
   <div class="lv"><div><span>1 ціна входу</span><b>${fpx(s.entry)}</b></div><div><span>2 сума (номінал)</span><b>$${sum.toFixed(0)}</b></div><div><span>3 стоп-лос</span><b class="r">${fpx(s.stop)}</b> <span>${s.stopPct}%</span></div><div><span>TP1 (30%, стоп у б/з)</span><b class="g">${fpx(s.tp1)}</b></div><div><span>TP2</span><b class="g">${fpx(s.tp2)}</b></div><div><span>ціна при створенні</span><b>${fpx(s.px)}</b></div></div>
   <ul>${(s.why||[]).map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join(''):'<span class="mut">Зараз активних сетапів немає — програма чекає, поки умови зійдуться (оцінка ≥65).</span>';
