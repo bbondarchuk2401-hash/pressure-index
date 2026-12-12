@@ -17,10 +17,12 @@ h2{font-size:12px;color:var(--mut);margin:0 0 10px;font-weight:600}
 .mut{color:var(--mut)}.g{color:var(--g)}.r{color:var(--r)}.sm{font-size:12px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible{outline:2px solid var(--v);outline-offset:2px}
-</style></head><body><div id="scr"><div class="wrap">
+</style></head><body><div id="ptr"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div id="scr"><div class="wrap">
 
 <style>
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:10px}
+#rf{margin-inline-start:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--ln);background:#1c2230;display:grid;place-items:center;cursor:pointer}#rf svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}#rf.spin svg,#ptr.spin svg{animation:rfs .8s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
+#ptr{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));z-index:30;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#1c2230;border:1px solid var(--ln);display:grid;place-items:center;opacity:0;transform:translateY(-60px);transition:opacity .15s}#ptr svg{width:20px;height:20px;fill:none;stroke:var(--v);stroke-width:2;stroke-linecap:round}
 header h1{font-size:20px;margin:0}
 #upd{margin-inline-start:auto}
 #chips{display:flex;gap:4px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
@@ -28,7 +30,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 13:00</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 16:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -636,6 +638,22 @@ function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},
  $('acl').innerHTML=cl.length?cl.map(s=>`<tr><td>${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span></td><td>${s.st==='expired'?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')}</td><td style="color:${col(s.R||0)}">${s.st==='expired'?'—':(s.R>0?'+':'')+s.R}</td><td>${s.score}</td></tr>`).join(''):'<tr><td colspan="5" class="mut">Поки нічого не закрито.</td></tr>';
  const g=d.diag||{};$('adg').innerHTML=`<p>Джерела останнього запуску: Hyperliquid — монет ${g.hl?.coins??'—'}${g.hl?.missing?.length?` (нема на Hyperliquid: ${g.hl.missing.join(', ')})`:''}; натовп — ${g.crowd?.src||'недоступний'} (${g.crowd?.ok??0} монет); ETF — ${g.etf?.ok?'так':'ні'}; гаманці китів/топ-30 — ${g.wallets?.ok??0} з ${g.wallets?.all??0}. Кандидатів: ${g.scan?.cand??'—'}, найкращі: ${(g.scan?.best||[]).join(', ')||'—'}.</p>`;
 }
+/* оновлення: кнопка і свайп вниз */
+let RF=0;
+async function refreshNow(){if(RF)return;RF=1;$('rf').classList.add('spin');$('ptr').classList.add('spin');
+ const v=VIEWS.find(x=>!$('v-'+x).hidden)||'home';
+ try{if(v==='home')await load();
+  else if(v==='chart'){await load();await loadChart(st.coin)}
+  else if(v==='etf')await loadEtf();
+  else if(v==='traders'){TR.posT=0;await trLoad()}
+  else if(v==='moves'){for(const a in MX.d)MX.d[a].t-=3e5;await trLoad();$('mst').textContent=$('trs').textContent;trMoves();mvCycle()}
+  else if(v==='an'){AN.t=0;await anLoad()}
+ }catch(e){}finally{RF=0;$('rf').classList.remove('spin');$('ptr').classList.remove('spin');ptrSet(0)}}
+$('rf').addEventListener('click',refreshNow);
+let PY=null,PD=0;const ptrSet=d=>{const p=$('ptr');p.style.transition=d?'none':'transform .2s,opacity .2s';p.style.transform=`translateY(${Math.min(d,90)-60}px) rotate(${d*3}deg)`;p.style.opacity=d?Math.min(1,d/70):0};
+$('scr').addEventListener('touchstart',e=>{PY=$('scr').scrollTop<=0&&e.touches.length===1?e.touches[0].clientY:null;PD=0},{passive:true});
+$('scr').addEventListener('touchmove',e=>{if(PY==null||RF)return;if(e.target.closest('#ch,#aeq,#ech'))return;PD=Math.max(0,(e.touches[0].clientY-PY)*.5);if($('scr').scrollTop>0){PY=null;PD=0}ptrSet(PD)},{passive:true});
+$('scr').addEventListener('touchend',()=>{if(PY==null)return;PY=null;if(PD>=70){ptrSet(70);refreshNow()}else ptrSet(0);PD=0});
 /* великі угоди наживо — Hyperliquid WS */
 const LT={ws:null,list:lget('lpi_lt',[]).filter(x=>Date.now()-x.t<864e5),agg:new Map(),min:25e4,coins:['BTC','ETH','SOL','HYPE']};
 function ltTag(a){if(!TR.lb)return'';if(trWh().some(t=>t.a===a))return'кит';if(trTop().some(t=>t.a===a))return'топ-30';return''}
