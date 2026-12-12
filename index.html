@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 10:20</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 10:30</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -380,7 +380,7 @@ $('hm2').onclick=()=>{st.hm='p';$('hm2').classList.add('on');$('hm1').classList.
 const ro=new ResizeObserver(drawH);ro.observe($('hc'));
 
 /* графік */
-let CH=null,CS=null,CV=null,chKey='',WL=[],chLen=0;
+let CH=null,CS=null,CV=null,chKey='',WL=[],chLen=0,chFirst=0;
 const fitCh=()=>{if(CH&&chLen)CH.timeScale().setVisibleLogicalRange({from:chLen-140,to:chLen+8})};
 const TF=[['5','5 хв'],['15','15 хв'],['60','1 год'],['240','4 год']];
 st.tf=lget('lpi_tf','15');if(!TF.some(t=>t[0]===st.tf))st.tf='15';
@@ -396,11 +396,11 @@ async function loadChart(c){if($('v-chart').hidden)return;initChart();const j=aw
  const l=(j.result&&j.result.list||[]).slice().reverse();if(!l.length)throw new Error('нема свічок для '+c);if(c!==st.coin)return;
  const off=-new Date().getTimezoneOffset()*60,px=+l[l.length-1][4],d=Math.max(2,Math.min(6,4-Math.floor(Math.log10(px))));
  CS.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
+ const k=c+st.tf,same=chKey===k,lr=same?CH.timeScale().getVisibleLogicalRange():null,nf=+l[0][0]/1000+off,sh=same&&chFirst?Math.round((nf-chFirst)/(+st.tf*60)):0;
  CS.setData(l.map(x=>({time:+x[0]/1000+off,open:+x[1],high:+x[2],low:+x[3],close:+x[4]})));
  CV.setData(l.map(x=>({time:+x[0]/1000+off,value:+x[5],color:+x[4]>=+x[1]?'rgba(46,194,126,.35)':'rgba(229,83,75,.35)'})));
  $('cht').textContent=c+'USDT';
- chLen=l.length;const k=c+st.tf;if(chKey!==k){chKey=k;fitCh()}
-CH.priceScale('right').applyOptions({autoScale:true});
+ chLen=l.length;chFirst=nf;if(!same){chKey=k;fitCh();CH.priceScale('right').applyOptions({autoScale:true})}else if(lr)CH.timeScale().setVisibleLogicalRange({from:lr.from-sh,to:lr.to-sh});
  drawWalls()}
 function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';return}
  const row=(lab,B,A,cls)=>{const t=B+A;if(!t)return`<div class="br ${cls||''}"><span>${lab}</span><span class="mut">нема даних</span><span></span></div>`;const sh=B/t,r=B>=A?B/A:A/B;const v=Math.abs(sh-.5)<.03?'<span class="mut">паритет</span>':`<span style="color:${sh>.5?'var(--g)':'var(--r)'}">${sh>.5?'покупці':'продавці'} ×${r>=10?r.toFixed(0):r.toFixed(1)}</span>`;
