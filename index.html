@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 11:45</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 12:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -181,7 +181,7 @@ header h1{font-size:20px;margin:0}
 <section class="card"><h2>Великі угоди наживо (BTC, ETH, SOL, HYPE, від $250K за один ринковий ордер) <span id="lts" class="mut" style="font-weight:400"></span></h2><div id="ltl" class="sm mut">Підключення…</div></section>
 <section class="card" style="margin-top:12px"><h2>Кити: найбільші рахунки <span id="mws" class="mut" style="font-weight:400"></span></h2><div id="mwl" class="sm mut">Завантажую історію угод…</div></section>
 <section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Завантажую історію угод…</div></section>
-<p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Один ордер = один рядок (усі його заповнення разом), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
+<p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Великі гравці дроблять вхід на десятки дрібних ордерів, тому серія угод в одну сторону по одній монеті з перервами не більше 30 хв = один хід (сума, середня ціна, кількість угод), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
 </main>
 </div></div>
 <style>
@@ -537,29 +537,31 @@ function trDet(t,ps){
 const MVF={f:lget('lpi_mvf','all')};
 function trWh(){return TR.lb.filter(x=>x.av>=1e6&&x.w.month.vlm/x.av<300).sort((a,b)=>b.av-a.av).slice(0,30)}
 /* ходи з історії угод біржі (userFillsByTime) — не залежать від того, чи була відкрита сторінка */
-const MX={d:lget('lpi_mvx2',{}),busy:0,timer:null,done:0,tot:0};
-const mvSave=()=>{const cut=Date.now()-864e5;for(const a in MX.d){const o=MX.d[a];o.m=o.m.filter(x=>x.t>=cut&&(x.v>=5e4||Date.now()-x.te<6e5));for(const x of o.m)if(Date.now()-x.te>6e5)x.f=[];if(!o.m.length&&Date.now()-o.t>864e5)delete MX.d[a]}lset('lpi_mvx2',MX.d)};
+const MX={d:lget('lpi_mvx3',{}),busy:0,timer:null,done:0,tot:0};
+const mvSave=()=>{const cut=Date.now()-864e5;for(const a in MX.d){const o=MX.d[a];o.m=o.m.filter(x=>x.te>=cut&&(x.v>=5e4||Date.now()-x.te<36e5));if(!o.m.length&&Date.now()-o.t>864e5)delete MX.d[a]}lset('lpi_mvx3',MX.d)};
 async function mvFetchOne(a){
- const o=MX.d[a]||(MX.d[a]={t:0,m:[]}),now=Date.now();let st=Math.max(now-864e5,o.t?o.t-12e4:0);
- for(let pg=0;pg<3;pg++){
+ const o=MX.d[a]||(MX.d[a]={t:0,m:[]}),now=Date.now();o.x=o.x||[];let st=Math.max(now-864e5,o.t?o.t-12e4:0);
+ for(let pg=0;pg<4;pg++){
   const f=await HLP({type:'userFillsByTime',user:a,startTime:st,endTime:now,aggregateByTime:true});if(!Array.isArray(f)||!f.length)break;
-  for(const x of f){const sz=+x.sz,s0=+x.startPosition,e=s0+(x.side==='B'?sz:-sz),k=x.coin+'|'+x.oid;let m=o.m.find(y=>y.k===k);
-   if(!m){m={k,c:x.coin,t:x.time,te:x.time,s0,e,v:0,q:0,f:[]};o.m.push(m)}
-   if(m.f.includes(x.tid))continue;m.f.push(x.tid);if(m.f.length>60)m.f.shift();
-   m.v+=+x.px*sz;m.q+=sz;if(x.time<m.t){m.t=x.time;m.s0=s0}if(x.time>=m.te){m.te=x.time;m.e=e}}
+  f.sort((x,y)=>x.time-y.time);
+  for(const x of f){if(o.x.includes(x.tid))continue;o.x.push(x.tid);
+   const sz=+x.sz,s0=+x.startPosition,e=s0+(x.side==='B'?sz:-sz);let last=null;for(const y of o.m)if(y.c===x.coin&&(!last||y.te>last.te))last=y;
+   let m=last&&last.sd===x.side&&x.time-last.te<=18e5?last:null;
+   if(!m){m={c:x.coin,sd:x.side,t:x.time,te:x.time,s0,e,v:0,q:0,n:0};o.m.push(m)}
+   m.v+=+x.px*sz;m.q+=sz;m.n++;if(x.time>=m.te){m.te=x.time;m.e=e}}
   if(f.length<2000)break;st=f[f.length-1].time+1}
- o.t=now;
+ if(o.x.length>600)o.x=o.x.slice(-600);o.t=now;
 }
 function mvKind(m){const sg=v=>Math.abs(v)<1e-12?0:Math.sign(v),a=sg(m.s0),b=sg(m.e),n=x=>x>0?'лонг':'шорт';
  if(a===0)return{k:'відкрив '+n(b),o:1,s:b};if(b===0)return{k:'закрив '+n(a),o:0,s:0};if(a!==b)return{k:'розвернув у '+n(b),o:1,s:b};
  return Math.abs(m.e)>Math.abs(m.s0)?{k:'додав у '+n(b),o:1,s:b}:{k:'скоротив '+n(b),o:0,s:0}}
 function mvList(list,el,st,who){
  const names={};for(const t of list)names[t.a]=t.n||sa(t.a);const cut=Date.now()-864e5;let mv=[];
- for(const t of list){const o=MX.d[t.a];if(!o)continue;for(const m of o.m)if(m.t>=cut&&m.v>=5e4)mv.push({...m,a:t.a,...mvKind(m)})}
- if(MVF.f==='open')mv=mv.filter(x=>x.o);mv.sort((x,y)=>y.t-x.t);
+ for(const t of list){const o=MX.d[t.a];if(!o)continue;for(const m of o.m)if(m.te>=cut&&m.v>=5e4)mv.push({...m,a:t.a,...mvKind(m)})}
+ if(MVF.f==='open')mv=mv.filter(x=>x.o);mv.sort((x,y)=>y.te-x.te);
  const chk=list.filter(t=>MX.d[t.a]&&MX.d[t.a].t).length;$(st).textContent=`· перевірено ${chk} з ${list.length} гаманців`;
  if(!mv.length){$(el).innerHTML=`<span class="mut">${chk?`За останні 24 год ходів від $50K у ${who} не знайдено${chk<list.length?' (ще перевіряю решту)':''}.`:'Завантажую історію угод…'}</span>`;return}
- $(el).innerHTML=mv.slice(0,50).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.s>0?'var(--g)':x.s<0?'var(--r)':'var(--mut)'};font-weight:600">${esc(x.k)}</span><b>${esc(x.c)}</b><span>${fu(x.v)}</span><span class="mut">ціна ${fpx(x.v/x.q)}</span></div>`).join('');
+ $(el).innerHTML=mv.slice(0,50).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.te-x.t>=6e4?'–'+new Date(x.te).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):''}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.s>0?'var(--g)':x.s<0?'var(--r)':'var(--mut)'};font-weight:600">${esc(x.k)}</span><b>${esc(x.c)}</b><span>${fu(x.v)}</span><span class="mut">сер. ціна ${fpx(x.v/x.q)}${x.n>1?` · ${x.n} угод`:''}</span></div>`).join('');
 }
 function trMoves(){if(!TR.lb)return;mvList(trWh(),'mwl','mws','китів');mvList(trTop(),'mvl','mvs','топ-30')}
 async function mvCycle(){
