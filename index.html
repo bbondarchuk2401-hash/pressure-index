@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 07:45</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 08:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -150,7 +150,9 @@ header h1{font-size:20px;margin:0}
 .tl{width:100%;border-collapse:collapse;font-size:13px}.tl th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px;white-space:nowrap}.tl td{padding:8px 6px;border-top:1px solid var(--ln);white-space:nowrap}
 .tl tr[data-i],.tl tr[data-k]{cursor:pointer}.tl tr.sel td{background:#1c2230}
 .dir{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}.dir.L{background:#1f5c41}.dir.S{background:#6b2a2a}.dir.F{background:#2a3442;color:var(--mut)}
-.det td{background:#10151c;white-space:normal}
+.trl>div[data-i]{padding:10px 4px;border-top:1px solid var(--ln);cursor:pointer}.trl>div[data-i]:first-child{border-top:0}.trl>div.sel{background:#1c2230;border-radius:8px}
+.tr1,.tr2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tr1 .nm{font-weight:700;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr1 .rk{color:var(--mut);width:22px;flex:none}.tr2{font-size:12px;color:var(--mut);margin:4px 0 0 30px;gap:4px 12px}.tr2 b{color:var(--ink);font-weight:600}
+.det{background:#10151c;border-radius:8px;padding:10px;margin:6px 0 4px}.pc{padding:8px 0;border-top:1px solid var(--ln);font-size:13px}.pc:first-of-type{border-top:0}.pc .tr2{margin-left:0}
 #tvs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#tvs>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}#tvs .ar{font-size:44px;line-height:1;font-weight:700}#tvs b{display:block;font-size:20px}#tvs .vd{grid-column:1/-1;background:none;border:0;padding:0 2px;display:block}
 .mv{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--ln);font-size:13px;flex-wrap:wrap}.mv:first-child{border-top:0}
 </style>
@@ -161,7 +163,7 @@ header h1{font-size:20px;margin:0}
 <div id="tvs"></div>
 <section class="card"><h2>Свіжі ходи топів <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Порівняння з попереднім знімком з'явиться після наступного оновлення (раз на 2 хв, поки вкладка відкрита).</div></section>
 <section class="card" style="margin-top:12px"><h2>Хто де стоїть, по монетах — натисни на монету, щоб відфільтрувати трейдерів</h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг лонг / шорт</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
-<section class="card" style="margin-top:12px"><h2 id="tlh">Трейдери — натисни, щоб побачити позиції</h2><div class="scroll"><table class="tl"><thead><tr><th>#</th><th>Гаманець</th><th>Прибуток</th><th>ROI</th><th>Рахунок</th><th>Напрям</th><th>Чиста позиція</th></tr></thead><tbody id="ttb"><tr><td colspan="7" class="mut">Завантаження рейтингу (~5 с)…</td></tr></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><h2 id="tlh">Трейдери — натисни, щоб побачити позиції</h2><div id="ttb" class="trl"><div class="mut">Завантаження рейтингу (~5 с)…</div></div></section>
 <p class="mut sm" style="margin-top:12px">Джерело: публічне API Hyperliquid (рейтинг stats-data.hyperliquid.xyz, позиції api.hyperliquid.xyz). Рейтинг оновлюється раз на 30 хв, позиції — раз на 2 хв. Інсайдера за даними відрізнити неможливо: тут видно лише, що прибуткові гаманці роблять зараз. Ці трейдери торгують на Hyperliquid, не на MEXC/Binance.</p>
 </main>
 </div></div>
@@ -421,7 +423,7 @@ function trVs(byC){const c=TR.coin||'BTC',o=byC[c],cr=CR[c];
 const TR={per:lget('lpi_trp','month'),lb:null,lbT:0,pos:{},posT:0,sel:null,coin:null,busy:0,timer:null};
 const sa=a=>a.slice(0,6)+'…'+a.slice(-4);
 const fu=v=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0);return(v<0?'−':'')+'$'+t};
-const fpx=x=>{x=+x;return x>=1000?x.toLocaleString('uk-UA',{maximumFractionDigits:1}):x>=1?x.toFixed(3):x.toPrecision(4)};
+const fpx=x=>{x=+x;const d=x>=1000?1:x>=10?2:x>=1?3:x>=.01?4:6;return x.toLocaleString('uk-UA',{minimumFractionDigits:d,maximumFractionDigits:d})};
 async function JT(u,o,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||30000);try{const r=await fetch(u,{...o,signal:c.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 async function trLb(){
  if(TR.lb&&Date.now()-TR.lbT<1800000)return;
@@ -461,15 +463,16 @@ function trRender(){
  $('ttb').innerHTML=top.map((t,i)=>{const ps=TR.pos[t.a];if(TR.coin&&!(ps&&ps.some(x=>x.c===TR.coin)))return'';const n=net[i];
   const d=ps==null?'<span class="dir F">нема даних</span>':!ps.length?'<span class="dir F">без позицій</span>':n>=0?'<span class="dir L">лонг</span>':'<span class="dir S">шорт</span>';
   const cp=TR.coin&&ps?ps.find(x=>x.c===TR.coin):null;
-  let h=`<tr data-i="${t.a}" class="${TR.sel===t.a?'sel':''}"><td>${i+1}</td><td><b>${esc(t.n||sa(t.a))}</b></td><td class="g">${fu(t.w[p].pnl)} <span class="mut sm">${pn}</span></td><td>${(t.w[p].roi*100).toFixed(0)}%</td><td>${fu(t.av)}</td><td>${d}</td><td style="color:${col(cp?cp.sz:n||0)}">${cp?(cp.sz>0?'лонг ':'шорт ')+fu(cp.v)+' від '+fpx(cp.e):n==null?'—':fu(n)}</td></tr>`;
-  if(TR.sel===t.a)h+=`<tr class="det"><td colspan="7">${trDet(t,ps)}</td></tr>`;return h}).join('');
+  const np=cp?`<span>${TR.coin}: <b style="color:${col(cp.sz)}">${cp.sz>0?'лонг':'шорт'} ${fu(cp.v)}</b> від ${fpx(cp.e)}</span>`:n?`<span>чиста <b style="color:${col(n)}">${fu(n)}</b></span>`:'';
+  let h=`<div data-i="${t.a}" class="${TR.sel===t.a?'sel':''}"><div class="tr1"><span class="rk">${i+1}</span><span class="nm">${esc(t.n||sa(t.a))}</span>${d}</div><div class="tr2"><span><b class="g">${fu(t.w[p].pnl)}</b> ${pn}</span><span>ROI <b>${(t.w[p].roi*100).toFixed(0)}%</b></span><span>рахунок <b>${fu(t.av)}</b></span>${np}</div>`;
+  if(TR.sel===t.a)h+=`<div class="det">${trDet(t,ps)}</div>`;return h+'</div>'}).join('')||'<div class="mut">Нікого.</div>';
 }
 function trDet(t,ps){
  const link=`<a href="https://hypurrscan.io/address/${t.a}" target="_blank" rel="noopener" style="color:var(--v)">${sa(t.a)} — відкрити на Hypurrscan</a>`;
  if(ps==null)return link+'<div class="mut">Позиції не завантажились.</div>';
  if(!ps.length)return link+'<div class="mut">Зараз без відкритих позицій.</div>';
  const s=ps.slice().sort((a,b)=>b.v-a.v);
- return link+`<div class="scroll"><table class="tl" style="margin-top:6px"><thead><tr><th>Монета</th><th>Напрям</th><th>Обсяг</th><th>Вхід</th><th>Поточна</th><th>PnL</th><th>Плече</th><th>Ліквідація</th></tr></thead><tbody>${s.map(x=>`<tr><td><b>${esc(x.c)}</b></td><td><span class="dir ${x.sz>0?'L':'S'}">${x.sz>0?'лонг':'шорт'}</span></td><td>${fu(x.v)}</td><td>${fpx(x.e)}</td><td>${fpx(x.v/Math.abs(x.sz))}</td><td style="color:${col(x.u)}">${fu(x.u)}</td><td>${x.lev}</td><td>${x.liq?fpx(x.liq):'—'}</td></tr>`).join('')}</tbody></table></div>`;
+ return link+s.map(x=>`<div class="pc"><div class="tr1"><b>${esc(x.c)}</b><span class="dir ${x.sz>0?'L':'S'}">${x.sz>0?'лонг':'шорт'}</span><span class="mut sm">${x.lev}</span><span style="margin-inline-start:auto;color:${col(x.u)};font-weight:700">${fu(x.u)}</span></div><div class="tr2"><span>обсяг <b>${fu(x.v)}</b></span><span>вхід <b>${fpx(x.e)}</b></span><span>зараз <b>${fpx(x.v/Math.abs(x.sz))}</b></span><span>ліквідація <b>${x.liq?fpx(x.liq):'—'}</b></span></div></div>`).join('');
 }
 function trMoves(since){
  const names={};if(TR.lb)for(const t of trTop())names[t.a]=t.n||sa(t.a);
@@ -489,7 +492,7 @@ async function trLoad(force){
 }
 function trOpen(){trMoves(null);if(!TR.lb||Date.now()-TR.posT>120000)trLoad();else trRender();if(!TR.timer)TR.timer=setInterval(()=>{if(!$('v-traders').hidden&&!document.hidden)trLoad()},120000)}
 $('tp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||TR.busy)return;TR.per=b.dataset.p;lset('lpi_trp',TR.per);TR.sel=null;TR.coin=null;TR.posT=0;trLoad()});
-$('ttb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;TR.sel=TR.sel===tr.dataset.i?null:tr.dataset.i;trRender()});
+$('ttb').addEventListener('click',e=>{if(e.target.closest('a,.det'))return;const tr=e.target.closest('[data-i]');if(!tr)return;TR.sel=TR.sel===tr.dataset.i?null:tr.dataset.i;trRender()});
 $('tcb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;TR.coin=TR.coin===tr.dataset.k?null:tr.dataset.k;trRender()});
 
 /* радар */
