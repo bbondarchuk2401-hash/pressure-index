@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 08:00</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 08:10</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -150,6 +150,7 @@ header h1{font-size:20px;margin:0}
 .tl{width:100%;border-collapse:collapse;font-size:13px}.tl th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px;white-space:nowrap}.tl td{padding:8px 6px;border-top:1px solid var(--ln);white-space:nowrap}
 .tl tr[data-i],.tl tr[data-k]{cursor:pointer}.tl tr.sel td{background:#1c2230}
 .dir{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}.dir.L{background:#1f5c41}.dir.S{background:#6b2a2a}.dir.F{background:#2a3442;color:var(--mut)}
+.tl td.vv{white-space:normal}@media (max-width:480px){.tl th,.tl td{padding:7px 4px;font-size:12px}.tl td.vv span{display:block}.tl td.vv{font-size:0}.tl td.vv span{font-size:12px}}
 .trl>div[data-i]{padding:10px 4px;border-top:1px solid var(--ln);cursor:pointer}.trl>div[data-i]:first-child{border-top:0}.trl>div.sel{background:#1c2230;border-radius:8px}
 .tr1,.tr2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tr1 .nm{font-weight:700;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr1 .rk{color:var(--mut);width:22px;flex:none}.tr2{font-size:12px;color:var(--mut);margin:4px 0 0 30px;gap:4px 12px}.tr2 b{color:var(--ink);font-weight:600}
 .det{background:#10151c;border-radius:8px;padding:10px;margin:6px 0 4px}.pc{padding:8px 0;border-top:1px solid var(--ln);font-size:13px}.pc:first-of-type{border-top:0}.pc .tr2{margin-left:0}
@@ -162,7 +163,7 @@ header h1{font-size:20px;margin:0}
 <div class="ts" id="tsum"></div>
 <div id="tvs"></div>
 <section class="card"><h2>Свіжі ходи топів <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Порівняння з попереднім знімком з'явиться після наступного оновлення (раз на 2 хв, поки вкладка відкрита).</div></section>
-<section class="card" style="margin-top:12px"><h2>Хто де стоїть, по монетах — натисни на монету, щоб відфільтрувати трейдерів</h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг лонг / шорт</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><h2>Хто де стоїть, по монетах — натисни на монету, щоб відфільтрувати трейдерів</h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг Л / Ш</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><h2 id="tlh">Трейдери — натисни, щоб побачити позиції</h2><div id="ttb" class="trl"><div class="mut">Завантаження рейтингу (~5 с)…</div></div></section>
 <p class="mut sm" style="margin-top:12px">Джерело: публічне API Hyperliquid (рейтинг stats-data.hyperliquid.xyz, позиції api.hyperliquid.xyz). Рейтинг оновлюється раз на 30 хв, позиції — раз на 2 хв. Інсайдера за даними відрізнити неможливо: тут видно лише, що прибуткові гаманці роблять зараз. Ці трейдери торгують на Hyperliquid, не на MEXC/Binance.</p>
 </main>
@@ -457,7 +458,7 @@ function trRender(){
  $('tsum').innerHTML=`<div><span class="mut sm">Чистий лонг</span><b class="g">${Ln}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Чистий шорт</span><b class="r">${Sn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Без позицій</span><b>${Fn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Обсяг лонгів / шортів</span><b><span class="g">${fu(LV)}</span> / <span class="r">${fu(SV)}</span></b><span class="mut sm">${tot?`лонги ${(LV/tot*100).toFixed(0)}% · шорти ${(SV/tot*100).toFixed(0)}%`:''}</span></div>`;
  $('tvs').innerHTML=trVs(byC);const cc=TR.coin||'BTC';if(!CR[cc]||Date.now()-CR[cc].t>300000)trCrowd(cc).then(()=>{if(!$('v-traders').hidden)$('tvs').innerHTML=trVs(byC)});
  const cs=Object.values(byC).sort((a,b)=>(b.lv+b.sv)-(a.lv+a.sv)).slice(0,25);
- $('tcb').innerHTML=cs.map(o=>{const t=o.lv+o.sv,sk=t?(o.lv-o.sv)/t:0;return`<tr data-k="${esc(o.c)}" class="${TR.coin===o.c?'sel':''}"><td><b>${esc(o.c)}</b></td><td class="g">${o.ln}</td><td class="r">${o.sn}</td><td><span class="g">${fu(o.lv)}</span> / <span class="r">${fu(o.sv)}</span></td><td style="color:${col(sk)}">${sk>=0?'лонг ':'шорт '}${Math.round(Math.abs(sk)*100)}%</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Позиції ще завантажуються…</td></tr>';
+ $('tcb').innerHTML=cs.map(o=>{const t=o.lv+o.sv,sk=t?(o.lv-o.sv)/t:0;return`<tr data-k="${esc(o.c)}" class="${TR.coin===o.c?'sel':''}"><td><b>${esc(o.c)}</b></td><td class="g">${o.ln}</td><td class="r">${o.sn}</td><td class="vv"><span class="g">${fu(o.lv)}</span> / <span class="r">${fu(o.sv)}</span></td><td style="color:${col(sk)}">${sk>=0?'лонг ':'шорт '}${Math.round(Math.abs(sk)*100)}%</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Позиції ще завантажуються…</td></tr>';
  $('tlh').textContent=TR.coin?`Трейдери з позицією в ${TR.coin} — натисни ще раз на монету, щоб зняти фільтр`:'Трейдери — натисни, щоб побачити позиції';
  const pn={day:'за день',week:'за тиждень',month:'за місяць',allTime:'за весь час'}[p];
  $('ttb').innerHTML=top.map((t,i)=>{const ps=TR.pos[t.a];if(TR.coin&&!(ps&&ps.some(x=>x.c===TR.coin)))return'';const n=net[i];
