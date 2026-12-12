@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 10:10</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 10:20</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -405,7 +405,8 @@ CH.priceScale('right').applyOptions({autoScale:true});
 function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';return}
  const row=(lab,B,A,cls)=>{const t=B+A;if(!t)return`<div class="br ${cls||''}"><span>${lab}</span><span class="mut">нема даних</span><span></span></div>`;const sh=B/t,r=B>=A?B/A:A/B;const v=Math.abs(sh-.5)<.03?'<span class="mut">паритет</span>':`<span style="color:${sh>.5?'var(--g)':'var(--r)'}">${sh>.5?'покупці':'продавці'} ×${r>=10?r.toFixed(0):r.toFixed(1)}</span>`;
   return`<div class="br ${cls||''}"><span>${lab}</span><span class="sb" title="біди $${fq(B)} / аски $${fq(A)}"><i style="width:${sh*100}%"></i><em><span>${(sh*100).toFixed(0)}%</span><span>${(100-sh*100).toFixed(0)}%</span></em></span><span class="vr">${v}</span>${cls?'':`<span></span><span class="mut" style="grid-column:2/4;margin-top:-2px">біди <b class="g">$${fq(B)}</b> · аски <b class="r">$${fq(A)}</b></span>`}</div>`};
- $('bal').innerHTML=`<div class="mut" style="margin-bottom:2px">Протистояння в стакані — біди (зелене) проти асків (червоне), $, усі 7 майданчиків разом:</div>`+o.bands.map(b=>row('±'+(b.w*100).toLocaleString('uk-UA')+'%',b.B,b.A)).join('')+`<div class="hd">По майданчиках, ±1%:</div>`+o.vens.map(v=>row(v.k.replace(' Spot',' спот').replace(' Perp',' перп')+(v.full?'':'*'),v.B,v.A,'vn')).join('')+(o.vens.some(v=>!v.full)?'<div class="mut">* біржа віддала стакан менше ±1% — пораховано в доступному вікні; у вузьких діапазонах такі біржі не враховуються, якщо не покривають їх.</div>':'')}
+ $('bal').innerHTML=`<div class="mut" style="margin-bottom:2px">Протистояння в стакані — біди (зелене) проти асків (червоне), $, усі 7 майданчиків разом:</div>`+o.bands.map(b=>row('±'+(b.w*100).toLocaleString('uk-UA')+'%',b.B,b.A)).join('')+`<details id="balv"${BALV?' open':''}><summary class="hd" style="cursor:pointer">По майданчиках, ±1%</summary>`+o.vens.map(v=>row(v.k.replace(' Spot',' спот').replace(' Perp',' перп')+(v.full?'':'*'),v.B,v.A,'vn')).join('')+(o.vens.some(v=>!v.full)?'<div class="mut">* біржа віддала стакан менше ±1% — пораховано в доступному вікні; у вузьких діапазонах такі біржі не враховуються, якщо не покривають їх.</div>':'')+'</details>';$('balv').ontoggle=e=>{BALV=e.target.open}}
+let BALV=false;
 function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
 /* вкладки */
