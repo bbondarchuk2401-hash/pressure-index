@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 08:50</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 09:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -484,12 +484,43 @@ function trRender(){
   let h=`<tr data-i="${t.a}" class="${TR.sel===t.a?'sel':''}"><td>${i+1}</td><td><b class="nm">${esc(t.n||sa(t.a))}</b></td><td>${d}${nv}</td><td class="g">${fu(t.w[p].pnl)} <span class="mut sm pn">${pn}</span></td><td class="hm">${(t.w[p].roi*100).toFixed(0)}%</td><td class="hm">${fu(t.av)}</td></tr>`;
   if(TR.sel===t.a)h+=`<tr class="dr"><td colspan="6"><div class="det">${trDet(t,ps)}</div></td></tr>`;return h}).join('')||'<tr><td colspan="6" class="mut">Нікого.</td></tr>';
 }
+/* коли відкрита позиція: угоди (userFills, останні 2000) + історія фандингу (userFunding) */
+const OI={};
+const HLP=b=>JT(HL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)},15000);
+const fdt=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const fd=t=>new Date(t).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit',year:'2-digit'});
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?`${d} дн. ${h} год`:h?`${h} год ${m%60} хв`:`${m} хв`};
+async function trOpenInfo(a,ps){
+ const c0=OI[a];if(c0&&(c0.busy||Date.now()-c0.t<18e5))return;OI[a]={busy:1,m:{}};const m={};
+ try{
+  const f=await HLP({type:'userFills',user:a,aggregateByTime:true});
+  for(const p of ps){const fc=f.filter(x=>x.coin===p.c).sort((x,y)=>y.time-x.time),sg=Math.sign(p.sz);const r={};
+   for(const x of fc){const s0=+x.startPosition,s1=s0+(x.side==='B'?1:-1)*+x.sz;if(!r.add&&Math.sign(s1)===sg&&Math.abs(s1)>Math.abs(s0)+1e-12)r.add=x.time;if(Math.abs(s0)<1e-12||Math.sign(s0)!==Math.sign(s1)){if(Math.sign(s1)===sg)r.exact=x.time;break}}
+   m[p.c]=r}
+  const miss=ps.filter(p=>!m[p.c].exact);
+  if(miss.length){
+   const day=864e5,mid=Math.floor(Date.now()/day)*day,cache={};
+   const held=async d=>{if(cache[d])return cache[d];const t=mid-d*day,r=await HLP({type:'userFunding',user:a,startTime:t,endTime:t+3599999}),o={};for(const x of r||[])if(x.delta&&x.delta.type==='funding')o[x.delta.coin]=Math.sign(+x.delta.szi);return cache[d]=o};
+   const G=[1,3,7,14,30,60,90,180,365];const H={};for(const d of G)H[d]=await held(d);
+   const iv={};for(const p of miss){const sg=Math.sign(p.sz);let hi=0,lo=null;for(const d of G){if(H[d][p.c]===sg)hi=d;else{lo=d;break}}iv[p.c]={hi,lo}}
+   const ref=miss.filter(p=>iv[p.c].lo!=null&&iv[p.c].lo-iv[p.c].hi>1).sort((x,y)=>y.v-x.v).slice(0,3);
+   for(const p of ref){const sg=Math.sign(p.sz);let {hi,lo}=iv[p.c];while(lo-hi>1){const md=Math.floor((hi+lo)/2);if((await held(md))[p.c]===sg)hi=md;else lo=md}iv[p.c]={hi,lo}}
+   for(const p of miss){const {hi,lo}=iv[p.c],r=m[p.c];if(lo==null)r.before=mid-365*day;else if(hi===0)r.range=[mid-lo*day,Date.now()];else if(lo-hi<=1)r.day=mid-lo*day;else r.range=[mid-lo*day,mid-hi*day]}
+  }
+  OI[a]={t:Date.now(),m};
+ }catch(e){OI[a]={t:Date.now()-17e5,m,err:e.message}}
+ if(TR.sel===a&&!$('v-traders').hidden)trRender();
+}
+function oiTxt(a,c){const o=OI[a];if(!o||o.busy)return'<span>відкрита: <b>шукаю…</b></span>';const r=o.m[c];if(!r)return o.err?'<span>відкрита: <b>не вдалося</b></span>':'';
+ let s='';if(r.exact)s=`<span>відкрита <b>${fdt(r.exact)}</b> · ${ago(r.exact)} тому</span>`;else if(r.day)s=`<span>відкрита <b>≈ ${fd(r.day)}</b> (± доба) · ~${ago(r.day)}</span>`;else if(r.range)s=`<span>відкрита <b>між ${fd(r.range[0])} і ${fd(r.range[1])}</b></span>`;else if(r.before)s=`<span>відкрита <b>раніше ніж ${fd(r.before)}</b></span>`;
+ if(r.add&&r.add!==r.exact)s+=`<span>останнє додавання <b>${fdt(r.add)}</b></span>`;return s}
 function trDet(t,ps){
  const link=`<a href="https://hypurrscan.io/address/${t.a}" target="_blank" rel="noopener" style="color:var(--v)">${sa(t.a)} — відкрити на Hypurrscan</a>`;
  if(ps==null)return link+'<div class="mut">Позиції не завантажились.</div>';
  if(!ps.length)return link+'<div class="mut">Зараз без відкритих позицій.</div>';
  const s=ps.slice().sort((a,b)=>b.v-a.v);
- return link+s.map(x=>`<div class="pc"><div class="tr1"><b>${esc(x.c)}</b><span class="dir ${x.sz>0?'L':'S'}">${x.sz>0?'лонг':'шорт'}</span><span class="mut sm">${x.lev}</span><span style="margin-inline-start:auto;color:${col(x.u)};font-weight:700">${fu(x.u)}</span></div><div class="tr2"><span>обсяг <b>${fu(x.v)}</b></span><span>вхід <b>${fpx(x.e)}</b></span><span>зараз <b>${fpx(x.v/Math.abs(x.sz))}</b></span><span>ліквідація <b>${x.liq?fpx(x.liq):'—'}</b></span></div></div>`).join('');
+ if(!OI[t.a]||(!OI[t.a].busy&&Date.now()-OI[t.a].t>=18e5))setTimeout(()=>trOpenInfo(t.a,ps),0);
+ return link+s.map(x=>`<div class="pc"><div class="tr1"><b>${esc(x.c)}</b><span class="dir ${x.sz>0?'L':'S'}">${x.sz>0?'лонг':'шорт'}</span><span class="mut sm">${x.lev}</span><span style="margin-inline-start:auto;color:${col(x.u)};font-weight:700">${fu(x.u)}</span></div><div class="tr2"><span>обсяг <b>${fu(x.v)}</b></span><span>вхід <b>${fpx(x.e)}</b></span><span>зараз <b>${fpx(x.v/Math.abs(x.sz))}</b></span><span>ліквідація <b>${x.liq?fpx(x.liq):'—'}</b></span></div><div class="tr2">${oiTxt(t.a,x.c)}</div></div>`).join('');
 }
 const MVF={f:lget('lpi_mvf','all')};
 function trWh(){return TR.lb.filter(x=>x.av>=1e6&&x.w.month.vlm/x.av<300).sort((a,b)=>b.av-a.av).slice(0,30)}
