@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 10:30</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 11:45</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -178,10 +178,10 @@ header h1{font-size:20px;margin:0}
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Ходи великих гравців <span id="mst" class="mut sm" style="font-weight:400"></span></h2>
 <p class="mut sm" style="margin:0 0 10px">Усе з Hyperliquid — там позиції й угоди кожного гаманця публічні. «Кити» — 30 найбільших рахунків (від $1M, без маркет-мейкерів): серед них фонди й великі трейдери, але чий саме гаманець, біржа не каже — видно лише адресу або нік, який власник поставив сам.</p>
 <div id="mvf"><button data-f="all">Усі ходи</button><button data-f="open">Лише відкриття й розвороти</button></div>
-<section class="card"><h2>Великі угоди наживо (BTC, ETH, SOL, HYPE, від $500K за один ринковий ордер) <span id="lts" class="mut" style="font-weight:400"></span></h2><div id="ltl" class="sm mut">Підключення…</div></section>
-<section class="card" style="margin-top:12px"><h2>Кити: найбільші рахунки <span id="mws" class="mut" style="font-weight:400"></span></h2><div id="mwl" class="sm mut">Порівняння з попереднім знімком з'явиться після наступного оновлення (раз на 2 хв, поки вкладка відкрита).</div></section>
-<section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Порівняння з попереднім знімком з'явиться після наступного оновлення (раз на 2 хв, поки вкладка відкрита).</div></section>
-<p class="mut sm" style="margin-top:12px">Ходи — зміни позицій між знімками: відкрив, закрив, розвернув, додав або скоротив від 20%, лише від $50K. Журнал за 24 год зберігається на цьому пристрої. Якщо сторінка була закрита, зміни за цей час з'являться одним знімком — точний час угод тоді невідомий.</p>
+<section class="card"><h2>Великі угоди наживо (BTC, ETH, SOL, HYPE, від $250K за один ринковий ордер) <span id="lts" class="mut" style="font-weight:400"></span></h2><div id="ltl" class="sm mut">Підключення…</div></section>
+<section class="card" style="margin-top:12px"><h2>Кити: найбільші рахунки <span id="mws" class="mut" style="font-weight:400"></span></h2><div id="mwl" class="sm mut">Завантажую історію угод…</div></section>
+<section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Завантажую історію угод…</div></section>
+<p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Один ордер = один рядок (усі його заповнення разом), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
 </main>
 </div></div>
 <style>
@@ -536,35 +536,59 @@ function trDet(t,ps){
 }
 const MVF={f:lget('lpi_mvf','all')};
 function trWh(){return TR.lb.filter(x=>x.av>=1e6&&x.w.month.vlm/x.av<300).sort((a,b)=>b.av-a.av).slice(0,30)}
-function mvList(list,MK,el,st,since,who){
- const names={};for(const t of list)names[t.a]=t.n||sa(t.a);
- let mv=lget(MK,[]).slice().reverse();if(MVF.f==='open')mv=mv.filter(x=>/^(відкрив|розвернув)/.test(x.k));
- $(st).textContent=since?'· знімок о '+new Date(since).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'';
- if(!mv.length){if(since)$(el).innerHTML=`<span class="mut">За останні 24 год таких змін ≥ $50K у ${who} не було.</span>`;return}
- $(el).innerHTML=mv.slice(0,40).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.k.startsWith('закрив')?'var(--mut)':col(x.v)}">${esc(x.k)}</span><b>${esc(x.c)}</b><span>${fu(Math.abs(x.v))}</span>${x.px?`<span class="mut">ціна ${fpx(x.px)}</span>`:''}</div>`).join('');
+/* ходи з історії угод біржі (userFillsByTime) — не залежать від того, чи була відкрита сторінка */
+const MX={d:lget('lpi_mvx2',{}),busy:0,timer:null,done:0,tot:0};
+const mvSave=()=>{const cut=Date.now()-864e5;for(const a in MX.d){const o=MX.d[a];o.m=o.m.filter(x=>x.t>=cut&&(x.v>=5e4||Date.now()-x.te<6e5));for(const x of o.m)if(Date.now()-x.te>6e5)x.f=[];if(!o.m.length&&Date.now()-o.t>864e5)delete MX.d[a]}lset('lpi_mvx2',MX.d)};
+async function mvFetchOne(a){
+ const o=MX.d[a]||(MX.d[a]={t:0,m:[]}),now=Date.now();let st=Math.max(now-864e5,o.t?o.t-12e4:0);
+ for(let pg=0;pg<3;pg++){
+  const f=await HLP({type:'userFillsByTime',user:a,startTime:st,endTime:now,aggregateByTime:true});if(!Array.isArray(f)||!f.length)break;
+  for(const x of f){const sz=+x.sz,s0=+x.startPosition,e=s0+(x.side==='B'?sz:-sz),k=x.coin+'|'+x.oid;let m=o.m.find(y=>y.k===k);
+   if(!m){m={k,c:x.coin,t:x.time,te:x.time,s0,e,v:0,q:0,f:[]};o.m.push(m)}
+   if(m.f.includes(x.tid))continue;m.f.push(x.tid);if(m.f.length>60)m.f.shift();
+   m.v+=+x.px*sz;m.q+=sz;if(x.time<m.t){m.t=x.time;m.s0=s0}if(x.time>=m.te){m.te=x.time;m.e=e}}
+  if(f.length<2000)break;st=f[f.length-1].time+1}
+ o.t=now;
 }
-function trMoves(s1,s2){if(!TR.lb)return;mvList(trTop(),'lpi_trmv','mvl','mvs',s1,'топ-30');mvList(trWh(),'lpi_whmv','mwl','mws',s2,'китів')}
+function mvKind(m){const sg=v=>Math.abs(v)<1e-12?0:Math.sign(v),a=sg(m.s0),b=sg(m.e),n=x=>x>0?'лонг':'шорт';
+ if(a===0)return{k:'відкрив '+n(b),o:1,s:b};if(b===0)return{k:'закрив '+n(a),o:0,s:0};if(a!==b)return{k:'розвернув у '+n(b),o:1,s:b};
+ return Math.abs(m.e)>Math.abs(m.s0)?{k:'додав у '+n(b),o:1,s:b}:{k:'скоротив '+n(b),o:0,s:0}}
+function mvList(list,el,st,who){
+ const names={};for(const t of list)names[t.a]=t.n||sa(t.a);const cut=Date.now()-864e5;let mv=[];
+ for(const t of list){const o=MX.d[t.a];if(!o)continue;for(const m of o.m)if(m.t>=cut&&m.v>=5e4)mv.push({...m,a:t.a,...mvKind(m)})}
+ if(MVF.f==='open')mv=mv.filter(x=>x.o);mv.sort((x,y)=>y.t-x.t);
+ const chk=list.filter(t=>MX.d[t.a]&&MX.d[t.a].t).length;$(st).textContent=`· перевірено ${chk} з ${list.length} гаманців`;
+ if(!mv.length){$(el).innerHTML=`<span class="mut">${chk?`За останні 24 год ходів від $50K у ${who} не знайдено${chk<list.length?' (ще перевіряю решту)':''}.`:'Завантажую історію угод…'}</span>`;return}
+ $(el).innerHTML=mv.slice(0,50).map(x=>`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><b>${esc(names[x.a]||sa(x.a))}</b><span style="color:${x.s>0?'var(--g)':x.s<0?'var(--r)':'var(--mut)'};font-weight:600">${esc(x.k)}</span><b>${esc(x.c)}</b><span>${fu(x.v)}</span><span class="mut">ціна ${fpx(x.v/x.q)}</span></div>`).join('');
+}
+function trMoves(){if(!TR.lb)return;mvList(trWh(),'mwl','mws','китів');mvList(trTop(),'mvl','mvs','топ-30')}
+async function mvCycle(){
+ if(MX.busy||!TR.lb||$('v-moves').hidden||document.hidden)return;MX.busy=1;
+ try{const u=[...new Map([...trWh(),...trTop()].map(t=>[t.a,t])).values()].filter(t=>!MX.d[t.a]||Date.now()-MX.d[t.a].t>3e5).sort((x,y)=>((MX.d[x.a]||{}).t||0)-((MX.d[y.a]||{}).t||0));
+  for(const t of u){if($('v-moves').hidden||document.hidden)break;try{await mvFetchOne(t.a)}catch(e){}mvSave();trMoves();await new Promise(r=>setTimeout(r,3000))}
+ }finally{MX.busy=0}
+}
 async function trLoad(force){
  if(TR.busy)return;TR.busy=1;
  try{$('trs').textContent='· завантаження рейтингу…';await trLb();trRender();
   $('trs').textContent='· позиції…';const top=trTop(),wh=trWh(),u=[...new Map([...top,...wh].map(t=>[t.a,t])).values()];TR.pos=await trPos(u);TR.posT=Date.now();
-  const s1=trDiff(TR.pos,top,'lpi_trsnap','lpi_trmv'),s2=trDiff(TR.pos,wh,'lpi_whsnap','lpi_whmv');trRender();trMoves(s1,s2)
+  trRender();trMoves();
   const bad=top.filter(t=>TR.pos[t.a]==null).length;
   $('trs').textContent='· оновлено '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+(bad?` · ${bad} гаманців не відповіли`:'');$('mst').textContent=$('trs').textContent;
  }catch(e){$('trs').textContent='· помилка: '+e.message}finally{TR.busy=0}
 }
 function trTimer(){if(!TR.timer)TR.timer=setInterval(()=>{if((!$('v-traders').hidden||!$('v-moves').hidden)&&!document.hidden)trLoad()},120000)}
-function trOpen(){trMoves(null,null);if(!TR.lb||Date.now()-TR.posT>120000)trLoad();else trRender();trTimer()}
-function mvOpen(){for(const b of $('mvf').children)b.classList.toggle('on',b.dataset.f===MVF.f);trMoves(null,null);if(!TR.lb||Date.now()-TR.posT>120000)trLoad().then(()=>$('mst').textContent=$('trs').textContent);else $('mst').textContent=$('trs').textContent;trTimer();ltStart()}
+function trOpen(){if(!TR.lb||Date.now()-TR.posT>120000)trLoad();else trRender();trTimer()}
+function mvOpen(){for(const b of $('mvf').children)b.classList.toggle('on',b.dataset.f===MVF.f);trMoves();ltRender();const go=()=>{$('mst').textContent=$('trs').textContent;trMoves();mvCycle()};if(!TR.lb||Date.now()-TR.posT>120000)trLoad().then(go);else go();trTimer();if(!MX.timer)MX.timer=setInterval(mvCycle,60000);ltStart()}
 $('mvf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MVF.f=b.dataset.f;lset('lpi_mvf',MVF.f);mvOpen()});
 /* великі угоди наживо — Hyperliquid WS */
-const LT={ws:null,list:[],agg:new Map(),min:5e5,coins:['BTC','ETH','SOL','HYPE']};
+const LT={ws:null,list:lget('lpi_lt',[]).filter(x=>Date.now()-x.t<864e5),agg:new Map(),min:25e4,coins:['BTC','ETH','SOL','HYPE']};
 function ltTag(a){if(!TR.lb)return'';if(trWh().some(t=>t.a===a))return'кит';if(trTop().some(t=>t.a===a))return'топ-30';return''}
-function ltRender(){if(!LT.list.length){$('ltl').innerHTML='<span class="mut">Поки що угод від $500K не було — список наповнюється, поки вкладка відкрита.</span>';return}
- $('ltl').innerHTML=LT.list.slice(0,40).map(x=>{const tb=ltTag(x.b),ts=ltTag(x.s);return`<div class="mv"><span class="mut">${new Date(x.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span><b>${x.c}</b><span style="color:${x.buy?'var(--g)':'var(--r)'};font-weight:600">${x.buy?'купівля':'продаж'} ${fu(x.v)}</span><span class="mut">ціна ${fpx(x.px)}</span><span>${x.buy?'купив':'продав'}: <a href="https://hypurrscan.io/address/${x.buy?x.b:x.s}" target="_blank" rel="noopener" style="color:var(--v)">${sa(x.buy?x.b:x.s)}</a>${(x.buy?tb:ts)?` <span class="tg">${x.buy?tb:ts}</span>`:''}</span></div>`}).join('')}
+function ltRender(){if(!LT.list.length){$('ltl').innerHTML='<span class="mut">Поки що угод від $250K не було. Список наповнюється, поки вкладка відкрита, і зберігається на добу.</span>';return}
+ $('ltl').innerHTML=LT.list.slice(0,40).map(x=>{const tb=ltTag(x.b),ts=ltTag(x.s);return`<div class="mv"><span class="mut">${new Date(x.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><b>${x.c}</b><span style="color:${x.buy?'var(--g)':'var(--r)'};font-weight:600">${x.buy?'купівля':'продаж'} ${fu(x.v)}</span><span class="mut">ціна ${fpx(x.px)}</span><span>${x.buy?'купив':'продав'}: <a href="https://hypurrscan.io/address/${x.buy?x.b:x.s}" target="_blank" rel="noopener" style="color:var(--v)">${sa(x.buy?x.b:x.s)}</a>${(x.buy?tb:ts)?` <span class="tg">${x.buy?tb:ts}</span>`:''}</span></div>`}).join('')}
 function ltStart(){if(LT.ws&&LT.ws.readyState<2)return;try{const w=new WebSocket('wss://api.hyperliquid.xyz/ws');LT.ws=w;
  w.onopen=()=>{for(const c of LT.coins)w.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));$('lts').textContent='· наживо';ltRender()};
- w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.channel!=='trades')return;let ch=0;for(const t of m.data){if(!t.users)continue;const buy=t.side==='B',tk=buy?t.users[0]:t.users[1],k=t.coin+'|'+t.time+'|'+tk,v=+t.px*+t.sz;let g=LT.agg.get(k);if(!g){g={t:t.time,c:t.coin,v:0,q:0,buy,b:buy?tk:'',s:buy?'':tk,shown:0};LT.agg.set(k,g);if(LT.agg.size>400)LT.agg.delete(LT.agg.keys().next().value)}g.v+=v;g.q+=+t.sz;g.px=g.v/g.q;if(g.v>=LT.min){if(!g.shown){g.shown=1;LT.list.unshift(g)}ch=1}}if(ch){LT.list=LT.list.slice(0,100);ltRender()}};
+ w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.channel!=='trades')return;let ch=0;for(const t of m.data){if(!t.users)continue;const buy=t.side==='B',tk=buy?t.users[0]:t.users[1],k=t.coin+'|'+t.time+'|'+tk,v=+t.px*+t.sz;let g=LT.agg.get(k);if(!g){g={t:t.time,c:t.coin,v:0,q:0,buy,b:buy?tk:'',s:buy?'':tk,shown:0};LT.agg.set(k,g);if(LT.agg.size>400)LT.agg.delete(LT.agg.keys().next().value)}g.v+=v;g.q+=+t.sz;g.px=g.v/g.q;if(g.v>=LT.min){if(!g.shown){g.shown=1;LT.list.unshift(g)}ch=1}}if(ch){LT.list=LT.list.slice(0,100);lset('lpi_lt',LT.list.map(({t,c,v,q,px,buy,b,s})=>({t,c,v,q,px,buy,b,s})));ltRender()}};
  w.onclose=()=>{$('lts').textContent='· відключено';if(!$('v-moves').hidden)setTimeout(ltStart,15000)};w.onerror=()=>{}}catch(e){$('lts').textContent='· помилка: '+e.message}}
 function ltStop(){if(LT.ws){const w=LT.ws;LT.ws=null;w.onclose=null;try{w.close()}catch(_){}}}
 $('tp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||TR.busy)return;TR.per=b.dataset.p;lset('lpi_trp',TR.per);TR.sel=null;TR.coin=null;TR.posT=0;trLoad()});
