@@ -1,0 +1,35 @@
+name: analysis
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/analysis.mjs', '.github/workflows/analysis.yml']
+permissions:
+  contents: write
+concurrency:
+  group: analysis
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: state
+        run: |
+          git fetch origin data --depth=1 && git show origin/data:analysis.json > state.json || echo '{}' > state.json
+          wc -c state.json
+      - name: analyse
+        run: node scripts/analysis.mjs state.json out.json
+      - name: publish
+        run: |
+          mkdir pub && cp out.json pub/analysis.json && cd pub
+          git init -q && git checkout -q -b data
+          git add analysis.json
+          git -c user.name="analysis-bot" -c user.email="analysis-bot@users.noreply.github.com" commit -qm "data $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" data

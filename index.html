@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 12:20</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 13:00</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -187,9 +187,27 @@ header h1{font-size:20px;margin:0}
 <section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Завантажую історію угод…</div></section>
 <p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Великі гравці дроблять вхід на десятки дрібних ордерів, тому серія угод в одну сторону по одній монеті з перервами не більше 30 хв = один хід (сума, середня ціна, кількість угод), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
 </main>
+<main id="v-an" hidden>
+<style>
+.ak{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.ak div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}.ak b{display:block;font-size:20px;margin-top:2px}
+#aeq{height:220px}
+.su{border-top:1px solid var(--ln);padding:10px 0}.su:first-child{border-top:0}.su .hd1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.su .hd1 b{font-size:16px}
+.su .lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:8px 0}.su .lv div{background:#10151c;border-radius:8px;padding:6px 8px;font-size:12px}.su .lv span{display:block;color:var(--mut);font-size:11px}.su .lv b{font-size:14px}
+.su ul{margin:4px 0 0;padding-inline-start:18px;color:var(--mut);font-size:12px}
+.stg{font-size:11px;padding:2px 7px;border-radius:6px;background:#2a3442;color:var(--mut)}
+</style>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Аналіз — сетапи в реальному часі <span id="ast" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Програма сама сканує ринок раз на 15 хв на сервері GitHub (сторінку відкривати не треба) і веде паперовий журнал: до 10 найсильніших сетапів на добу, вхід лімітом, стоп, TP1 (закрити 30%, стоп у беззбиток), TP2. Депозит $945, ризик 0,5% на угоду, комісія 0,1% врахована. Це тест — не сигнали для реальної торгівлі.</p>
+<div class="ak" id="ask"></div>
+<section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
+<section class="card" style="margin-top:12px"><h2>Активні: чекають ліміт або в позиції</h2><div id="aac" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-top:12px"><h2>Закриті й прострочені</h2><div class="scroll"><table class="tl"><thead><tr><th>Дата</th><th>Монета</th><th>Результат</th><th>R</th><th>Оцінка</th></tr></thead><tbody id="acl"></tbody></table></div></section>
+<details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Як програма вибирає сетапи і що працює</summary><div id="adg" style="margin-top:6px"></div>
+<p>Правила: 4г тренд (EMA20/EMA50) задає напрямок; вхід — лімітом за найближчим незнятим 1г свінгом проти тренду (зняття ліквідності) в межах 0,3–2,5% від ціни; стоп 0,9×ATR 1г (мін. 0,8%, макс. 3%); TP1 1,5R, TP2 3R; ліміт живе 6 год, угода — до 24 год. Оцінка: база 50; натовп у лонгу ≥90% своєї історії +20 для шорту / −20 для лонгу (бектест 12.12: PF 1,62); чисті входи китів і топ-30 за 4 год від $300K ±15; стакан ±0,5% ±5; ETF понад $500M ±5; фандинг ±5. Публікується лише оцінка ≥65, не більше 3 за запуск і 10 за добу, по одній на монету.</p></details>
+</main>
 </div></div>
 <style>
-#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 #nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;min-height:58px;color:var(--mut);font-size:12px}
 #nav button.on{color:var(--ink)}#nav button.on svg{stroke:var(--v)}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -200,6 +218,7 @@ header h1{font-size:20px;margin:0}
 <button data-v="etf"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>ETF</button>
 <button data-v="traders"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>Трейдери</button>
 <button data-v="moves"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Ходи</button>
+<button data-v="an"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Аналіз</button>
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -414,8 +433,8 @@ let BALV=false;
 function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
 /* вкладки */
-const VIEWS=['home','chart','etf','traders','moves'];
-function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);const nx=v==='etf'||v==='traders'||v==='moves';$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
+const VIEWS=['home','chart','etf','traders','moves','an'];
+function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);const nx=v==='etf'||v==='traders'||v==='moves'||v==='an';if(v==='an')anOpen();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(location.hash.slice(1)===v||(v==='home'&&!location.hash))show(v);else location.hash=v==='home'?'':v});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* ETF */
@@ -596,6 +615,27 @@ function mvOpen(){for(const b of $('mvf').children)b.classList.toggle('on',b.dat
 $('mvf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MVF.f=b.dataset.f;lset('lpi_mvf',MVF.f);for(const x of $('mvf').children)x.classList.toggle('on',x.dataset.f===MVF.f);trMoves()});
 $('mvcs').addEventListener('change',e=>{MVF.c=e.target.value;lset('lpi_mvc',MVF.c);trMoves()});
 $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MVF.h=+b.dataset.h;lset('lpi_mvh',MVF.h);trMoves()});
+/* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
+const AN={d:null,ch:null,ls:null,t:0};
+const ANURL='https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
+async function anLoad(){try{const r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
+function anOpen(){if(!AN.d||Date.now()-AN.t>6e4)anLoad();else anRender();if(!AN.tm)AN.tm=setInterval(()=>{if(!$('v-an').hidden&&!document.hidden)anLoad()},12e4)}
+function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},dep=S.dep||945;
+ const age=Math.round((Date.now()-d.updated)/6e4);$('ast').textContent=`· оновлено ${new Date(d.updated).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} (${age} хв тому)${d.err?' · помилка: '+d.err:''}`;
+ const today=new Date(Date.now()+72e5).toISOString().slice(0,10),kd=t=>new Date(t+72e5).toISOString().slice(0,10);
+ const tN=(d.setups||[]).filter(s=>kd(s.t)===today).length;const wr=S.closed?Math.round(S.wins/S.closed*100):null;
+ $('ask').innerHTML=`<div><span class="mut sm">Сетапів сьогодні</span><b>${tN} / ${cfg.maxDay||10}</b></div><div><span class="mut sm">Активні</span><b>${(S.pending||0)+(S.open||0)}</b><span class="mut sm">ліміт ${S.pending||0} · в позиції ${S.open||0}</span></div><div><span class="mut sm">Закрито</span><b>${S.closed||0}</b><span class="mut sm">+${S.wins||0} / −${S.losses||0} / 0: ${S.be||0}</span></div><div><span class="mut sm">Виграшних</span><b>${wr==null?'—':wr+'%'}</b><span class="mut sm">PF ${S.pf??'—'}</span></div><div><span class="mut sm">Сума R</span><b style="color:${col(S.totalR||0)}">${S.totalR>0?'+':''}${S.totalR??0}R</b></div><div><span class="mut sm">Депозит</span><b style="color:${col(dep-945)}">$${dep.toFixed(2)}</b><span class="mut sm">старт $945</span></div>`;
+ if(window.LightweightCharts){if(!AN.ch){AN.ch=LightweightCharts.createChart($('aeq'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true}});AN.ls=AN.ch.addLineSeries({color:'#a78bfa',lineWidth:2})}
+  const off=-new Date().getTimezoneOffset()*60,m=new Map();for(const[t,v]of d.eq||[])m.set(Math.floor(t/1e3)+off,v);const pts=[...m].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({time,value}));if(pts.length===1)pts.push({time:pts[0].time+60,value:pts[0].value});AN.ls.setData(pts);AN.ch.timeScale().fitContent()}
+ const act=(d.setups||[]).filter(s=>s.st==='pending'||s.st==='open');
+ $('aac').innerHTML=act.length?act.map(s=>{const L=s.side==='long',sum=dep*(cfg.riskPct||.005)/(s.stopPct/100);const stg=s.st==='pending'?'чекає ліміт до '+new Date(s.t+(cfg.pendingH||6)*36e5).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):s.part?'в позиції · TP1 взято, стоп у беззбитку':'в позиції з '+new Date(s.tf).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+  return`<div class="su"><div class="hd1"><b>${esc(s.c)}</b><span class="dir ${L?'L':'S'}">${L?'Вхід лімітом лонг':'Вхід лімітом шорт'}</span><span class="stg">оцінка ${s.score}</span><span class="mut sm">${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${stg}</span></div>
+  <div class="lv"><div><span>1 ціна входу</span><b>${fpx(s.entry)}</b></div><div><span>2 сума (номінал)</span><b>$${sum.toFixed(0)}</b></div><div><span>3 стоп-лос</span><b class="r">${fpx(s.stop)}</b> <span>${s.stopPct}%</span></div><div><span>TP1 (30%, стоп у б/з)</span><b class="g">${fpx(s.tp1)}</b></div><div><span>TP2</span><b class="g">${fpx(s.tp2)}</b></div><div><span>ціна при створенні</span><b>${fpx(s.px)}</b></div></div>
+  <ul>${(s.why||[]).map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join(''):'<span class="mut">Зараз активних сетапів немає — програма чекає, поки умови зійдуться (оцінка ≥65).</span>';
+ const cl=(d.setups||[]).filter(s=>s.st==='closed'||s.st==='expired').sort((a,b)=>(b.tc||b.t)-(a.tc||a.t)).slice(0,60);
+ $('acl').innerHTML=cl.length?cl.map(s=>`<tr><td>${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span></td><td>${s.st==='expired'?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')}</td><td style="color:${col(s.R||0)}">${s.st==='expired'?'—':(s.R>0?'+':'')+s.R}</td><td>${s.score}</td></tr>`).join(''):'<tr><td colspan="5" class="mut">Поки нічого не закрито.</td></tr>';
+ const g=d.diag||{};$('adg').innerHTML=`<p>Джерела останнього запуску: Hyperliquid — монет ${g.hl?.coins??'—'}${g.hl?.missing?.length?` (нема на Hyperliquid: ${g.hl.missing.join(', ')})`:''}; натовп — ${g.crowd?.src||'недоступний'} (${g.crowd?.ok??0} монет); ETF — ${g.etf?.ok?'так':'ні'}; гаманці китів/топ-30 — ${g.wallets?.ok??0} з ${g.wallets?.all??0}. Кандидатів: ${g.scan?.cand??'—'}, найкращі: ${(g.scan?.best||[]).join(', ')||'—'}.</p>`;
+}
 /* великі угоди наживо — Hyperliquid WS */
 const LT={ws:null,list:lget('lpi_lt',[]).filter(x=>Date.now()-x.t<864e5),agg:new Map(),min:25e4,coins:['BTC','ETH','SOL','HYPE']};
 function ltTag(a){if(!TR.lb)return'';if(trWh().some(t=>t.a===a))return'кит';if(trTop().some(t=>t.a===a))return'топ-30';return''}
