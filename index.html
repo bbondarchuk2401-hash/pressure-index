@@ -28,7 +28,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 07:30</span></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 07:45</span></header>
 <nav id="chips"></nav>
 
 <style>
@@ -151,12 +151,14 @@ header h1{font-size:20px;margin:0}
 .tl tr[data-i],.tl tr[data-k]{cursor:pointer}.tl tr.sel td{background:#1c2230}
 .dir{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}.dir.L{background:#1f5c41}.dir.S{background:#6b2a2a}.dir.F{background:#2a3442;color:var(--mut)}
 .det td{background:#10151c;white-space:normal}
+#tvs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#tvs>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}#tvs .ar{font-size:44px;line-height:1;font-weight:700}#tvs b{display:block;font-size:20px}#tvs .vd{grid-column:1/-1;background:none;border:0;padding:0 2px;display:block}
 .mv{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--ln);font-size:13px;flex-wrap:wrap}.mv:first-child{border-top:0}
 </style>
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Топ-30 трейдерів Hyperliquid <span id="trs" class="mut sm" style="font-weight:400"></span></h2>
 <p class="mut sm" style="margin:0 0 10px">Hyperliquid — єдина велика ф'ючерсна біржа, де позиції кожного гаманця публічні. Рейтинг — за прибутком за вибраний період; відсіяні маркет-мейкери (оборот за місяць понад 300 депозитів), рахунки менше $50K і ті, хто за весь час у мінусі.</p>
 <div id="tp"><button data-p="day">День</button><button data-p="week">Тиждень</button><button data-p="month">Місяць</button><button data-p="allTime">Весь час</button></div>
 <div class="ts" id="tsum"></div>
+<div id="tvs"></div>
 <section class="card"><h2>Свіжі ходи топів <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Порівняння з попереднім знімком з'явиться після наступного оновлення (раз на 2 хв, поки вкладка відкрита).</div></section>
 <section class="card" style="margin-top:12px"><h2>Хто де стоїть, по монетах — натисни на монету, щоб відфільтрувати трейдерів</h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг лонг / шорт</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
 <section class="card" style="margin-top:12px"><h2 id="tlh">Трейдери — натисни, щоб побачити позиції</h2><div class="scroll"><table class="tl"><thead><tr><th>#</th><th>Гаманець</th><th>Прибуток</th><th>ROI</th><th>Рахунок</th><th>Напрям</th><th>Чиста позиція</th></tr></thead><tbody id="ttb"><tr><td colspan="7" class="mut">Завантаження рейтингу (~5 с)…</td></tr></tbody></table></div></section>
@@ -408,6 +410,14 @@ async function tick(force){if(st.busy&&!force)return;st.busy=1;try{await load(st
 
 /* трейдери Hyperliquid */
 const HL='https://api.hyperliquid.xyz/info';
+const CR={};
+async function trCrowd(c){const k=c+'USDT',o=CR[c];if(o&&Date.now()-o.t<300000)return;try{const j=await JT(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${k}&period=1h&limit=25`,{},10000);const l=j.result&&j.result.list||[];CR[c]=l.length?{t:Date.now(),b:+l[0].buyRatio,b24:l.length>24?+l[24].buyRatio:null}:{t:Date.now(),none:1}}catch(e){CR[c]={t:Date.now(),none:1}}}
+function trVs(byC){const c=TR.coin||'BTC',o=byC[c],cr=CR[c];
+ const box=(t,dirL,main,sub)=>`<div><span class="ar" style="color:${dirL==null?'var(--mut)':dirL?'var(--g)':'var(--r)'}">${dirL==null?'–':dirL?'↑':'↓'}</span><span><span class="mut sm">${t}</span><b style="color:${dirL==null?'':dirL?'var(--g)':'var(--r)'}">${main}</b><span class="mut sm">${sub}</span></span></div>`;
+ let cL=null,cH='нема даних',cS=`${c} на Bybit не торгується або не відповів`;if(cr&&!cr.none){cL=cr.b>=.5;cH=(cL?'Лонг ':'Шорт ')+Math.round((cL?cr.b:1-cr.b)*100)+'%';cS=`рахунків Bybit: лонг ${(cr.b*100).toFixed(1)}% / шорт ${(100-cr.b*100).toFixed(1)}%`+(cr.b24!=null?` · за 24 год ${cr.b>=cr.b24?'+':'−'}${Math.abs((cr.b-cr.b24)*100).toFixed(1)} п.п. лонгів`:'')}else if(!cr)cS='завантаження…';
+ let tL=null,tH='немає позицій',tS=`ніхто з топ-30 не стоїть у ${c}`;if(o){const t=o.lv+o.sv;tL=o.lv>=o.sv;tH=(tL?'Лонг ':'Шорт ')+Math.round((tL?o.lv:o.sv)/t*100)+'%';tS=`обсягу · лонг ${o.ln} / шорт ${o.sn} трейдерів`}
+ const vd=cL==null||tL==null?'':cL===tL?`Натовп і топи в одному боці (${cL?'лонг':'шорт'}).`:`Натовп у ${cL?'лонгу':'шорті'}, топи в ${tL?'лонгу':'шорті'} — стоять по різні боки.`;
+ return box(`Натовп · ${c}`,cL,cH,cS)+box(`Топ-30 · ${c}`,tL,tH,tS)+`<div class="vd sm">${vd} ${TR.coin?'':'Натисни монету в таблиці нижче, щоб порівняти по ній.'}</div>`}
 const TR={per:lget('lpi_trp','month'),lb:null,lbT:0,pos:{},posT:0,sel:null,coin:null,busy:0,timer:null};
 const sa=a=>a.slice(0,6)+'…'+a.slice(-4);
 const fu=v=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0);return(v<0?'−':'')+'$'+t};
@@ -443,6 +453,7 @@ function trRender(){
  const net=top.map(t=>{const ps=TR.pos[t.a];if(!ps)return null;let l=0,s=0;for(const x of ps){if(x.sz>0)l+=x.v;else s+=x.v;const o=byC[x.c]||(byC[x.c]={c:x.c,ln:0,sn:0,lv:0,sv:0});if(x.sz>0){o.ln++;o.lv+=x.v}else{o.sn++;o.sv+=x.v}}LV+=l;SV+=s;if(!ps.length)Fn++;else if(l>=s)Ln++;else Sn++;return l-s});
  const tot=LV+SV;
  $('tsum').innerHTML=`<div><span class="mut sm">Чистий лонг</span><b class="g">${Ln}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Чистий шорт</span><b class="r">${Sn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Без позицій</span><b>${Fn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Обсяг лонгів / шортів</span><b><span class="g">${fu(LV)}</span> / <span class="r">${fu(SV)}</span></b><span class="mut sm">${tot?`лонги ${(LV/tot*100).toFixed(0)}% · шорти ${(SV/tot*100).toFixed(0)}%`:''}</span></div>`;
+ $('tvs').innerHTML=trVs(byC);const cc=TR.coin||'BTC';if(!CR[cc]||Date.now()-CR[cc].t>300000)trCrowd(cc).then(()=>{if(!$('v-traders').hidden)$('tvs').innerHTML=trVs(byC)});
  const cs=Object.values(byC).sort((a,b)=>(b.lv+b.sv)-(a.lv+a.sv)).slice(0,25);
  $('tcb').innerHTML=cs.map(o=>{const t=o.lv+o.sv,sk=t?(o.lv-o.sv)/t:0;return`<tr data-k="${esc(o.c)}" class="${TR.coin===o.c?'sel':''}"><td><b>${esc(o.c)}</b></td><td class="g">${o.ln}</td><td class="r">${o.sn}</td><td><span class="g">${fu(o.lv)}</span> / <span class="r">${fu(o.sv)}</span></td><td style="color:${col(sk)}">${sk>=0?'лонг ':'шорт '}${Math.round(Math.abs(sk)*100)}%</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Позиції ще завантажуються…</td></tr>';
  $('tlh').textContent=TR.coin?`Трейдери з позицією в ${TR.coin} — натисни ще раз на монету, щоб зняти фільтр`:'Трейдери — натисни, щоб побачити позиції';
