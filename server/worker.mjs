@@ -28,8 +28,13 @@ const nice = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return
 const fpx = x => { x = +x; const d = x >= 1000 ? 1 : x >= 10 ? 2 : x >= 1 ? 3 : x >= 0.01 ? 4 : 6; return x.toLocaleString('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
 // ---------- мережа ----------
+// Binance: після 429/418 пауза (Retry-After, мін. 2 хв) — щоб не отримати бан IP
+const PAUSE = {};
 async function J(url, ms = 15000) {
+  const host = new URL(url).host;
+  if (PAUSE[host] && Date.now() < PAUSE[host]) throw new Error('пауза після ліміту до ' + new Date(PAUSE[host]).toISOString().slice(11, 16) + ' UTC');
   const r = await fetch(url, { headers: { 'User-Agent': 'pressure-index/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+  if (r.status === 429 || r.status === 418) { const ra = +r.headers.get('retry-after') || 0; PAUSE[host] = Date.now() + Math.max(120, ra) * 1000; log('ліміт', host, r.status, 'пауза', Math.max(120, ra), 'с'); }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -82,7 +87,7 @@ async function scanCoin(c) {
 async function scanLoop() {
   for (;;) {
     const t0 = Date.now();
-    for (const c of LIST) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } await sleep(1500); }
+    for (const c of LIST) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } await sleep(4000); }
     WALLS.t = Date.now(); writeJ(F('walls.json'), WALLS); writeJ(F('walls-state.json'), WS);
     // історію тримаємо 60 днів
     try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
