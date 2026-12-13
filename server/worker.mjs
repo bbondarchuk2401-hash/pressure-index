@@ -3,6 +3,7 @@
 // кошики 0,05% ціни, стіна = кошик ≥ ×WALL_R медіани; стояла ≥ WALL_LIFE хв і зникла → «зняли» або «з'їли».
 // Node 18+, без залежностей. Налаштування — змінні середовища (/etc/pi.env).
 import fs from 'node:fs';
+import http from 'node:http';
 
 const ENV = process.env;
 const TG_TOKEN = (ENV.TG_TOKEN || '').trim(), TG_CHAT = (ENV.TG_CHAT || '').trim();
@@ -143,7 +144,25 @@ function heartbeat() {
   tg(`Сервер працює (з ${kyiv(S.started, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}).\n${rows.join('\n')}\nСторінка: ${PAGE}`);
 }
 
+// HTTP (за Caddy з HTTPS): /status — стан сервера для сторінки
+function startHttp() {
+  const port = +ENV.PORT || 8080;
+  http.createServer((req, res) => {
+    const now = Date.now();
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.url.startsWith('/status')) {
+      const coins = {}; for (const c of COINS) { const st = S.coins[c]; coins[c] = { mid: st.mid, venues: st.venues ?? 0, missing: st.miss || [], walls: st.w.length, longWalls: st.w.filter(w => (now - w.t0) / 6e4 >= WALL_LIFE).length }; }
+      res.end(JSON.stringify({ ok: true, started: S.started, now, coins, events24h: S.ev.filter(e => now - e.t < 864e5).length, wallR: WALL_R, wallLife: WALL_LIFE }));
+      return;
+    }
+    res.statusCode = 404; res.end('{"ok":false}');
+  }).listen(port, '127.0.0.1', () => log('http', port));
+}
+
 async function main() {
+  startHttp();
   log('старт', COINS.join(','), 'R', WALL_R, 'life', WALL_LIFE);
   // перший прогін — перевірити майданчики і повідомити
   const first = [];
