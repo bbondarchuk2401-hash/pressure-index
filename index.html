@@ -31,7 +31,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 22:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 23:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -130,7 +130,7 @@ header h1{font-size:20px;margin:0}
 #bal{margin:4px 0 8px;font-size:12px}#bal .br{display:grid;grid-template-columns:96px 1fr 92px;gap:8px;align-items:center;padding:3px 0}#bal .sb{position:relative;height:16px;border-radius:4px;background:var(--r);overflow:hidden}#bal .sb i{position:absolute;left:0;top:0;bottom:0;background:var(--g)}#bal .sb em{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:16px}#bal .vr{text-align:end;font-weight:600}#bal .hd{color:var(--mut);margin-top:6px}#bal .vn .sb{height:10px}#bal .vn .sb em{display:none}#bal .vn{color:var(--mut)}
 </style>
 <section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label><label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fl" checked> далекі полки</label></h2>
-<div id="dtb" class="dtb"></div>
+<div id="dtb" class="dtb"></div><div id="dsy" class="sm mut" style="margin:-4px 0 6px"></div>
 <div id="bal"></div>
 <div id="ch"></div>
 <div class="sm" id="wtx" style="margin-top:8px"></div>
@@ -458,8 +458,16 @@ function drawWalls(){try{drawFar()}catch(_){}const ws=st.wc===st.coin?st.walls||
 const DR={c:null,items:[],tool:null,a:null,hover:null,prim:null,req:null,T:[],tf:900};
 const DRT=[['','✋','Рух'],['h','—','Горизонталь'],['l','╱','Лінія'],['r','▭','Зона'],['f','Ф','Фібо'],['L','▲','Лонг'],['S','▼','Шорт'],['x','⌫','Гумка'],['clr','🗑','Очистити']];
 const drKey=c=>'lpi_dr_'+c;
-function drLoad(c){if(DR.c===c)return;DR.c=c;DR.items=lget(drKey(c),[]);DR.a=null;drUpd()}
-function drSave(){lset(drKey(DR.c),DR.items);drUpd()}
+function drLoad(c){if(DR.c===c)return;DR.c=c;DR.items=lget(drKey(c),[]);DR.a=null;drUpd();drPull(c)}
+/* синхронізація через сервер: останній запис перемагає, окремо для кожної монети */
+const drT=c=>lget('lpi_drt_'+c,0);
+function drPut(c,items,t){t=t||Date.now();lset(drKey(c),items);lset('lpi_drt_'+c,t);if(DR.c===c){DR.items=items;drUpd()}drPush(c,items,t)}
+async function drPush(c,items,t){try{const r=await fetch(SRV+'/drawings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c,t,items})});if(r.status===409){const j=await r.json();if(j.cur){lset(drKey(c),j.cur.items);lset('lpi_drt_'+c,j.cur.t);if(DR.c===c){DR.items=j.cur.items;drUpd()}}}DR.sync=r.ok||r.status===409?'ok':'err'}catch(e){DR.sync='off'}drSyncTxt()}
+async function drPull(c){try{const j=await (await fetch(SRV+'/drawings?c='+encodeURIComponent(c),{cache:'no-store'})).json();const lt=drT(c);
+ if(j.t>lt){lset(drKey(c),j.items);lset('lpi_drt_'+c,j.t);if(DR.c===c&&!DR.a){DR.items=j.items;drUpd()}}else if(lt>j.t)drPush(c,lget(drKey(c),[]),lt);DR.sync='ok'}catch(e){DR.sync='off'}drSyncTxt()}
+function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':''}
+setInterval(()=>{if(DR.c&&!$('v-chart').hidden&&!document.hidden&&!DR.a)drPull(DR.c)},30000);
+function drSave(){drPut(DR.c,DR.items)}
 function drUpd(){DR.req&&DR.req()}
 /* час ↔ логічний індекс (працює й за межами свічок) */
 function lgOf(t){const T=DR.T,n=T.length;if(!n)return null;if(t<=T[0])return(t-T[0])/DR.tf;if(t>=T[n-1])return n-1+(t-T[n-1])/DR.tf;let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m]<=t)lo=m;else hi=m}return lo+(t-T[lo])/(T[hi]-T[lo])}
@@ -520,7 +528,7 @@ function drAttach(){if(DR.prim||!CS||!CS.attachPrimitive)return;
 /* позиція з вкладки «Аналіз» → графік */
 function toChart(s){if(!s)return;const off=-new Date().getTimezoneOffset()*60,L=s.side==='long';
  const it={k:'pos',side:L?'L':'S',t0:Math.floor(s.t/1000)+off,t1:s.tc?Math.floor(s.tc/1000)+off:null,entry:+s.entry,stop:+s.stop,tp1:+s.tp1,tp2:+s.tp2,c:s.c,lbl:(s.shadow?'тінь ':'')+'оцінка '+s.score,from:s.id};
- const arr=lget(drKey(s.c),[]).filter(x=>x.from!==s.id);arr.push(it);lset(drKey(s.c),arr);if(DR.c===s.c){DR.items=arr;drUpd()}
+ const arr=lget(drKey(s.c),[]).filter(x=>x.from!==s.id);arr.push(it);drPut(s.c,arr);
  DR.focus=it.t0;chKey='';st.tf='15';lset('lpi_tf','15');markTf();if(st.coin!==s.c)pick(s.c);if(location.hash==='#chart')loadChart(st.coin).catch(()=>{});else location.hash='chart'}
 function anFind(id){const d=AN.d||{};return(d.setups||[]).concat(d.shadow||[]).find(x=>x.id===id)}
 $('v-an').addEventListener('click',e=>{const b=e.target.closest('button.tochart');if(b)toChart(anFind(b.dataset.id))});

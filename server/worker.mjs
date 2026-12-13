@@ -101,6 +101,7 @@ let VAPID = readJ(F('vapid.json'), null);
 if (!VAPID) { VAPID = webpush.generateVAPIDKeys(); writeJ(F('vapid.json'), VAPID); }
 webpush.setVapidDetails('mailto:noreply@example.com', VAPID.publicKey, VAPID.privateKey);
 let SUBS = readJ(F('subs.json'), []);
+let DRAW = readJ(F('drawings.json'), {});
 async function pushAll(payload) {
   const body = JSON.stringify(payload); let sent = 0;
   for (const s of SUBS.slice()) {
@@ -145,7 +146,7 @@ async function anLoop() { await seedState(); for (;;) { const t0 = Date.now(); t
 // ---------- HTTP ----------
 const STARTED = Date.now();
 function send(res, code, obj) { res.statusCode = code; res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); }
-function readBody(req) { return new Promise(r => { let b = ''; req.on('data', d => { b += d; if (b.length > 2e4) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r(null); } }); }); }
+function readBody(req, max = 2e4) { return new Promise(r => { let b = ''; req.on('data', d => { b += d; if (b.length > max) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r(null); } }); }); }
 http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -158,6 +159,14 @@ http.createServer(async (req, res) => {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
+    // малюнки на графіку — спільні для всіх пристроїв (останній запис перемагає, окремо для кожної монети)
+    if (u === '/drawings' && req.method === 'GET') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); const all = DRAW; return send(res, 200, c ? (all[c] || { t: 0, items: [] }) : Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.t]))); }
+    if (u === '/drawings' && req.method === 'POST') {
+      const b = await readBody(req, 3e5); const c = b && String(b.c || '').toUpperCase();
+      if (!c || !/^[A-Z0-9]{1,12}$/.test(c) || !Array.isArray(b.items) || b.items.length > 300) return send(res, 400, { ok: false });
+      const t = +b.t || Date.now(); if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
+      DRAW[c] = { t, items: b.items }; writeJ(F('drawings.json'), DRAW); return send(res, 200, { ok: true, t });
+    }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
       const s = await readBody(req); if (!s || !s.endpoint || !s.keys) return send(res, 400, { ok: false });
