@@ -31,7 +31,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 18:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 19:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -111,7 +111,7 @@ header h1{font-size:20px;margin:0}
 .wset .bt{display:flex;gap:6px;flex-wrap:wrap}.wset .bt button{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:38px;background:#1c2230}
 </style>
 <section class="card" id="wsec"><h2>Полки, що стоять довго · <span id="wsc" style="color:var(--ink)"></span> <span id="wss" style="font-weight:400"></span></h2>
-<div id="wlive" class="sm mut">Стежу за стінами від ×3 у межах ±1%…</div>
+<div id="wlive" class="sm mut">Стежу за стінами від ×5 у межах ±1%…</div>
 <h2 style="margin-top:14px">Події за 24 год: полку зняли або з'їли</h2>
 <div id="wev" class="sm mut">Поки подій немає.</div>
 <details class="sm" style="margin-top:14px"><summary style="cursor:pointer;color:var(--mut)">Сповіщення: Telegram і цей пристрій · налаштування</summary>
@@ -730,7 +730,7 @@ function skewRender(){const H=st.hist[st.coin]||[];if(H.length<2){$('skw').textC
  for(let j=n-2;j>=0;j--){if(H[j+1][0]-H[j][0]>5*6e4){gap=true;break}if(z(H[j][1])!==cz){if(++bad>=3)break}else{bad=0;i=j}}
  const start=H[i][0],m=(H[n-1][0]-start)/6e4,atStart=i===0||gap;
  /* попередній перекос */
- let prev='';{let j=i-1;while(j>=0&&z(H[j][1])===cz)j--;if(j>=0&&!gap){const pz=z(H[j][1]);if(pz){let k=j;while(k>0&&z(H[k-1][1])===pz&&H[k][0]-H[k-1][0]<=5*6e4)k--;prev=` · перед цим перекіс у ${pz>0?'покупців':'продавців'} ${dur((H[j][0]-H[k][0])/6e4)}`}}}
+ let prev='';{let j=i-1;while(j>=0&&z(H[j][1])===cz)j--;if(j>=0&&!gap){const pz=z(H[j][1]);if(pz){let k=j;while(k>0&&z(H[k-1][1])===pz&&H[k][0]-H[k-1][0]<=5*6e4)k--;const pm=(H[j][0]-H[k][0])/6e4;if(pm>=2)prev=` · перед цим перекіс у ${pz>0?'покупців':'продавців'} ${dur(pm)}`}}}
  const lab=cz>0?'<b class="g">Перекіс у покупців</b>':cz<0?'<b class="r">Перекіс у продавців</b>':'<b>Паритет</b>';
  $('skw').innerHTML=`${lab} триває ${atStart?'щонайменше ':''}${dur(m)} (з ${hm(start)})${prev}${atStart?'<br><span class="mut sm">відлік обмежений: сторінка бачить історію лише відтоді, як відкрита</span>':''}`}
 
@@ -772,11 +772,11 @@ async function farLoad(c,mid,cbRaw){if(FAR.busy||(FAR.c===c&&Date.now()-FAR.t<3e
 function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
  if(CS){for(const x of FLN)CS.removePriceLine(x);FLN=[];if(on)for(const w of FAR.lv)FLN.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(120,220,170,.75)':'rgba(255,150,140,.75)',lineWidth:w.r>=5?3:2,lineStyle:3,axisLabelVisible:true,title:`далека ${w.s==='b'?'біди':'аски'} $${fq(w.u)} ×${w.r.toFixed(1)}`}))}
  if(!on){$('ftx').textContent='';return}
- const cv=FAR.cov.map(x=>x.err?`${x.k} — нема`:`${x.k} −${x.dn.toFixed(1)}%/+${x.up.toFixed(1)}%`).join(', ');
+ const cv=FAR.cov.map(x=>x.err?`${x.k} — нема`:`${x.k} −${x.dn>15?'15+':x.dn.toFixed(1)}%/+${x.up>15?'15+':x.up.toFixed(1)}%`).join(', ');
  $('ftx').innerHTML=FAR.lv.length?`<b>Далекі полки (±15%):</b> `+FAR.lv.map(w=>`<span class="${w.s==='b'?'g':'r'}">${w.s==='b'?'біди':'аски'} ${fpx(w.p)} (${pct((w.p/FAR.mid-1)*100,1)}) $${fq(w.u)} ×${w.r.toFixed(1)}</span>`).join(' · ')+`<br><span class="mut">глибина стаканів: ${cv} · ${hm(FAR.t)}</span>`:`<span class="mut">Далекі полки: ${FAR.err?'помилка — '+esc(FAR.err):FAR.c?'великих скупчень поза ±1% немає':'завантаження…'}${cv?' · глибина: '+cv:''}</span>`}
 
 /* алерти стін: стіна ≥×N простояла ≥ X хв і зникла */
-const WS={cfg:Object.assign({life:20,r:3,eaten:true,tok:'',chat:''},lget('lpi_wcfg',{})),c:null,w:[],vk:'',ev:lget('lpi_wev',[]).filter(x=>Date.now()-x.t<864e5)};
+const WS={cfg:Object.assign({life:20,r:5,eaten:true,tok:'',chat:''},lget('lpi_wcfg',{})),c:null,w:[],vk:'',ev:lget('lpi_wev',[]).filter(x=>Date.now()-x.t<864e5)};
 function wallTrack(c,FB,FA,fmed,fs,mid,ok,sh){const now=Date.now(),vk=ok.map(b=>b.k).sort().join('|');
  if(WS.c!==c){WS.c=c;WS.w=[];WS.vk=vk}const sameV=vk===WS.vk;WS.vk=vk;
  const cur=[];for(const[M,sd]of[[FB,'b'],[FA,'a']])for(const x of M.values())cur.push({s:sd,q:x[0],p:x[1]/x[0],r:x[0]/fmed});
