@@ -17,6 +17,8 @@ const CFG = {
   pendingH: 6,         // ліміт живе 6 год
   tradeH: 24,          // відкрита угода закривається за ринком через 24 год
   minStop: 0.008, maxStop: 0.03,
+  // тіньовий «короткий вихід» (тактика з відео 13.12): ті самі входи, але TP1 1R (30%, стоп у б/з), TP2 2R, вихід за ринком через 3 год
+  alt: { tp1R: 1, tp2R: 2, tp1Part: 0.3, tradeH: 3 },
 };
 
 let state = {};
@@ -44,6 +46,23 @@ const to4h = c1 => { const m = new Map(); for (const x of c1) { const k = Math.f
 const pct = (arr, v) => arr.length ? arr.filter(x => x < v).length / arr.length : null;
 const kyivDay = t => new Date(t + 2 * H).toISOString().slice(0, 10);
 const fmt = (x) => +(+x).toPrecision(6);
+// режим ринку за денними свічками BTC (такі самі правила, як на головній сторінці)
+function regimeCalc(c) {
+  const n = c.length; if (n < 61) return null;
+  const cl = c.map(x => x.c), last = cl[n - 1];
+  let path = 0; for (let i = n - 20; i < n; i++) path += Math.abs(cl[i] - cl[i - 1]);
+  const er = path ? Math.abs(last - cl[n - 21]) / path : 0;
+  const sma = e => { let t = 0; for (let i = e - 50; i < e; i++) t += cl[i]; return t / 50; };
+  const s50 = sma(n), s50p = sma(n - 10);
+  const w = c.slice(-30); let hi = -Infinity, lo = Infinity, ih = 0, il = 0;
+  w.forEach((x, i) => { if (x.h >= hi) { hi = x.h; ih = i; } if (x.l <= lo) { lo = x.l; il = i; } });
+  const sinceExt = Math.min(w.length - 1 - ih, w.length - 1 - il);
+  let k = 'mixed';
+  if (er < 0.3 && sinceExt >= 7) k = 'range';
+  else if (er >= 0.3 && last > s50 && s50 > s50p) k = 'up';
+  else if (er >= 0.3 && last < s50 && s50 < s50p) k = 'down';
+  return { k, er: +er.toFixed(3), s50: fmt(s50), slope: +((s50 / s50p - 1) * 100).toFixed(2), hi: fmt(hi), lo: fmt(lo), sinceExt, last: fmt(last), t: c[n - 1].t };
+}
 
 async function main() {
   // ---------- ринки Hyperliquid ----------
@@ -51,6 +70,10 @@ async function main() {
   const ctx = {}; meta.universe.forEach((u, i) => { ctx[u.name] = { ...ctxs[i], dec: u.szDecimals }; });
   const COINS = LIST.filter(c => ctx[c] && !meta.universe.find(u => u.name === c)?.isDelisted);
   diag.hl = { ok: true, coins: COINS.length, missing: LIST.filter(c => !COINS.includes(c)) };
+
+  // ---------- режим ринку (BTC, денні свічки Hyperliquid, лише закриті) ----------
+  let regime = null;
+  try { const k = await HL({ type: 'candleSnapshot', req: { coin: 'BTC', interval: '1d', startTime: NOW - 200 * D, endTime: NOW } }); const d1 = k.map(x => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c })).filter(x => x.t + D <= NOW); regime = regimeCalc(d1); diag.regime = regime ? regime.k : 'мало даних'; } catch (e) { diag.regime = 'помилка: ' + e.message; }
 
   // ---------- свічки 1h ----------
   const C1 = {};
@@ -120,7 +143,7 @@ async function main() {
   const need = [...new Set(state.setups.filter(s => s.st === 'pending' || s.st === 'open').map(s => s.c))];
   const C15 = {};
   for (const c of need) { try { const k = await HL({ type: 'candleSnapshot', req: { coin: c, interval: '15m', startTime: NOW - 2 * D, endTime: NOW } }); C15[c] = k.map(x => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c })); } catch {} await sleep(800); }
-  for (const s of state.setups) { if (s.st === 'pending' || s.st === 'open') track(s, C15[s.c]); }
+  for (const s of state.setups) { if (s.st === 'pending' || s.st === 'open') { track(s, C15[s.c]); if (C15[s.c]) s.alt = simAlt(s, C15[s.c]); } }
 
   // ---------- нові сетапи ----------
   const today = kyivDay(NOW);
@@ -145,9 +168,15 @@ async function main() {
   for (const s of closed) { dep += dep * CFG.riskPct * s.R; eq.push([s.tc, +dep.toFixed(2)]); }
   const wins = closed.filter(s => s.R > 0), loss = closed.filter(s => s.R < 0);
   const gw = wins.reduce((p, s) => p + s.R, 0), gl = -loss.reduce((p, s) => p + s.R, 0);
+  // тіньовий тест: короткий вихід проти поточного на тих самих закритих угодах
+  const pfOf = a => { const w = a.filter(x => x > 0).reduce((p, x) => p + x, 0), l = -a.filter(x => x < 0).reduce((p, x) => p + x, 0); return l ? +(w / l).toFixed(2) : null; };
+  const cmpOf = arr => ({ n: arr.length, main: +arr.reduce((p, s) => p + s.R, 0).toFixed(2), alt: +arr.reduce((p, s) => p + s.alt.R, 0).toFixed(2), pfMain: pfOf(arr.map(s => s.R)), pfAlt: pfOf(arr.map(s => s.alt.R)), wMain: arr.filter(s => s.R > 0).length, wAlt: arr.filter(s => s.alt.R > 0).length });
+  const both = closed.filter(s => s.alt && s.alt.st === 'closed');
+  const cmp = { all: cmpOf(both), byReg: {} };
+  for (const r of ['range', 'up', 'down', 'mixed', 'none']) { const a = both.filter(s => (s.reg || 'none') === r); if (a.length) cmp.byReg[r] = cmpOf(a); }
   const stats = { n: state.setups.length, closed: closed.length, wins: wins.length, losses: loss.length, be: closed.length - wins.length - loss.length, totalR: +(gw - gl).toFixed(2), pf: gl ? +(gw / gl).toFixed(2) : null, dep: +dep.toFixed(2), expired: state.setups.filter(s => s.st === 'expired').length, pending: state.setups.filter(s => s.st === 'pending').length, open: state.setups.filter(s => s.st === 'open').length };
 
-  const out = { updated: NOW, cfg: CFG, diag, stats, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
+  const out = { updated: NOW, cfg: CFG, diag, stats, cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(JSON.stringify({ diag, stats }, null, 1));
 
@@ -195,7 +224,7 @@ async function main() {
     const fu = +ctx[c].funding * 100; // % за годину
     if (trend < 0 && fu > 0.0025) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — лонги платять (+5)`); }
     if (trend > 0 && fu < -0.001) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — шорти платять (+5)`); }
-    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net) };
+    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net) };
   }
 
   // ---------- супровід сетапу за 15-хв свічками ----------
@@ -223,6 +252,29 @@ async function main() {
         if (x.t > s.tf + CFG.tradeH * H) { close(s, x.c, x.t + Q, 'час вийшов'); return; }
       }
     }
+  }
+  // тіньовий короткий вихід: повний прогін від створення сетапу (свічки 15m за 2 доби покривають ліміт 6 год + угоду)
+  function simAlt(s, k) {
+    const A = CFG.alt, L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);
+    const a = { st: 'pending' }; let part = 0, cur = s.stop, tf = 0;
+    const fin = (px, t, why) => { const rRest = L * (px - s.entry) / risk, feeR = CFG.fee / (s.stopPct / 100); a.R = +((part ? part * A.tp1R + (1 - part) * rRest : rRest) - feeR).toFixed(3); a.st = 'closed'; a.tc = t; a.exit = fmt(px); a.res = why; return a; };
+    const tp1 = s.entry + L * A.tp1R * risk, tp2 = s.entry + L * A.tp2R * risk;
+    for (const x of k) {
+      if (x.t + Q > NOW) break;
+      if (x.t + Q <= s.t) continue;
+      if (a.st === 'pending') {
+        if (x.t > s.t + CFG.pendingH * H) { a.st = 'expired'; return a; }
+        if (!(L > 0 ? x.l <= s.entry : x.h >= s.entry)) continue;
+        a.st = 'open'; tf = x.t;
+        if (L > 0 ? x.l <= s.stop : x.h >= s.stop) return fin(s.stop, x.t + Q, 'стоп');
+        continue;
+      }
+      if (L > 0 ? x.l <= cur : x.h >= cur) return fin(cur, x.t + Q, part ? 'беззбиток' : 'стоп');
+      if (!part && (L > 0 ? x.h >= tp1 : x.l <= tp1)) { part = A.tp1Part; cur = s.entry; }
+      if (L > 0 ? x.h >= tp2 : x.l <= tp2) return fin(tp2, x.t + Q, 'TP2 2R');
+      if (x.t + Q >= tf + A.tradeH * H) return fin(x.c, x.t + Q, 'час 3 год');
+    }
+    a.part = part; return a;
   }
   function close(s, px, t, why) {
     const L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);

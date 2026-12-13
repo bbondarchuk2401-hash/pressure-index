@@ -2,6 +2,7 @@
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Тиск">
 <title>Індекс тиску</title>
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0c1016;--card:#141a23;--ln:#222b37;--ink:#e6edf3;--mut:#8592a3;--g:#2ec27e;--r:#e5534b;--a:#f2a93b;--v:#a78bfa}
@@ -30,7 +31,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 12.12 16:55</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 18:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -44,10 +45,16 @@ header h1{font-size:20px;margin:0}
 #hc{width:100%;height:130px;display:block}
 </style>
 <main id="v-home">
+<style>
+#regc{margin-bottom:12px;padding:10px 14px}#regc .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#regc .rk{font-weight:700;padding:2px 8px;border-radius:6px;background:#2a3442}
+#regc .rk.range{background:#3d3520;color:#f2c46b}#regc .rk.up{background:#1f5c41}#regc .rk.down{background:#6b2a2a}#regc .tac{margin-top:6px;color:#c6d0dc}
+#skw{text-align:center;margin:-6px 0 10px;font-size:13px;color:#c6d0dc}
+</style>
+<section class="card" id="regc"><div id="reg" class="sm mut">Режим ринку BTC: завантаження…</div></section>
 <div class="grid">
 <section class="card"><h2 id="t1">Індекс</h2>
 <svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
-<div id="idx">—</div><div id="lab">&nbsp;</div>
+<div id="idx">—</div><div id="lab">&nbsp;</div><div id="skw"></div>
 <div id="sum">Чекаю дані…</div>
 <div class="tabs"><button id="hm1" class="on">Індекс</button><button id="hm2">Ціна</button><span id="hr" class="mut sm" style="margin-inline-start:auto"></span></div>
 <canvas id="hc"></canvas>
@@ -96,6 +103,32 @@ header h1{font-size:20px;margin:0}
 </div>
 
 <style>
+#wsec{margin-top:12px}
+#wsec .wr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln)}#wsec .wr:first-child{border-top:0}
+#wsec .wb{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;text-align:center}#wsec .wb.b{background:#1f5c41}#wsec .wb.a{background:#6b2a2a}
+#wev .ev{padding:7px 0;border-top:1px solid var(--ln)}#wev .ev:first-child{border-top:0}
+.wset{display:grid;gap:8px;margin-top:8px}.wset label{display:grid;gap:3px}.wset input[type=text],.wset input[type=password],.wset input[type=number]{font:inherit;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:8px;min-height:38px;width:100%}
+.wset .bt{display:flex;gap:6px;flex-wrap:wrap}.wset .bt button{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:38px;background:#1c2230}
+</style>
+<section class="card" id="wsec"><h2>Полки, що стоять довго · <span id="wsc" style="color:var(--ink)"></span> <span id="wss" style="font-weight:400"></span></h2>
+<div id="wlive" class="sm mut">Стежу за стінами від ×3 у межах ±1%…</div>
+<h2 style="margin-top:14px">Події за 24 год: полку зняли або з'їли</h2>
+<div id="wev" class="sm mut">Поки подій немає.</div>
+<details class="sm" style="margin-top:14px"><summary style="cursor:pointer;color:var(--mut)">Сповіщення: Telegram і цей пристрій · налаштування</summary>
+<div class="wset">
+<p class="mut" style="margin:0">Алерт приходить, коли стіна (від ×N медіани) простояла щонайменше вказаний час і зникла. «Зняли» — ціна до рівня не дійшла; «з'їли» — ціна дійшла до рівня. Працює, лише поки сторінка відкрита (на ПК вкладка може бути у фоні; на iPad/iPhone застосунок має бути на екрані). Стежить за монетою, вибраною вгорі.</p>
+<label>Мінімальний час життя стіни, хв<input type="number" id="wlf" min="3" max="600" step="1"></label>
+<label>Стіна — від ×<input type="number" id="wrr" min="2" max="20" step="0.5"></label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wea"> слати також «з'їли» (не лише «зняли»)</label>
+<label>Telegram: токен бота (від @BotFather)<input type="password" id="wtk" autocomplete="off" placeholder="123456:ABC…"></label>
+<label>Telegram: chat id<input type="text" id="wch" inputmode="numeric" placeholder="натисни «Знайти мій chat id»"></label>
+<div class="bt"><button id="wfind">Знайти мій chat id</button><button id="wtest">Тест у Telegram</button><button id="wdev">Сповіщення на цьому пристрої</button><button id="wsave">Зберегти</button></div>
+<div id="wst" class="mut"></div>
+<p class="mut" style="margin:0">Токен і chat id зберігаються лише в цьому браузері (у файли сайту не потрапляють). Як отримати: у Telegram відкрий @BotFather → /newbot → скопіюй токен сюди → напиши своєму боту /start → «Знайти мій chat id» → «Тест».</p>
+</div></details>
+</section>
+
+<style>
 #rad{margin-top:12px}
 .rt{width:100%;border-collapse:collapse;font-size:13px}
 .rt th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px}
@@ -119,12 +152,13 @@ header h1{font-size:20px;margin:0}
 #wl{accent-color:var(--g)}
 #bal{margin:4px 0 8px;font-size:12px}#bal .br{display:grid;grid-template-columns:96px 1fr 92px;gap:8px;align-items:center;padding:3px 0}#bal .sb{position:relative;height:16px;border-radius:4px;background:var(--r);overflow:hidden}#bal .sb i{position:absolute;left:0;top:0;bottom:0;background:var(--g)}#bal .sb em{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:16px}#bal .vr{text-align:end;font-weight:600}#bal .hd{color:var(--mut);margin-top:6px}#bal .vn .sb{height:10px}#bal .vn .sb em{display:none}#bal .vn{color:var(--mut)}
 </style>
-<section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label></h2>
+<section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label><label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fl" checked> далекі полки</label></h2>
 <div id="bal"></div>
 <div id="ch"></div>
 <div class="sm" id="wtx" style="margin-top:8px"></div>
+<div class="sm" id="ftx" style="margin-top:6px"></div>
 <div class="sm" id="dbg" style="margin-top:4px;color:var(--a)"></div>
-<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна).</div>
+<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год.</div>
 </section>
 </main>
 <main id="v-etf" hidden>
@@ -202,8 +236,9 @@ header h1{font-size:20px;margin:0}
 <p class="mut sm" style="margin:0 0 10px">Програма сама сканує ринок раз на 15 хв на сервері GitHub (сторінку відкривати не треба) і веде паперовий журнал: до 10 найсильніших сетапів на добу, вхід лімітом, стоп, TP1 (закрити 30%, стоп у беззбиток), TP2. Депозит $945, ризик 0,5% на угоду, комісія 0,1% врахована. Це тест — не сигнали для реальної торгівлі.</p>
 <div class="ak" id="ask"></div>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
+<section class="card" style="margin-top:12px"><h2>Тіньовий тест: короткий вихід проти поточного</h2><div id="acmp" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Активні: чекають ліміт або в позиції</h2><div id="aac" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-top:12px"><h2>Закриті й прострочені</h2><div class="scroll"><table class="tl"><thead><tr><th>Дата</th><th>Монета</th><th>Результат</th><th>R</th><th>Оцінка</th></tr></thead><tbody id="acl"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><h2>Закриті й прострочені</h2><div class="scroll"><table class="tl"><thead><tr><th>Дата</th><th>Монета</th><th>Результат</th><th>R</th><th>Корот. вихід</th><th>Оцінка</th></tr></thead><tbody id="acl"></tbody></table></div></section>
 <details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Як програма вибирає сетапи і що працює</summary><div id="adg" style="margin-top:6px"></div>
 <p>Правила: 4г тренд (EMA20/EMA50) задає напрямок; вхід — лімітом за найближчим незнятим 1г свінгом проти тренду (зняття ліквідності) в межах 0,3–2,5% від ціни; стоп 0,9×ATR 1г (мін. 0,8%, макс. 3%); TP1 1,5R, TP2 3R; ліміт живе 6 год, угода — до 24 год. Оцінка: база 50; натовп у лонгу ≥90% своєї історії +20 для шорту / −20 для лонгу (бектест 12.12: PF 1,62); чисті входи китів і топ-30 за 4 год від $300K ±15; стакан ±0,5% ±5; ETF понад $500M ±5; фандинг ±5. Публікується лише оцінка ≥65, не більше 3 за запуск і 10 за добу, по одній на монету.</p></details>
 </main>
@@ -381,6 +416,8 @@ function render(d){
  const fq2=[...FB.values(),...FA.values()].map(x=>x[0]).sort((a,b)=>a-b),fmed=fq2[Math.floor(fq2.length/2)]||1;
  const top=(M,sd)=>[...M.values()].sort((x,y)=>y[0]-x[0]).slice(0,3).map(x=>({s:sd,p:x[1]/x[0],q:x[0],r:x[0]/fmed}));
  st.walls=[...top(FB,'b'),...top(FA,'a')];st.wc=c;drawWalls();
+ try{wallTrack(c,FB,FA,fmed,fs,ref,ok,d.shAvg)}catch(e){console.warn('wallTrack',e)}
+ {const cb=ok.find(b=>b.k==='Coinbase Spot');farLoad(c,ref,cb?cb.raw:null)}
  /* пропорції бідів/асків по глибині для графіка */
  const BND=[.001,.0025,.005,.01],bal={c,bands:[],vens:[]};
  for(const w of BND){let B=0,A=0,n=0;for(const b of ok){if(b.cov<w-1e-9)continue;n++;const lo=b.mid*(1-w),hi=b.mid*(1+w);for(const[p,q]of b.raw.b){if(p<lo)break;B+=p*q}for(const[p,q]of b.raw.a){if(p>hi)break;A+=p*q}}bal.bands.push({w,B,A,n})}
@@ -390,13 +427,14 @@ function render(d){
 }
 
 function drawH(){
+ try{skewRender()}catch(_){}
  const cv=$('hc'),w=cv.clientWidth,h=cv.clientHeight,r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;const x=cv.getContext('2d');x.scale(r,r);
  const H=(st.hist[st.coin]||[]).filter(a=>st.hm==='i'||a[2]);
  $('hr').textContent=H.length?`з ${new Date(H[0][0]).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}, точок: ${H.length}`:'історія накопичується';
  if(H.length<2)return;
  const vi=st.hm==='i'?1:2,vs=H.map(a=>a[vi]);let lo=st.hm==='i'?0:Math.min(...vs),hi=st.hm==='i'?100:Math.max(...vs);if(hi===lo){hi+=1;lo-=1}
  const t0=H[0][0],t1=H[H.length-1][0]||t0+1,X=t=>(t-t0)/(t1-t0||1)*(w-4)+2,Y=v=>h-6-(v-lo)/(hi-lo)*(h-12);
- if(st.hm==='i'){x.strokeStyle='#3a4658';x.setLineDash([4,4]);x.beginPath();x.moveTo(0,Y(50));x.lineTo(w,Y(50));x.stroke();x.setLineDash([])}
+ if(st.hm==='i'){x.setLineDash([4,4]);for(const[v,c]of[[50,'#3a4658'],[60,'rgba(46,194,126,.45)'],[40,'rgba(229,83,75,.45)']]){x.strokeStyle=c;x.beginPath();x.moveTo(0,Y(v));x.lineTo(w,Y(v));x.stroke()}x.setLineDash([])}
  x.beginPath();H.forEach((a,i)=>i?x.lineTo(X(a[0]),Y(a[vi])):x.moveTo(X(a[0]),Y(a[vi])));x.strokeStyle='#a78bfa';x.lineWidth=1.6;x.stroke();
  x.lineTo(X(t1),h);x.lineTo(X(t0),h);x.closePath();x.fillStyle='rgba(167,139,250,.15)';x.fill();
 }
@@ -412,7 +450,7 @@ st.tf=lget('lpi_tf','15');if(!TF.some(t=>t[0]===st.tf))st.tf='15';
 $('tfs').innerHTML=TF.map(([v,l])=>`<button data-v="${v}">${l}</button>`).join('');
 const markTf=()=>{for(const b of $('tfs').children)b.classList.toggle('on',b.dataset.v===st.tf)};markTf();
 $('tfs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.tf=b.dataset.v;lset('lpi_tf',st.tf);markTf();loadChart(st.coin).catch(er=>{$('chn').textContent='Графік: '+er.message})});
-$('wl').addEventListener('change',drawWalls);
+$('wl').addEventListener('change',drawWalls);$('fl').addEventListener('change',drawWalls);
 function initChart(){if(CH)return;if(!window.LightweightCharts)throw new Error('бібліотека графіка не завантажилась');
  CH=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3',fontFamily:'Inter,system-ui,sans-serif'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0}});
  CS=CH.addCandlestickSeries({upColor:'#2ec27e',downColor:'#e5534b',wickUpColor:'#2ec27e',wickDownColor:'#e5534b',borderVisible:false,autoscaleInfoProvider:orig=>{const r=orig();const ws=$('wl').checked&&st.wc===st.coin?st.walls||[]:[];if(!r||!ws.length)return r;const ps=ws.map(w=>w.p);return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...ps),maxValue:Math.max(r.priceRange.maxValue,...ps)}}}});
@@ -432,7 +470,7 @@ function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';re
   return`<div class="br ${cls||''}"><span>${lab}</span><span class="sb" title="біди $${fq(B)} / аски $${fq(A)}"><i style="width:${sh*100}%"></i><em><span>${(sh*100).toFixed(0)}%</span><span>${(100-sh*100).toFixed(0)}%</span></em></span><span class="vr">${v}</span>${cls?'':`<span></span><span class="mut" style="grid-column:2/4;margin-top:-2px">біди <b class="g">$${fq(B)}</b> · аски <b class="r">$${fq(A)}</b></span>`}</div>`};
  $('bal').innerHTML=`<div class="mut" style="margin-bottom:2px">Протистояння в стакані — біди (зелене) проти асків (червоне), $, усі 7 майданчиків разом:</div>`+o.bands.map(b=>row('±'+(b.w*100).toLocaleString('uk-UA')+'%',b.B,b.A)).join('')+`<details id="balv"${BALV?' open':''}><summary class="hd" style="cursor:pointer">По майданчиках, ±1%</summary>`+o.vens.map(v=>row(v.k.replace(' Spot',' спот').replace(' Perp',' перп')+(v.full?'':'*'),v.B,v.A,'vn')).join('')+(o.vens.some(v=>!v.full)?'<div class="mut">* біржа віддала стакан менше ±1% — пораховано в доступному вікні; у вузьких діапазонах такі біржі не враховуються, якщо не покривають їх.</div>':'')+'</details>';$('balv').ontoggle=e=>{BALV=e.target.open}}
 let BALV=false;
-function drawWalls(){const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
+function drawWalls(){try{drawFar()}catch(_){}const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
 /* вкладки */
 const VIEWS=['home','chart','etf','traders','moves','an'];
@@ -649,7 +687,8 @@ function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},
   <div class="lv"><div><span>1 ціна входу</span><b>${fpx(s.entry)}</b></div><div><span>2 сума (номінал)</span><b>$${sum.toFixed(0)}</b></div><div><span>3 стоп-лос</span><b class="r">${fpx(s.stop)}</b> <span>${s.stopPct}%</span></div><div><span>TP1 (30%, стоп у б/з)</span><b class="g">${fpx(s.tp1)}</b></div><div><span>TP2</span><b class="g">${fpx(s.tp2)}</b></div><div><span>ціна при створенні</span><b>${fpx(s.px)}</b></div></div>
   <ul>${(s.why||[]).map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`}).join(''):'<span class="mut">Зараз активних сетапів немає — програма чекає, поки умови зійдуться (оцінка ≥65).</span>';
  const cl=(d.setups||[]).filter(s=>s.st==='closed'||s.st==='expired').sort((a,b)=>(b.tc||b.t)-(a.tc||a.t)).slice(0,60);
- $('acl').innerHTML=cl.length?cl.map(s=>`<tr><td>${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span></td><td>${s.st==='expired'?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')}</td><td style="color:${col(s.R||0)}">${s.st==='expired'?'—':(s.R>0?'+':'')+s.R}</td><td>${s.score}</td></tr>`).join(''):'<tr><td colspan="5" class="mut">Поки нічого не закрито.</td></tr>';
+ $('acl').innerHTML=cl.length?cl.map(s=>`<tr><td>${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span></td><td>${s.st==='expired'?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')}</td><td style="color:${col(s.R||0)}">${s.st==='expired'?'—':(s.R>0?'+':'')+s.R}</td><td style="color:${col(s.alt&&s.alt.R||0)}">${s.alt&&s.alt.st==='closed'?(s.alt.R>0?'+':'')+s.alt.R+' <span class="mut sm">'+esc(s.alt.res||'')+'</span>':'—'}</td><td>${s.score}</td></tr>`).join(''):'<tr><td colspan="6" class="mut">Поки нічого не закрито.</td></tr>';
+ anCmp(d);
  const g=d.diag||{};$('adg').innerHTML=`<p>Джерела останнього запуску: Hyperliquid — монет ${g.hl?.coins??'—'}${g.hl?.missing?.length?` (нема на Hyperliquid: ${g.hl.missing.join(', ')})`:''}; натовп — ${g.crowd?.src||'недоступний'} (${g.crowd?.ok??0} монет); ETF — ${g.etf?.ok?'так':'ні'}; гаманці китів/топ-30 — ${g.wallets?.ok??0} з ${g.wallets?.all??0}. Кандидатів: ${g.scan?.cand??'—'}, найкращі: ${(g.scan?.best||[]).join(', ')||'—'}.</p>`;
 }
 /* оновлення: кнопка і свайп вниз */
@@ -681,6 +720,109 @@ function ltStop(){if(LT.ws){const w=LT.ws;LT.ws=null;w.onclose=null;try{w.close(
 $('tp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||TR.busy)return;TR.per=b.dataset.p;lset('lpi_trp',TR.per);TR.sel=null;TR.coin=null;TR.posT=0;trLoad()});
 $('ttb').addEventListener('click',e=>{if(e.target.closest('a,.det'))return;const tr=e.target.closest('tr[data-i]');if(!tr)return;TR.sel=TR.sel===tr.dataset.i?null:tr.dataset.i;trRender()});
 $('tcb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr)return;TR.coin=TR.coin===tr.dataset.k?null:tr.dataset.k;trRender()});
+
+/* ===== 13.12: режим ринку, тривалість перекосу, далекі полки, алерти стін ===== */
+const dur=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60);return h?`${h} год ${m%60} хв`:`${m} хв`};
+const hm=t=>new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+/* тривалість перекосу: з історії індексу (точка ~раз на хв, поки сторінка відкрита) */
+function skewRender(){const H=st.hist[st.coin]||[];if(H.length<2){$('skw').textContent='';return}
+ const z=v=>v>=60?1:v<=40?-1:0,n=H.length,cz=z(H[n-1][1]);let i=n-1,bad=0,gap=false;
+ for(let j=n-2;j>=0;j--){if(H[j+1][0]-H[j][0]>5*6e4){gap=true;break}if(z(H[j][1])!==cz){if(++bad>=3)break}else{bad=0;i=j}}
+ const start=H[i][0],m=(H[n-1][0]-start)/6e4,atStart=i===0||gap;
+ /* попередній перекос */
+ let prev='';{let j=i-1;while(j>=0&&z(H[j][1])===cz)j--;if(j>=0&&!gap){const pz=z(H[j][1]);if(pz){let k=j;while(k>0&&z(H[k-1][1])===pz&&H[k][0]-H[k-1][0]<=5*6e4)k--;prev=` · перед цим перекіс у ${pz>0?'покупців':'продавців'} ${dur((H[j][0]-H[k][0])/6e4)}`}}}
+ const lab=cz>0?'<b class="g">Перекіс у покупців</b>':cz<0?'<b class="r">Перекіс у продавців</b>':'<b>Паритет</b>';
+ $('skw').innerHTML=`${lab} триває ${atStart?'щонайменше ':''}${dur(m)} (з ${hm(start)})${prev}${atStart?'<br><span class="mut sm">відлік обмежений: сторінка бачить історію лише відтоді, як відкрита</span>':''}`}
+
+/* режим ринку: BTC, денні свічки Bybit Perp, лише закриті */
+const RG={t:0,d:null,busy:0};
+function regimeCalc(c){const n=c.length;if(n<61)return null;const cl=c.map(x=>x.c),last=cl[n-1];
+ let path=0;for(let i=n-20;i<n;i++)path+=Math.abs(cl[i]-cl[i-1]);const er=path?Math.abs(last-cl[n-21])/path:0;
+ const sma=e=>{let t=0;for(let i=e-50;i<e;i++)t+=cl[i];return t/50},s50=sma(n),s50p=sma(n-10);
+ const w=c.slice(-30);let hi=-Infinity,lo=Infinity,ih=0,il=0;w.forEach((x,i)=>{if(x.h>=hi){hi=x.h;ih=i}if(x.l<=lo){lo=x.l;il=i}});
+ const sinceExt=Math.min(w.length-1-ih,w.length-1-il);let k='mixed';
+ if(er<.3&&sinceExt>=7)k='range';else if(er>=.3&&last>s50&&s50>s50p)k='up';else if(er>=.3&&last<s50&&s50<s50p)k='down';
+ return{k,er,s50,slope:(s50/s50p-1)*100,hi,lo,sinceExt,last}}
+const REGN={range:'Накопичення / боковик',up:'Тренд вгору',down:'Тренд вниз',mixed:'Перехідний'};
+const REGT={range:'Тактика: короткі цілі — TP1 1R (закрити 30%, стоп у беззбиток), прибуток за 1–3 год забирати, довгі цілі не тримати.',up:'Тактика: тренд — можна тримати TP2 до 3R у бік тренду.',down:'Тактика: тренд — можна тримати TP2 до 3R у бік тренду.',mixed:'Тактика: перехідний стан — цілі скромніші, беззбиток раніше.'};
+async function regLoad(){if(RG.busy||Date.now()-RG.t<18e5&&RG.d)return regRender();RG.busy=1;
+ try{const j=await J('https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=D&limit=200');const l=(j.result&&j.result.list||[]).slice().reverse().map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4]}));
+  const now=Date.now(),cl=l.filter(x=>x.t+864e5<=now),px=l.length?l[l.length-1].c:null;RG.d={...regimeCalc(cl),px};RG.t=now}catch(e){RG.err=e.message}finally{RG.busy=0}regRender()}
+function regRender(){const r=RG.d;if(!r||!r.k){$('reg').innerHTML=`Режим ринку BTC: ${RG.err?'помилка — '+esc(RG.err):'мало даних'}`;return}
+ const pos=r.hi>r.lo?(r.px-r.lo)/(r.hi-r.lo)*100:50;
+ $('reg').innerHTML=`<div class="rh"><span class="mut">Режим ринку BTC (1 день):</span><span class="rk ${r.k}">${REGN[r.k]}</span><span class="mut">ER20 ${r.er.toFixed(2).replace('.',',')} · 30 днів ${fpx(r.lo)}–${fpx(r.hi)} (ширина ${((r.hi/r.lo-1)*100).toFixed(1).replace('.',',')}%), ціна на ${Math.round(pos)}% діапазону · нового 30-денного екстремуму немає ${r.sinceExt} дн. · SMA50 ${r.slope>=0?'↗':'↘'} ${r.slope.toFixed(1).replace('.',',')}% за 10 дн.</span></div><div class="tac">${REGT[r.k]}</div><div class="mut" style="margin-top:4px;font-size:11px">Правила режиму наші (боковик: ER20 &lt; 0,3 і ≥ 7 днів без нового 30-денного максимуму/мінімуму; тренд: ER20 ≥ 0,3 і ціна з того ж боку від SMA50, що й її нахил). Бектестом не перевірені; тактику «короткі цілі» перевіряє тіньовий тест у вкладці Аналіз.</div>`}
+
+/* далекі полки: ±15%, кошики 0,5% ціни, глибокі стакани */
+const FAR={c:null,t:0,lv:[],cov:[],busy:0,err:null};let FLN=[];
+async function farLoad(c,mid,cbRaw){if(FAR.busy||(FAR.c===c&&Date.now()-FAR.t<3e5))return;FAR.busy=1;
+ try{const src=await Promise.all([
+   wsS('depth',{symbol:c+'USDT',limit:5000}).then(j=>({k:'Binance',b:num(j.bids),a:num(j.asks)}),e=>({k:'Binance',err:e.message})),
+   J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT&sz=5000`).then(j=>{const d=okB(j.data&&j.data[0]);return{k:'OKX',b:num(d.bids),a:num(d.asks)}},e=>({k:'OKX',err:e.message})),
+   Promise.resolve(cbRaw?{k:'Coinbase',b:cbRaw.b,a:cbRaw.a}:{k:'Coinbase',err:'нема'})]);
+  if(c!==st.coin)return;
+  const R=.15,bs=nice(mid*.005),BM=new Map(),AM=new Map(),cov=[];
+  for(const o of src){if(o.err||!o.b||!o.b.length||!o.a||!o.a.length){cov.push({k:o.k,err:o.err||'порожньо'});continue}
+   cov.push({k:o.k,dn:(1-o.b[o.b.length-1][0]/mid)*100,up:(o.a[o.a.length-1][0]/mid-1)*100});
+   for(const[p,q]of o.b){if(p<mid*(1-R))break;if(p>mid)continue;const k=Math.floor(p/bs),x=BM.get(k)||[0,0];x[0]+=p*q;x[1]+=p*p*q;BM.set(k,x)}
+   for(const[p,q]of o.a){if(p>mid*(1+R))break;if(p<mid)continue;const k=Math.ceil(p/bs),x=AM.get(k)||[0,0];x[0]+=p*q;x[1]+=p*p*q;AM.set(k,x)}}
+  const all=[...BM.values(),...AM.values()].map(x=>x[0]).sort((a,b)=>a-b),med=all[Math.floor(all.length/2)]||1;
+  const pick=(M,sd)=>[...M.values()].map(x=>({s:sd,u:x[0],p:x[1]/x[0],r:x[0]/med})).filter(x=>Math.abs(x.p/mid-1)>.01&&x.r>=2.5).sort((a,b)=>b.u-a.u).slice(0,4);
+  FAR.lv=[...pick(AM,'a'),...pick(BM,'b')].sort((a,b)=>b.p-a.p);FAR.cov=cov;FAR.c=c;FAR.t=Date.now();FAR.mid=mid;FAR.err=null}
+ catch(e){FAR.err=e.message}finally{FAR.busy=0}drawFar()}
+function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
+ if(CS){for(const x of FLN)CS.removePriceLine(x);FLN=[];if(on)for(const w of FAR.lv)FLN.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(120,220,170,.75)':'rgba(255,150,140,.75)',lineWidth:w.r>=5?3:2,lineStyle:3,axisLabelVisible:true,title:`далека ${w.s==='b'?'біди':'аски'} $${fq(w.u)} ×${w.r.toFixed(1)}`}))}
+ if(!on){$('ftx').textContent='';return}
+ const cv=FAR.cov.map(x=>x.err?`${x.k} — нема`:`${x.k} −${x.dn.toFixed(1)}%/+${x.up.toFixed(1)}%`).join(', ');
+ $('ftx').innerHTML=FAR.lv.length?`<b>Далекі полки (±15%):</b> `+FAR.lv.map(w=>`<span class="${w.s==='b'?'g':'r'}">${w.s==='b'?'біди':'аски'} ${fpx(w.p)} (${pct((w.p/FAR.mid-1)*100,1)}) $${fq(w.u)} ×${w.r.toFixed(1)}</span>`).join(' · ')+`<br><span class="mut">глибина стаканів: ${cv} · ${hm(FAR.t)}</span>`:`<span class="mut">Далекі полки: ${FAR.err?'помилка — '+esc(FAR.err):FAR.c?'великих скупчень поза ±1% немає':'завантаження…'}${cv?' · глибина: '+cv:''}</span>`}
+
+/* алерти стін: стіна ≥×N простояла ≥ X хв і зникла */
+const WS={cfg:Object.assign({life:20,r:3,eaten:true,tok:'',chat:''},lget('lpi_wcfg',{})),c:null,w:[],vk:'',ev:lget('lpi_wev',[]).filter(x=>Date.now()-x.t<864e5)};
+function wallTrack(c,FB,FA,fmed,fs,mid,ok,sh){const now=Date.now(),vk=ok.map(b=>b.k).sort().join('|');
+ if(WS.c!==c){WS.c=c;WS.w=[];WS.vk=vk}const sameV=vk===WS.vk;WS.vk=vk;
+ const cur=[];for(const[M,sd]of[[FB,'b'],[FA,'a']])for(const x of M.values())cur.push({s:sd,q:x[0],p:x[1]/x[0],r:x[0]/fmed});
+ for(const w of WS.w){let best=null;for(const x of cur)if(x.s===w.s&&Math.abs(x.p-w.p)<=1.5*fs&&(!best||x.q>best.q))best=x;
+  if(best&&best.q>=.4*w.qm){Object.assign(w,{t1:now,miss:0,q:best.q,r:best.r,p:best.p,lo:mid,hi:mid});if(best.q>w.qm)w.qm=best.q;best.used=1}
+  else{if(sameV)w.miss++;w.lo=Math.min(w.lo,mid);w.hi=Math.max(w.hi,mid)}}
+ for(const x of cur)if(!x.used&&x.r>=WS.cfg.r&&!WS.w.some(w=>w.s===x.s&&Math.abs(w.p-x.p)<=1.5*fs))WS.w.push({s:x.s,p:x.p,q:x.q,qm:x.q,r:x.r,t0:now,t1:now,miss:0,lo:mid,hi:mid});
+ const keep=[];for(const w of WS.w){if(w.s==='b'?w.p<mid*.991:w.p>mid*1.009)continue;if(w.miss<2){keep.push(w);continue}
+  const life=(w.t1-w.t0)/6e4;if(life<WS.cfg.life)continue;
+  const eaten=w.s==='b'?w.lo<=w.p*1.001:w.hi>=w.p*.999;if(eaten&&!WS.cfg.eaten)continue;
+  wallEvent({t:now,c,s:w.s,p:w.p,u:w.qm*w.p,qm:w.qm,r:w.r,life,eaten,px:mid,sh})}
+ WS.w=keep.sort((a,b)=>b.r-a.r).slice(0,40);wallRender()}
+function wallText(e){const side=e.s==='b'?'бідів (покупця)':'асків (продавця)',d=(e.px/e.p-1)*100;
+ const what=e.eaten?(e.s==='b'?'продавець продавив полку покупця':'покупець пробив полку продавця'):(e.s==='b'?'підтримку прибрали, ціна до неї не дійшла':'опір прибрали, ціна до нього не дійшла');
+ return `${e.eaten?'З\'ЇЛИ':'ЗНЯЛИ'} полку ${side} — ${e.c} ${fpx(e.p)}\n$${fq(e.u)} (${fq(e.qm)} ${e.c}, ×${e.r.toFixed(1)}), стояла ${dur(e.life)}\nЦіна ${fpx(e.px)} (${pct(d,2)} від рівня): ${what}.${e.sh!=null?`\nСтакан ±1% зараз: біди ${(e.sh*100).toFixed(0)}% / аски ${(100-e.sh*100).toFixed(0)}%`:''}\nЦе подія в стакані, не сигнал на вхід.`}
+function wallEvent(e){WS.ev.unshift(e);WS.ev=WS.ev.filter(x=>Date.now()-x.t<864e5).slice(0,100);lset('lpi_wev',WS.ev);const tx=wallText(e);tgSend(tx).catch(()=>{});devNotify(`${e.c}: ${e.eaten?'з\'їли':'зняли'} полку ${e.s==='b'?'бідів':'асків'}`,tx.split('\n').slice(1,3).join(' '))}
+function wallRender(){$('wsc').textContent=WS.c||'';const tg=WS.cfg.tok&&WS.cfg.chat;$('wss').innerHTML=`<span class="mut">· від ×${WS.cfg.r}, ≥ ${WS.cfg.life} хв · Telegram ${tg?'<span class="g">увімкнено</span>':'не налаштовано'}${'Notification'in window&&Notification.permission==='granted'?' · пристрій <span class="g">увімкнено</span>':''}</span>`;
+ const now=Date.now(),L=WS.w.filter(w=>w.c!==0).map(w=>({...w,m:(now-w.t0)/6e4})).sort((a,b)=>b.m-a.m).slice(0,10);
+ $('wlive').innerHTML=L.length?L.map(w=>`<div class="wr"><span class="wb ${w.s}">${w.s==='b'?'біди':'аски'}</span><span><b>${fpx(w.p)}</b> <span class="mut">$${fq(w.q*w.p)} · ×${w.r.toFixed(1)}</span></span><span class="${w.m>=WS.cfg.life?'':'mut'}">${w.m>=WS.cfg.life?'<b>':''}${dur(w.m)}${w.m>=WS.cfg.life?'</b>':''}</span></div>`).join('')+'<div class="mut" style="margin-top:6px">Час — відколи сторінка побачила стіну. Жирним — ті, що вже «довгі»: якщо зникнуть, прийде алерт.</div>':'<span class="mut">Зараз стін від ×'+WS.cfg.r+' немає.</span>';
+ $('wev').innerHTML=WS.ev.length?WS.ev.slice(0,20).map(e=>`<div class="ev"><span class="mut">${hm(e.t)}</span> <b class="${e.eaten?'':(e.s==='b'?'r':'g')}">${e.eaten?'з\'їли':'зняли'}</b> <b>${e.c}</b> ${e.s==='b'?'біди':'аски'} ${fpx(e.p)} · $${fq(e.u)} ×${e.r.toFixed(1)} · стояла ${dur(e.life)} · ціна ${pct((e.px/e.p-1)*100,2)} від рівня</div>`).join(''):'<span class="mut">Поки подій немає.</span>'}
+function tgSend(text){const{tok,chat}=WS.cfg;if(!tok||!chat)return Promise.resolve(false);const body=new URLSearchParams({chat_id:chat,text,disable_web_page_preview:'true'});
+ return fetch(`https://api.telegram.org/bot${encodeURIComponent(tok).replace('%3A',':')}/sendMessage`,{method:'POST',body}).then(r=>r.json()).then(j=>j.ok?true:Promise.reject(new Error(j.description||'помилка'))).catch(e=>e instanceof TypeError?'nocors':Promise.reject(e))}
+async function devNotify(title,body){try{if(!('Notification'in window)||Notification.permission!=='granted')return;const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.showNotification(title,{body,tag:'w'+Date.now()});else new Notification(title,{body})}catch(_){}}
+function wsetFill(){$('wlf').value=WS.cfg.life;$('wrr').value=WS.cfg.r;$('wea').checked=!!WS.cfg.eaten;$('wtk').value=WS.cfg.tok;$('wch').value=WS.cfg.chat}
+function wsetRead(){WS.cfg.life=Math.max(3,+$('wlf').value||20);WS.cfg.r=Math.max(2,+$('wrr').value||3);WS.cfg.eaten=$('wea').checked;WS.cfg.tok=$('wtk').value.trim();WS.cfg.chat=$('wch').value.trim();lset('lpi_wcfg',WS.cfg);wallRender()}
+$('wsave').onclick=()=>{wsetRead();$('wst').textContent='Збережено.'};
+$('wfind').onclick=async()=>{wsetRead();if(!WS.cfg.tok){$('wst').textContent='Спершу встав токен бота.';return}$('wst').textContent='Шукаю…';
+ try{const r=await fetch(`https://api.telegram.org/bot${WS.cfg.tok}/getUpdates`);const j=await r.json();if(!j.ok)throw new Error(j.description||'помилка');
+  const m=(j.result||[]).map(u=>u.message||u.my_chat_member||u.channel_post).filter(Boolean).pop();if(!m)throw new Error('бот ще не отримав повідомлень — напиши йому /start і натисни ще раз');
+  WS.cfg.chat=String(m.chat.id);$('wch').value=WS.cfg.chat;lset('lpi_wcfg',WS.cfg);wallRender();$('wst').innerHTML=`Знайшов chat id <b>${esc(WS.cfg.chat)}</b> (${esc(m.chat.first_name||m.chat.title||'')}). Тепер «Тест у Telegram».`}
+ catch(e){$('wst').textContent='Не вдалося: '+(e instanceof TypeError?'браузер не пустив запит до Telegram. Введи chat id вручну: напиши боту @userinfobot — він покаже твій id.':e.message)}};
+$('wtest').onclick=async()=>{wsetRead();if(!WS.cfg.tok||!WS.cfg.chat){$('wst').textContent='Потрібні токен і chat id.';return}$('wst').textContent='Надсилаю…';
+ try{const r=await tgSend(`Тест з «Індексу тиску» ${new Date().toLocaleString('uk-UA')}: алерти стін для ${WS.c||st.coin} увімкнено.`);$('wst').textContent=r===true?'Надіслано — перевір Telegram.':r==='nocors'?'Запит пішов, але браузер не показав відповідь Telegram — перевір, чи прийшло повідомлення.':'Не вдалося надіслати.'}catch(e){$('wst').textContent='Telegram відповів: '+e.message}};
+$('wdev').onclick=async()=>{if(!('Notification'in window)){$('wst').textContent='Цей браузер не підтримує сповіщення. На iPad/iPhone — лише з застосунку на головному екрані (iOS 16.4+).';return}
+ try{if(navigator.serviceWorker&&!(await navigator.serviceWorker.getRegistration()))await navigator.serviceWorker.register('sw.js');const p=await Notification.requestPermission();$('wst').textContent=p==='granted'?'Сповіщення на цьому пристрої увімкнено.':'Дозвіл не надано.';if(p==='granted')devNotify('Індекс тиску','Сповіщення про стіни працюють.');wallRender()}catch(e){$('wst').textContent='Помилка: '+e.message}};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+wsetFill();wallRender();setInterval(wallRender,6e4);
+regLoad();setInterval(regLoad,18e5);
+
+/* Аналіз: порівняння короткого виходу */
+function anCmp(d){const c=d.cmp,a=c&&c.all;const RN={range:'боковик',up:'тренд вгору',down:'тренд вниз',mixed:'перехідний',none:'без мітки (до 13.12)'};
+ const rg=d.regime?`Режим BTC на сервері: <b>${REGN[d.regime.k]||d.regime.k}</b> (ER20 ${(+d.regime.er).toFixed(2).replace('.',',')}). `:'';
+ const rule=`Ті самі входи й стопи; короткий вихід: TP1 1R (30%, стоп у б/з), TP2 2R, через 3 год — за ринком. Поточний: TP1 ${d.cfg&&d.cfg.tp1R||1.5}R, TP2 ${d.cfg&&d.cfg.tp2R||3}R, до 24 год.`;
+ if(!a||!a.n){$('acmp').innerHTML=`${rg}${rule}<br>Порівняння з'явиться, коли закриються угоди, відкриті після 13.12 (старі тіньово не перераховуються).`;return}
+ const row=(n,o)=>`<tr><td>${n}</td><td>${o.n}</td><td style="color:${col(o.main)}">${o.main>0?'+':''}${o.main}R</td><td>${o.pfMain??'—'}</td><td style="color:${col(o.alt)}">${o.alt>0?'+':''}${o.alt}R</td><td>${o.pfAlt??'—'}</td></tr>`;
+ $('acmp').innerHTML=`${rg}${rule}<div class="scroll" style="margin-top:8px"><table class="tl"><thead><tr><th>Угоди</th><th>n</th><th>Поточний ΣR</th><th>PF</th><th>Короткий ΣR</th><th>PF</th></tr></thead><tbody>${row('усі',a)}${Object.entries(c.byReg||{}).map(([k,o])=>row(RN[k]||k,o)).join('')}</tbody></table></div><div class="mut" style="margin-top:6px">Висновок робимо лише на 30+ угодах і окремо по режимах.</div>`}
 
 /* радар */
 async function pool(a,n,fn){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<a.length)await fn(a[i++])}))}
