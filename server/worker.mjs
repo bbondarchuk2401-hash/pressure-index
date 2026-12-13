@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
@@ -102,6 +103,10 @@ if (!VAPID) { VAPID = webpush.generateVAPIDKeys(); writeJ(F('vapid.json'), VAPID
 webpush.setVapidDetails('mailto:noreply@example.com', VAPID.publicKey, VAPID.privateKey);
 let SUBS = readJ(F('subs.json'), []);
 let DRAW = readJ(F('drawings.json'), {});
+// ключ власника: перший пристрій його «займає» (/claim), далі зміни — лише з ним; на сервері лише хеш
+let KEYH = readJ(F('key.json'), null);
+const hk = k => crypto.createHash('sha256').update(String(k)).digest('hex');
+const keyOk = req => { const k = req.headers['x-key']; if (!KEYH || !k) return false; const a = Buffer.from(hk(k)), b = Buffer.from(KEYH.h); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 async function pushAll(payload) {
   const body = JSON.stringify(payload); let sent = 0;
   for (const s of SUBS.slice()) {
@@ -150,7 +155,7 @@ function readBody(req, max = 2e4) { return new Promise(r => { let b = ''; req.on
 http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Key');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return send(res, 204, '');
@@ -159,9 +164,17 @@ http.createServer(async (req, res) => {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: keyOk(req) });
+    if (u === '/claim' && req.method === 'POST') {
+      const b = await readBody(req); const k = b && String(b.key || '');
+      if (k.length < 20) return send(res, 400, { ok: false });
+      if (!KEYH) { KEYH = { h: hk(k), t: Date.now() }; writeJ(F('key.json'), KEYH); log('ключ власника встановлено'); return send(res, 200, { ok: true, claimed: true }); }
+      return hk(k) === KEYH.h ? send(res, 200, { ok: true }) : send(res, 403, { ok: false, err: 'ключ уже встановлено іншим пристроєм' });
+    }
     // малюнки на графіку — спільні для всіх пристроїв (останній запис перемагає, окремо для кожної монети)
     if (u === '/drawings' && req.method === 'GET') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); const all = DRAW; return send(res, 200, c ? (all[c] || { t: 0, items: [] }) : Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.t]))); }
     if (u === '/drawings' && req.method === 'POST') {
+      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
       const b = await readBody(req, 3e5); const c = b && String(b.c || '').toUpperCase();
       if (!c || !/^[A-Z0-9]{1,12}$/.test(c) || !Array.isArray(b.items) || b.items.length > 300) return send(res, 400, { ok: false });
       const t = +b.t || Date.now(); if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
@@ -169,11 +182,12 @@ http.createServer(async (req, res) => {
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
+      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
       const s = await readBody(req); if (!s || !s.endpoint || !s.keys) return send(res, 400, { ok: false });
       SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); SUBS.push({ endpoint: s.endpoint, keys: s.keys }); writeJ(F('subs.json'), SUBS);
       return send(res, 200, { ok: true, subs: SUBS.length });
     }
-    if (u === '/test-push' && req.method === 'POST') { const n = await pushAll({ title: 'Індекс тиску', body: `Сповіщення працюють. Сервер стежить за ${LIST.length} монетами.`, url: PAGE + '#an', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+    if (u === '/test-push' && req.method === 'POST') { if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' }); const n = await pushAll({ title: 'Індекс тиску', body: `Сповіщення працюють. Сервер стежить за ${LIST.length} монетами.`, url: PAGE + '#an', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
     send(res, 404, { ok: false });
   } catch (e) { send(res, 500, { ok: false, err: e.message }); }
 }).listen(+ENV.PORT || 8080, '127.0.0.1', () => log('http', +ENV.PORT || 8080));

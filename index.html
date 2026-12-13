@@ -31,7 +31,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 23:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 23:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -216,6 +216,7 @@ header h1{font-size:20px;margin:0}
 <section class="card" style="margin-bottom:12px"><h2>Сервер і сповіщення</h2><div id="srv" class="sm mut">Перевіряю сервер…</div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="pon" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Увімкнути сповіщення про нові картки</button><button id="ptest" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Тест</button></div>
 <div id="pst" class="sm mut" style="margin-top:6px"></div>
+<div id="kst" class="sm mut" style="margin-top:10px"></div>
 <p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), шукає сетапи і про кожну нову картку надсилає сповіщення. Стіни — чинник картки: сильна протилежна стіна до TP1 скасовує сетап, TP2 ставиться перед нею, своя стіна між входом і стопом дає +10. Картки позначені «ТЕСТ», доки журнал не покаже результат на 30+ угодах.</p></section>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий журнал: результат за оцінкою сетапу</h2><div id="abk" class="sm mut">Завантаження…</div></section>
@@ -462,10 +463,10 @@ function drLoad(c){if(DR.c===c)return;DR.c=c;DR.items=lget(drKey(c),[]);DR.a=nul
 /* синхронізація через сервер: останній запис перемагає, окремо для кожної монети */
 const drT=c=>lget('lpi_drt_'+c,0);
 function drPut(c,items,t){t=t||Date.now();lset(drKey(c),items);lset('lpi_drt_'+c,t);if(DR.c===c){DR.items=items;drUpd()}drPush(c,items,t)}
-async function drPush(c,items,t){try{const r=await fetch(SRV+'/drawings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({c,t,items})});if(r.status===409){const j=await r.json();if(j.cur){lset(drKey(c),j.cur.items);lset('lpi_drt_'+c,j.cur.t);if(DR.c===c){DR.items=j.cur.items;drUpd()}}}DR.sync=r.ok||r.status===409?'ok':'err'}catch(e){DR.sync='off'}drSyncTxt()}
+async function drPush(c,items,t){try{if(KEYST!=='mine'){DR.sync='ro';drSyncTxt();return}const r=await fetch(SRV+'/drawings',{method:'POST',headers:{'Content-Type':'application/json',...KH()},body:JSON.stringify({c,t,items})});if(r.status===409){const j=await r.json();if(j.cur){lset(drKey(c),j.cur.items);lset('lpi_drt_'+c,j.cur.t);if(DR.c===c){DR.items=j.cur.items;drUpd()}}}DR.sync=r.ok||r.status===409?'ok':r.status===403?'ro':'err'}catch(e){DR.sync='off'}drSyncTxt()}
 async function drPull(c){try{const j=await (await fetch(SRV+'/drawings?c='+encodeURIComponent(c),{cache:'no-store'})).json();const lt=drT(c);
  if(j.t>lt){lset(drKey(c),j.items);lset('lpi_drt_'+c,j.t);if(DR.c===c&&!DR.a){DR.items=j.items;drUpd()}}else if(lt>j.t)drPush(c,lget(drKey(c),[]),lt);DR.sync='ok'}catch(e){DR.sync='off'}drSyncTxt()}
-function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':''}
+function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':DR.sync==='ro'||KEYST==='none'||KEYST==='bad'?'<span class="r">●</span> немає ключа власника — малюнки з цього пристрою не синхронізуються (див. «Аналіз» → «Сервер і сповіщення»)':''}
 setInterval(()=>{if(DR.c&&!$('v-chart').hidden&&!document.hidden&&!DR.a)drPull(DR.c)},30000);
 function drSave(){drPut(DR.c,DR.items)}
 function drUpd(){DR.req&&DR.req()}
@@ -838,6 +839,22 @@ function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
 
 /* сервер (DigitalOcean): аналіз раз на 5 хв, стіни, сповіщення в програму */
 const SRV='https://165-22-69-27.sslip.io';
+/* ключ власника: перший пристрій займає його на сервері, інші підключаються посиланням …#key=… */
+let KEY=lget('lpi_key','');
+function keyFromHash(){const m=location.hash.match(/^#key=([A-Za-z0-9_-]{20,})/);if(!m)return false;KEY=m[1];lset('lpi_key',KEY);history.replaceState(null,'',location.pathname+'#an');return true}
+keyFromHash();
+window.addEventListener('hashchange',()=>{if(keyFromHash()){keyInit();show('an')}});
+const KH=()=>KEY?{'X-Key':KEY}:{};
+const rndKey=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+let KEYST='?';
+async function keyInit(){try{const j=await (await fetch(SRV+'/claim',{headers:KH(),cache:'no-store'})).json();
+ if(j.mine){KEYST='mine'}else if(!j.claimed){const k=rndKey();const r=await fetch(SRV+'/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k})});if(r.ok){KEY=k;lset('lpi_key',k);KEYST='mine'}else KEYST='none'}else KEYST=KEY?'bad':'none'}catch(e){KEYST='off'}keyRender();drSyncTxt();if(KEYST==='mine'&&DR.c)drPull(DR.c)}
+function keyRender(){const el=$('kst');if(!el)return;
+ el.innerHTML=KEYST==='mine'?'<span class="g">Ключ власника є на цьому пристрої</span> — тут можна малювати, вмикати сповіщення й тестувати. <button id="kshow" class="tochart" style="margin:0">Підключити інший пристрій</button><div id="klink"></div>'
+ :KEYST==='off'?'Сервер недоступний — стан ключа невідомий.'
+ :`<span class="r">${KEYST==='bad'?'Ключ на цьому пристрої не підходить.':'На цьому пристрої немає ключа'}</span> — лише перегляд. Відкрий тут посилання з ключем, яке покаже інший твій пристрій («Підключити інший пристрій»), або встав ключ: <input id="kin" style="font:inherit;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;min-height:36px;width:100%;margin-top:6px" placeholder="ключ"><button id="kset" class="tochart" style="margin:6px 0 0">Зберегти ключ</button>`;
+ const sh=$('kshow');if(sh)sh.onclick=()=>{const url=location.origin+location.pathname+'#key='+KEY;$('klink').innerHTML=`<div style="margin-top:8px">Відкрий це посилання на іншому своєму пристрої (наприклад, надішли собі в «Збережене» і відкрий у Safari, а на iPad — у програмі з іконки). Нікому його не пересилай — з ним можна змінювати твої дані.</div><input readonly value="${esc(url)}" style="font:inherit;font-size:12px;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;width:100%;margin-top:6px" onclick="this.select()"><button id="kcopy" class="tochart" style="margin:6px 0 0">Копіювати</button>`;$('kcopy').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('kcopy').textContent='Скопійовано'}catch(_){}}};
+ const ks=$('kset');if(ks)ks.onclick=()=>{const v=($('kin').value||'').trim().replace(/^.*#key=/,'');if(v.length>=20){KEY=v;lset('lpi_key',v);keyInit()}}}
 const b64u=x=>{const p='='.repeat((4-x.length%4)%4),r=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
 async function pushState(){const el=$('pst');if(!el)return;
  if(!('serviceWorker'in navigator)||!('PushManager'in window)){el.innerHTML='Тут сповіщення недоступні. На iPad/iPhone — лише з іконки «Тиск» на головному екрані (iOS 16.4+).';return}
@@ -848,13 +865,13 @@ async function pushOn(){const el=$('pst');el.textContent='Вмикаю…';try{
  const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('дозвіл не надано');
  const {key}=await (await fetch(SRV+'/vapid',{cache:'no-store'})).json();
  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
- const r=await (await fetch(SRV+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)})).json();if(!r.ok)throw new Error('сервер не прийняв підписку');
+ const r=await (await fetch(SRV+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json',...KH()},body:JSON.stringify(sub)})).json();if(!r.ok)throw new Error(r.err||'сервер не прийняв підписку');
  el.innerHTML='<span class="g">Увімкнено.</span> Натисни «Тест», щоб перевірити.'}catch(e){el.textContent='Не вдалося: '+e.message}}
-async function pushTest(){const el=$('pst');el.textContent='Надсилаю…';try{const r=await (await fetch(SRV+'/test-push',{method:'POST'})).json();el.innerHTML=r.sent?`Надіслано на ${r.sent} пристр. — має з'явитись сповіщення.`:'На сервері ще немає жодного пристрою — спершу «Увімкнути».'}catch(e){el.textContent='Сервер не відповів: '+e.message}}
+async function pushTest(){const el=$('pst');el.textContent='Надсилаю…';try{const r=await (await fetch(SRV+'/test-push',{method:'POST',headers:KH()})).json();if(!r.ok)throw new Error(r.err||'відмова');el.innerHTML=r.sent?`Надіслано на ${r.sent} пристр. — має з'явитись сповіщення.`:'На сервері ще немає жодного пристрою — спершу «Увімкнути».'}catch(e){el.textContent='Сервер не відповів: '+e.message}}
 async function srvStatus(){const el=$('srv');if(!el)return;try{const j=await (await fetch(SRV+'/status',{cache:'no-store'})).json();const vs=Object.values(j.venues||{}),vv=vs.length?Math.round(vs.reduce((a,v)=>a+v.ok.length,0)/vs.length*10)/10:0;
  el.innerHTML=`<span class="g">Сервер працює</span> · стіни по ${j.wallCoins}/${j.coins} монетах, оновлено ${j.wallsAt?hm(j.wallsAt):'—'} (у середньому ${String(vv).replace('.',',')} з 5 стаканів) · аналіз ${j.analysisAt?hm(j.analysisAt):'ще не було'}${j.analysisErr?' · <span class="r">помилка: '+esc(j.analysisErr)+'</span>':''} · пристроїв зі сповіщеннями: ${j.subs}`}catch(e){el.innerHTML='<span class="r">Сервер не відповідає</span> — показую дані з GitHub (оновлюються рідше).'}}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-$('pon').onclick=pushOn;$('ptest').onclick=pushTest;pushState();
+$('pon').onclick=pushOn;$('ptest').onclick=pushTest;pushState();keyInit();
 regLoad();setInterval(regLoad,18e5);
 
 /* Аналіз: тіньовий журнал за діапазонами оцінки (з 13.12.2026; розбір — 27.12.2026) */
