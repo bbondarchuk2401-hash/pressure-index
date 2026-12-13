@@ -9,7 +9,8 @@ const LIST = ['BTC','ETH','SOL','XRP','BNB','ADA','SUI','ZEC','XLM','AVAX','TAO'
 const CFG = {
   maxDay: 10,          // не більше 10 сетапів на добу (київська доба)
   maxPerRun: 3,        // не більше 3 нових за один запуск
-  minScore: 65,        // поріг оцінки
+  minScore: 65,        // поріг оцінки (картка + сповіщення)
+  shadowMin: 40,       // тіньовий журнал: від цієї оцінки, без сповіщень (з 13.12.2026)
   riskPct: 0.005,      // ризик 0,5% депозиту
   dep0: 945,
   fee: 0.001,          // 0,1% від номіналу за угоду (вхід+вихід)
@@ -23,7 +24,7 @@ const CFG = {
 
 let state = {};
 try { state = JSON.parse(fs.readFileSync(IN, 'utf8')); } catch { state = {}; }
-state.setups ||= []; state.wallets ||= null; state.wfill ||= {}; state.moves ||= []; state.log ||= [];
+state.setups ||= []; state.shadow ||= []; state.wallets ||= null; state.wfill ||= {}; state.moves ||= []; state.log ||= [];
 const diag = {};
 // стіни зі стаканів (пише server/worker.mjs на сервері); на GitHub Actions файлу немає — чинник просто вимкнений
 let WALLS = null;
@@ -144,10 +145,11 @@ async function main() {
   }
 
   // ---------- оновити старі сетапи (заповнення, стоп, тейки) ----------
-  const need = [...new Set(state.setups.filter(s => s.st === 'pending' || s.st === 'open').map(s => s.c))];
+  const need = [...new Set([...state.setups, ...state.shadow].filter(s => s.st === 'pending' || s.st === 'open').map(s => s.c))];
   const C15 = {};
   for (const c of need) { try { const k = await HL({ type: 'candleSnapshot', req: { coin: c, interval: '15m', startTime: NOW - 2 * D, endTime: NOW } }); C15[c] = k.map(x => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c })); } catch {} await sleep(800); }
   for (const s of state.setups) { if (s.st === 'pending' || s.st === 'open') { track(s, C15[s.c]); if (C15[s.c]) s.alt = simAlt(s, C15[s.c]); } }
+  for (const s of state.shadow) { if (s.st === 'pending' || s.st === 'open') track(s, C15[s.c]); }
 
   // ---------- нові сетапи ----------
   const today = kyivDay(NOW);
@@ -163,11 +165,32 @@ async function main() {
   const room = Math.max(0, Math.min(CFG.maxPerRun, CFG.maxDay - todayN));
   const picked = cand.filter(x => x.score >= CFG.minScore).slice(0, room);
   for (const p of picked) state.setups.push(p);
+  // тіньовий журнал (з 13.12.2026): усі інші кандидати з оцінкою ≥ 40 — без сповіщень і без денного ліміту,
+  // щоб через 2 тижні порівняти результат за діапазонами оцінки (40–49 / 50–64 / 65+)
+  let shAdded = 0;
+  for (const x of cand) {
+    if (picked.includes(x) || x.score < CFG.shadowMin) continue;
+    if (state.shadow.some(s => s.c === x.c && (s.st === 'pending' || s.st === 'open' || NOW - s.t < 4 * H))) continue;
+    state.shadow.push({ ...x, id: 'S-' + x.id, shadow: true }); shAdded++;
+  }
+  diag.shadow = { added: shAdded, active: state.shadow.filter(s => s.st === 'pending' || s.st === 'open').length };
   diag.walls = WALLS ? { t: WALLS.t, coins: Object.keys(WALLS.coins).length, reject: diag.wallReject || 0 } : 'немає (GitHub)';
   diag.scan = { cand: cand.length, best: cand.slice(0, 5).map(x => `${x.c} ${x.side} ${x.score}`), today: todayN + picked.length, added: picked.length };
 
   // ---------- статистика і депозит ----------
   state.setups = state.setups.filter(s => NOW - s.t < 45 * D);
+  state.shadow = state.shadow.filter(s => NOW - s.t < 45 * D);
+  // статистика за діапазонами оцінки: основний журнал + тіньовий разом
+  const bucketOf = sc => sc >= 65 ? '65+' : sc >= 50 ? '50–64' : '40–49';
+  const buckets = {};
+  for (const s of [...state.setups, ...state.shadow]) {
+    if (s.score < CFG.shadowMin) continue;
+    const b = buckets[bucketOf(s.score)] ||= { n: 0, closed: 0, wins: 0, losses: 0, expired: 0, totalR: 0, gw: 0, gl: 0 };
+    b.n++;
+    if (s.st === 'expired') b.expired++;
+    if (s.st === 'closed') { b.closed++; b.totalR += s.R; if (s.R > 0) { b.wins++; b.gw += s.R; } else if (s.R < 0) { b.losses++; b.gl -= s.R; } }
+  }
+  for (const k in buckets) { const b = buckets[k]; b.totalR = +b.totalR.toFixed(2); b.pf = b.gl ? +(b.gw / b.gl).toFixed(2) : null; b.avgR = b.closed ? +(b.totalR / b.closed).toFixed(3) : null; delete b.gw; delete b.gl; }
   const closed = state.setups.filter(s => s.st === 'closed').sort((a, b) => a.tc - b.tc);
   let dep = CFG.dep0; const eq = [[closed[0]?.t || NOW, dep]];
   for (const s of closed) { dep += dep * CFG.riskPct * s.R; eq.push([s.tc, +dep.toFixed(2)]); }
@@ -181,7 +204,7 @@ async function main() {
   for (const r of ['range', 'up', 'down', 'mixed', 'none']) { const a = both.filter(s => (s.reg || 'none') === r); if (a.length) cmp.byReg[r] = cmpOf(a); }
   const stats = { n: state.setups.length, closed: closed.length, wins: wins.length, losses: loss.length, be: closed.length - wins.length - loss.length, totalR: +(gw - gl).toFixed(2), pf: gl ? +(gw / gl).toFixed(2) : null, dep: +dep.toFixed(2), expired: state.setups.filter(s => s.st === 'expired').length, pending: state.setups.filter(s => s.st === 'pending').length, open: state.setups.filter(s => s.st === 'open').length };
 
-  const out = { updated: NOW, added: picked.map(p => p.id), cfg: CFG, diag, stats, cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
+  const out = { updated: NOW, added: picked.map(p => p.id), cfg: CFG, diag, stats, buckets, shadow: state.shadow.slice().sort((a, b) => b.t - a.t), cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(JSON.stringify({ diag, stats }, null, 1));
 
@@ -311,4 +334,4 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e); state.err = String(e); fs.writeFileSync(OUT, JSON.stringify({ updated: NOW, err: String(e), diag, setups: state.setups, stats: {}, eq: [], wallets: state.wallets, wfill: state.wfill, moves: state.moves })); });
+main().catch(e => { console.error(e); state.err = String(e); fs.writeFileSync(OUT, JSON.stringify({ updated: NOW, err: String(e), diag, setups: state.setups, shadow: state.shadow, stats: {}, eq: [], wallets: state.wallets, wfill: state.wfill, moves: state.moves })); });
