@@ -1,178 +1,169 @@
-// Серверна частина «Індексу тиску»: цілодобово стежить за стінами в стаканах і шле алерти в Telegram.
-// Логіка стін та сама, що й на сторінці (index.html → wallTrack): зведений стакан ±1% із 7 майданчиків,
-// кошики 0,05% ціни, стіна = кошик ≥ ×WALL_R медіани; стояла ≥ WALL_LIFE хв і зникла → «зняли» або «з'їли».
-// Node 18+, без залежностей. Налаштування — змінні середовища (/etc/pi.env).
+// Серверна частина «Індексу тиску» (DigitalOcean, Франкфурт).
+// 1) Раз на ~5 хв знімає глибокі стакани по всьому списку монет і рахує стіни (±5%, кошики 0,1% ціни),
+//    пам'ятає, скільки кожна стіна стоїть, пише walls.json для аналізу та історію для майбутнього бектесту.
+// 2) Раз на 5 хв запускає scripts/analysis.mjs (пошук сетапів) зі стінами як чинником.
+// 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
+// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const webpush = require('./vendor/web-push.cjs');
 
 const ENV = process.env;
-const TG_TOKEN = (ENV.TG_TOKEN || '').trim(), TG_CHAT = (ENV.TG_CHAT || '').trim();
-const COINS = (ENV.COINS || 'BTC,ETH,SOL').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-const WALL_R = +ENV.WALL_R || 5, WALL_LIFE = +ENV.WALL_LIFE || 20, TICK = (+ENV.TICK_SEC || 30) * 1000;
+const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
+const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
+const SEED = 'https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
+const SCAN_MIN = +ENV.SCAN_MIN || 5, AN_MIN = +ENV.AN_MIN || 5, WIN = 0.05, MIN_R = 3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
-
-// ---------- форматування (як на сторінці) ----------
-const fq = x => { const a = Math.abs(x); if (!a) return '0'; return a >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : a >= 1e4 ? (x / 1e3).toFixed(1) + 'K' : a >= 100 ? Math.round(x).toLocaleString('uk-UA') : a >= 1 ? x.toFixed(2) : x.toPrecision(3); };
-const fpx = x => { const d = x >= 1000 ? 1 : x >= 10 ? 2 : x >= 1 ? 3 : x >= 0.01 ? 4 : 6; return x.toLocaleString('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d }); };
-const pct = (x, d = 1) => (x > 0 ? '+' : '') + x.toFixed(d).replace('.', ',') + '%';
-const dur = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60); return h ? `${h} год ${m % 60} хв` : `${m} хв`; };
+const F = n => `${DIR}/${n}`;
+const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const writeJ = (f, v) => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f); } catch (e) { log('write', f, e.message); } };
+try { fs.mkdirSync(DIR, { recursive: true }); } catch {}
 const nice = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
-const kyiv = (t, o) => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', ...o });
+const fpx = x => { x = +x; const d = x >= 1000 ? 1 : x >= 10 ? 2 : x >= 1 ? 3 : x >= 0.01 ? 4 : 6; return x.toLocaleString('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
 // ---------- мережа ----------
-async function J(url, ms = 10000) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'pressure-index/1.0', 'Accept': 'application/json' }, signal: AbortSignal.timeout(ms) });
+async function J(url, ms = 15000) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'pressure-index/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
 const num = a => a.map(x => [+x[0], +x[1]]);
-const okCtVal = {};
-async function okCt(c) {
-  if (okCtVal[c]) return okCtVal[c];
-  const j = await J(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${c}-USDT-SWAP`);
-  const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу');
-  return (okCtVal[c] = +d.ctVal);
-}
+// глибокі стакани: Binance Spot 5000 рівнів, Binance Perp 1000, OKX Spot 5000, Bybit Perp 500, Coinbase (повний)
 const VEN = [
-  { k: 'Binance Spot', f: async c => { const j = await J(`https://api.binance.com/api/v3/depth?symbol=${c}USDT&limit=1000`); return { b: num(j.bids), a: num(j.asks) }; } },
+  { k: 'Binance Spot', f: async c => { const j = await J(`https://api.binance.com/api/v3/depth?symbol=${c}USDT&limit=5000`); return { b: num(j.bids), a: num(j.asks) }; } },
   { k: 'Binance Perp', f: async c => { const j = await J(`https://fapi.binance.com/fapi/v1/depth?symbol=${c}USDT&limit=1000`); return { b: num(j.bids), a: num(j.asks) }; } },
-  { k: 'OKX Spot', f: async c => { const j = await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT&sz=400`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); return { b: num(d.bids), a: num(d.asks) }; } },
-  { k: 'OKX Perp', f: async c => { const m = await okCt(c); const j = await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT-SWAP&sz=400`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); const cv = a => a.map(x => [+x[0], +x[1] * m]); return { b: cv(d.bids), a: cv(d.asks) }; } },
-  { k: 'Bybit Spot', f: async c => { const j = await J(`https://api.bybit.com/v5/market/orderbook?category=spot&symbol=${c}USDT&limit=200`); if (!j.result || !j.result.b || !j.result.b.length) throw new Error('нема лістингу'); return { b: num(j.result.b), a: num(j.result.a) }; } },
+  { k: 'OKX Spot', f: async c => { const j = await J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT&sz=5000`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); return { b: num(d.bids), a: num(d.asks) }; } },
   { k: 'Bybit Perp', f: async c => { const j = await J(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${c}USDT&limit=500`); if (!j.result || !j.result.b || !j.result.b.length) throw new Error('нема лістингу'); return { b: num(j.result.b), a: num(j.result.a) }; } },
-  { k: 'Coinbase Spot', f: async c => { const j = await J(`https://api.exchange.coinbase.com/products/${c}-USD/book?level=2`, 15000); if (!j.bids) throw new Error('нема лістингу'); return { b: num(j.bids), a: num(j.asks) }; } },
+  { k: 'Coinbase Spot', f: async c => { const j = await J(`https://api.exchange.coinbase.com/products/${c}-USD/book?level=2`, 20000); if (!j.bids) throw new Error('нема лістингу'); return { b: num(j.bids), a: num(j.asks) }; } },
 ];
 
-// вікно ±1% (або менше, якщо біржа віддала мілкий стакан) — як zone() на сторінці
-function zone(o) {
-  const bb = o.b[0] && o.b[0][0], ba = o.a[0] && o.a[0][0]; if (!bb || !ba) throw new Error('порожній стакан');
-  const mid = (bb + ba) / 2, cov = Math.max(0, Math.min(0.01, 1 - o.b[o.b.length - 1][0] / mid, o.a[o.a.length - 1][0] / mid - 1));
-  const lo = mid * (1 - cov), hi = mid * (1 + cov); let B = 0, A = 0;
-  for (const [p, q] of o.b) { if (p < lo) break; B += q; }
-  for (const [p, q] of o.a) { if (p > hi) break; A += q; }
-  if (!(B + A)) throw new Error('порожній стакан');
-  return { mid, B, A, lo, hi, cov };
-}
-
-// ---------- Telegram ----------
-const tgQ = []; let tgBusy = false;
-function tg(text) { if (!TG_TOKEN || !TG_CHAT) { log('TG не налаштовано:', text.split('\n')[0]); return; } tgQ.push(text); if (!tgBusy) tgPump(); }
-async function tgPump() {
-  tgBusy = true;
-  while (tgQ.length) {
-    const text = tgQ[0];
-    try {
-      const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: TG_CHAT, text, disable_web_page_preview: true }), signal: AbortSignal.timeout(15000) });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 429) { await sleep(((j.parameters && j.parameters.retry_after) || 5) * 1000); continue; }
-      if (!j.ok) log('TG помилка', r.status, j.description);
-      tgQ.shift();
-    } catch (e) { log('TG мережа', e.message); await sleep(10000); }
-    await sleep(1100);
-  }
-  tgBusy = false;
-}
-
-// ---------- стан ----------
-const S = { coins: {}, ev: [], started: Date.now(), lastBeat: '' };
-for (const c of COINS) S.coins[c] = { w: [], vk: '', fail: 0, warned: false, mid: null };
-try { fs.mkdirSync(DIR, { recursive: true }); } catch {}
-const evFile = `${DIR}/events.jsonl`;
-
-function wallText(e) {
-  const side = e.s === 'b' ? 'бідів (покупця)' : 'асків (продавця)', d = (e.px / e.p - 1) * 100;
-  const what = e.eaten ? (e.s === 'b' ? 'продавець продавив полку покупця' : 'покупець пробив полку продавця') : (e.s === 'b' ? 'підтримку прибрали, ціна до неї не дійшла' : 'опір прибрали, ціна до нього не дійшла');
-  return `${e.eaten ? "З'ЇЛИ" : 'ЗНЯЛИ'} полку ${side} — ${e.c} ${fpx(e.p)}\n$${fq(e.u)} (${fq(e.qm)} ${e.c}, ×${e.r.toFixed(1).replace('.', ',')}), стояла ${dur(e.life)}\nЦіна ${fpx(e.px)} (${pct(d, 2)} від рівня): ${what}.${e.sh != null ? `\nСтакан ±1% зараз: біди ${(e.sh * 100).toFixed(0)}% / аски ${(100 - e.sh * 100).toFixed(0)}%` : ''}\n${kyiv(e.t, { hour: '2-digit', minute: '2-digit' })} Київ · сервер. Це подія в стакані, не сигнал на вхід.`;
-}
+// ---------- стіни ----------
+const WS = readJ(F('walls-state.json'), {}); // c -> { key -> { s, p, u, r, t0, t1 } }
+const WALLS = { t: 0, coins: {} };
+const VSTAT = {};
 
 async function scanCoin(c) {
-  const st = S.coins[c];
-  const res = await Promise.all(VEN.map(v => v.f(c).then(o => ({ k: v.k, raw: o, ...zone(o) }), e => ({ k: v.k, err: e.message }))));
-  const ok = res.filter(b => !b.err);
-  if (!ok.length) {
-    st.fail++;
-    if (st.fail * TICK >= 10 * 6e4 && !st.warned) { st.warned = true; tg(`⚠️ ${c}: жоден майданчик не віддає стакан понад 10 хв (${res.map(b => b.k + ': ' + b.err).join('; ')}).`); }
-    return;
+  const res = await Promise.all(VEN.map(v => v.f(c).then(o => ({ k: v.k, ...o }), e => ({ k: v.k, err: e.message }))));
+  const ok = res.filter(o => !o.err && o.b.length && o.a.length);
+  VSTAT[c] = { ok: ok.map(o => o.k), miss: res.filter(o => o.err).map(o => o.k + ': ' + o.err) };
+  if (!ok.length) return;
+  const ref = ok.find(o => o.k === 'Binance Perp') || ok[0], mid = (ref.b[0][0] + ref.a[0][0]) / 2;
+  const bs = nice(mid * 0.001), lo = mid * (1 - WIN), hi = mid * (1 + WIN);
+  const B = new Map(), A = new Map();
+  for (const o of ok) {
+    for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = B.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; B.set(k, x); }
+    for (const [p, q] of o.a) { if (p > hi) break; if (p < mid) continue; const k = Math.ceil(p / bs), x = A.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; A.set(k, x); }
   }
-  if (st.warned) tg(`✅ ${c}: стакани знову надходять.`);
-  st.fail = 0; st.warned = false;
-  const ref = (ok.find(b => b.k === 'Binance Perp') || ok[0]).mid, fs_ = nice(ref * 0.0005);
-  const FB = new Map(), FA = new Map();
-  for (const b of ok) {
-    for (const [p, q] of b.raw.b) { if (p < b.lo) break; const k = Math.floor(p / fs_), x = FB.get(k) || [0, 0]; x[0] += q; x[1] += p * q; FB.set(k, x); }
-    for (const [p, q] of b.raw.a) { if (p > b.hi) break; const k = Math.ceil(p / fs_), x = FA.get(k) || [0, 0]; x[0] += q; x[1] += p * q; FA.set(k, x); }
+  const all = [...B.values(), ...A.values()].map(x => x[0]).sort((a, b) => a - b), med = all[Math.floor(all.length / 2)] || 1;
+  const now = Date.now(), st = WS[c] || (WS[c] = {}), cur = [];
+  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const r = x[0] / med; if (r >= MIN_R) { const p = x[1] / x[0]; cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); } }
+  const seen = new Set();
+  for (const w of cur) {
+    // та сама стіна, якщо той самий бік і ±1 кошик
+    let key = w.s + w.n;
+    for (const d of [0, -1, 1]) { const kk = w.s + (w.n + d); if (st[kk] && !seen.has(kk)) { key = kk; break; } }
+    seen.add(key);
+    const o = st[key]; st[key] = { s: w.s, p: w.p, u: w.u, r: w.r, t0: o ? o.t0 : now, t1: now };
   }
-  const all = [...FB.values(), ...FA.values()].map(x => x[0]).sort((a, b) => a - b), fmed = all[Math.floor(all.length / 2)] || 1;
-  const sh = ok.reduce((a, b) => a + b.B / (b.B + b.A), 0) / ok.length;
-  track(c, FB, FA, fmed, fs_, ref, ok, sh);
-  st.mid = ref; st.venues = ok.length; st.miss = res.filter(b => b.err).map(b => b.k);
+  for (const k of Object.keys(st)) if (!seen.has(k)) delete st[k]; // зникла або пішла за ±5%
+  const walls = Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) }))
+    .sort((a, b) => b.u - a.u).slice(0, 30);
+  WALLS.coins[c] = { mid: +mid.toPrecision(7), bs, med: Math.round(med), venues: ok.map(o => o.k), walls };
+  // історія для бектесту (файл на день UTC)
+  try { fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: WALLS.coins[c].mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]) }) + '\n'); } catch {}
 }
 
-function track(c, FB, FA, fmed, fs_, mid, ok, sh) {
-  const st = S.coins[c], now = Date.now(), vk = ok.map(b => b.k).sort().join('|'), sameV = vk === st.vk; st.vk = vk;
-  const cur = []; for (const [M, sd] of [[FB, 'b'], [FA, 'a']]) for (const x of M.values()) cur.push({ s: sd, q: x[0], p: x[1] / x[0], r: x[0] / fmed });
-  for (const w of st.w) {
-    let best = null; for (const x of cur) if (x.s === w.s && Math.abs(x.p - w.p) <= 1.5 * fs_ && (!best || x.q > best.q)) best = x;
-    if (best && best.q >= 0.4 * w.qm) { Object.assign(w, { t1: now, miss: 0, q: best.q, r: best.r, p: best.p, lo: mid, hi: mid }); if (best.q > w.qm) w.qm = best.q; best.used = 1; }
-    else { if (sameV) w.miss++; w.lo = Math.min(w.lo, mid); w.hi = Math.max(w.hi, mid); }
-  }
-  for (const x of cur) if (!x.used && x.r >= WALL_R && !st.w.some(w => w.s === x.s && Math.abs(w.p - x.p) <= 1.5 * fs_)) st.w.push({ s: x.s, p: x.p, q: x.q, qm: x.q, r: x.r, t0: now, t1: now, miss: 0, lo: mid, hi: mid });
-  const keep = [];
-  for (const w of st.w) {
-    if (w.s === 'b' ? w.p < mid * 0.991 : w.p > mid * 1.009) continue; // вийшла за ±1% — мовчки забуваємо
-    if (w.miss < 2) { keep.push(w); continue; }
-    const life = (w.t1 - w.t0) / 6e4; if (life < WALL_LIFE) continue;
-    const eaten = w.s === 'b' ? w.lo <= w.p * 1.001 : w.hi >= w.p * 0.999;
-    const e = { t: now, c, s: w.s, p: w.p, u: w.qm * w.p, qm: w.qm, r: w.r, life, eaten, px: mid, sh };
-    S.ev.push(e); tg(wallText(e));
-    try { fs.appendFileSync(evFile, JSON.stringify(e) + '\n'); } catch {}
-    log('подія', c, e.eaten ? 'зʼїли' : 'зняли', e.s, e.p);
-  }
-  st.w = keep.sort((a, b) => b.r - a.r).slice(0, 40);
-}
-
-// щоденний звіт о 09:00 Київ — щоб було видно, що сервер живий
-function heartbeat() {
-  const now = Date.now(), day = kyiv(now, { year: 'numeric', month: '2-digit', day: '2-digit' }), hh = +kyiv(now, { hour: '2-digit', hour12: false });
-  if (hh !== 9 || S.lastBeat === day) return;
-  S.lastBeat = day;
-  const ev = S.ev.filter(e => now - e.t < 864e5); S.ev = ev;
-  const rows = COINS.map(c => { const st = S.coins[c], n = ev.filter(e => e.c === c).length, long = st.w.filter(w => (now - w.t0) / 6e4 >= WALL_LIFE).length; return `${c}: ціна ${st.mid ? fpx(st.mid) : '—'}, майданчиків ${st.venues ?? 0}/7${st.miss && st.miss.length ? ` (нема: ${st.miss.join(', ')})` : ''}, подій за добу ${n}, довгих стін зараз ${long}`; });
-  tg(`Сервер працює (з ${kyiv(S.started, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}).\n${rows.join('\n')}\nСторінка: ${PAGE}`);
-}
-
-// HTTP (за Caddy з HTTPS): /status — стан сервера для сторінки
-function startHttp() {
-  const port = +ENV.PORT || 8080;
-  http.createServer((req, res) => {
-    const now = Date.now();
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.url.startsWith('/status')) {
-      const coins = {}; for (const c of COINS) { const st = S.coins[c]; coins[c] = { mid: st.mid, venues: st.venues ?? 0, missing: st.miss || [], walls: st.w.length, longWalls: st.w.filter(w => (now - w.t0) / 6e4 >= WALL_LIFE).length }; }
-      res.end(JSON.stringify({ ok: true, started: S.started, now, coins, events24h: S.ev.filter(e => now - e.t < 864e5).length, wallR: WALL_R, wallLife: WALL_LIFE }));
-      return;
-    }
-    res.statusCode = 404; res.end('{"ok":false}');
-  }).listen(port, '127.0.0.1', () => log('http', port));
-}
-
-async function main() {
-  startHttp();
-  log('старт', COINS.join(','), 'R', WALL_R, 'life', WALL_LIFE);
-  // перший прогін — перевірити майданчики і повідомити
-  const first = [];
-  for (const c of COINS) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } const st = S.coins[c]; first.push(`${c}: ${st.venues ?? 0}/7 майданчиків${st.miss && st.miss.length ? ` (не відповіли: ${st.miss.join(', ')})` : ''}`); }
-  tg(`✅ Сервер запущено. Стежу за стінами: ${COINS.join(', ')} — від ×${WALL_R}, що простояли ≥ ${WALL_LIFE} хв, перевірка кожні ${TICK / 1000} с.\n${first.join('\n')}\nЩодня о 09:00 — короткий звіт, що сервер живий.`);
+async function scanLoop() {
   for (;;) {
     const t0 = Date.now();
-    for (const c of COINS) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } }
-    try { heartbeat(); } catch (e) { log('beat', e.message); }
-    await sleep(Math.max(1000, TICK - (Date.now() - t0)));
+    for (const c of LIST) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } await sleep(1500); }
+    WALLS.t = Date.now(); writeJ(F('walls.json'), WALLS); writeJ(F('walls-state.json'), WS);
+    // історію тримаємо 60 днів
+    try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
+    log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
+    await sleep(Math.max(10e3, SCAN_MIN * 6e4 - (Date.now() - t0)));
   }
 }
-main().catch(e => { log('fatal', e); process.exit(1); });
+
+// ---------- сповіщення (Web Push) ----------
+let VAPID = readJ(F('vapid.json'), null);
+if (!VAPID) { VAPID = webpush.generateVAPIDKeys(); writeJ(F('vapid.json'), VAPID); }
+webpush.setVapidDetails('mailto:noreply@example.com', VAPID.publicKey, VAPID.privateKey);
+let SUBS = readJ(F('subs.json'), []);
+async function pushAll(payload) {
+  const body = JSON.stringify(payload); let sent = 0;
+  for (const s of SUBS.slice()) {
+    try { await webpush.sendNotification(s, body, { TTL: 3600 }); sent++; }
+    catch (e) { log('push', e.statusCode || e.message); if (e.statusCode === 404 || e.statusCode === 410) SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); }
+  }
+  writeJ(F('subs.json'), SUBS); return sent;
+}
+function cardPush(s) {
+  const L = s.side === 'long';
+  return {
+    title: `ТЕСТ · ${s.c} ${L ? 'лонг' : 'шорт'} — вхід лімітом`,
+    body: `Вхід ${fpx(s.entry)} · стоп ${fpx(s.stop)} (${String(s.stopPct).replace('.', ',')}%)\nTP1 ${fpx(s.tp1)} · TP2 ${fpx(s.tp2)} · оцінка ${s.score}`,
+    url: PAGE + '#an', tag: s.id,
+  };
+}
+
+// ---------- аналіз ----------
+let AN = readJ(F('analysis.json'), null), anBusy = false, anErr = null;
+async function seedState() {
+  if (fs.existsSync(F('an-state.json'))) return;
+  try { const j = await J(SEED, 30000); writeJ(F('an-state.json'), j); log('стан аналізу взято з GitHub'); } catch (e) { log('seed', e.message); }
+}
+function runAnalysis() {
+  if (anBusy) return; anBusy = true;
+  const out = F('an-out.json');
+  try { fs.unlinkSync(out); } catch {}
+  const p = spawn(process.execPath, [ROOT + 'scripts/analysis.mjs', F('an-state.json'), out], { env: { ...ENV, WALLS_FILE: F('walls.json') }, cwd: ROOT });
+  let err = ''; p.stderr.on('data', d => { err += d; }); p.stdout.on('data', () => {});
+  p.on('close', async () => {
+    anBusy = false;
+    const j = readJ(out, null);
+    if (!j) { anErr = 'аналіз не віддав результат: ' + err.slice(-300); log(anErr); return; }
+    anErr = j.err || null;
+    if (j.err) { log('аналіз з помилкою', j.err); return; } // стан не затираємо
+    fs.copyFileSync(out, F('an-state.json')); AN = j; writeJ(F('analysis.json'), j);
+    for (const id of j.added || []) { const s = (j.setups || []).find(x => x.id === id); if (s) { const n = await pushAll(cardPush(s)); log('картка', id, 'push', n); } }
+  });
+}
+async function anLoop() { await seedState(); for (;;) { const t0 = Date.now(); try { runAnalysis(); } catch (e) { log('an', e.message); } await sleep(Math.max(30e3, AN_MIN * 6e4 - (Date.now() - t0))); } }
+
+// ---------- HTTP ----------
+const STARTED = Date.now();
+function send(res, code, obj) { res.statusCode = code; res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); }
+function readBody(req) { return new Promise(r => { let b = ''; req.on('data', d => { b += d; if (b.length > 2e4) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r(null); } }); }); }
+http.createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return send(res, 204, '');
+  const u = req.url.split('?')[0];
+  try {
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length });
+    if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
+    if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
+    if (u === '/subscribe' && req.method === 'POST') {
+      const s = await readBody(req); if (!s || !s.endpoint || !s.keys) return send(res, 400, { ok: false });
+      SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); SUBS.push({ endpoint: s.endpoint, keys: s.keys }); writeJ(F('subs.json'), SUBS);
+      return send(res, 200, { ok: true, subs: SUBS.length });
+    }
+    if (u === '/test-push' && req.method === 'POST') { const n = await pushAll({ title: 'Індекс тиску', body: `Сповіщення працюють. Сервер стежить за ${LIST.length} монетами.`, url: PAGE + '#an', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+    send(res, 404, { ok: false });
+  } catch (e) { send(res, 500, { ok: false, err: e.message }); }
+}).listen(+ENV.PORT || 8080, '127.0.0.1', () => log('http', +ENV.PORT || 8080));
+
+log('старт', LIST.length, 'монет');
+scanLoop();
+setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни

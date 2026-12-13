@@ -25,6 +25,10 @@ let state = {};
 try { state = JSON.parse(fs.readFileSync(IN, 'utf8')); } catch { state = {}; }
 state.setups ||= []; state.wallets ||= null; state.wfill ||= {}; state.moves ||= []; state.log ||= [];
 const diag = {};
+// стіни зі стаканів (пише server/worker.mjs на сервері); на GitHub Actions файлу немає — чинник просто вимкнений
+let WALLS = null;
+try { if (process.env.WALLS_FILE) { const w = JSON.parse(fs.readFileSync(process.env.WALLS_FILE, 'utf8')); if (Date.now() - w.t < 15 * 60e3) WALLS = w; } } catch {}
+const STRONG = { r: 5, age: 10 }; // «сильна стіна»: ≥ ×5 медіани і стоїть ≥ 10 хв
 
 async function getJ(url, opt = {}, tries = 3) {
   for (let i = 0; i < tries; i++) {
@@ -159,6 +163,7 @@ async function main() {
   const room = Math.max(0, Math.min(CFG.maxPerRun, CFG.maxDay - todayN));
   const picked = cand.filter(x => x.score >= CFG.minScore).slice(0, room);
   for (const p of picked) state.setups.push(p);
+  diag.walls = WALLS ? { t: WALLS.t, coins: Object.keys(WALLS.coins).length, reject: diag.wallReject || 0 } : 'немає (GitHub)';
   diag.scan = { cand: cand.length, best: cand.slice(0, 5).map(x => `${x.c} ${x.side} ${x.score}`), today: todayN + picked.length, added: picked.length };
 
   // ---------- статистика і депозит ----------
@@ -176,7 +181,7 @@ async function main() {
   for (const r of ['range', 'up', 'down', 'mixed', 'none']) { const a = both.filter(s => (s.reg || 'none') === r); if (a.length) cmp.byReg[r] = cmpOf(a); }
   const stats = { n: state.setups.length, closed: closed.length, wins: wins.length, losses: loss.length, be: closed.length - wins.length - loss.length, totalR: +(gw - gl).toFixed(2), pf: gl ? +(gw / gl).toFixed(2) : null, dep: +dep.toFixed(2), expired: state.setups.filter(s => s.st === 'expired').length, pending: state.setups.filter(s => s.st === 'pending').length, open: state.setups.filter(s => s.st === 'open').length };
 
-  const out = { updated: NOW, cfg: CFG, diag, stats, cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
+  const out = { updated: NOW, added: picked.map(p => p.id), cfg: CFG, diag, stats, cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(JSON.stringify({ diag, stats }, null, 1));
 
@@ -200,10 +205,31 @@ async function main() {
     if (trend < 0 && after.some(x => x.h > lvl.p)) return null;
     const entry = trend > 0 ? lvl.p - 0.15 * a1 : lvl.p + 0.15 * a1;
     let stopD = Math.max(0.9 * a1 / entry, CFG.minStop); if (stopD > CFG.maxStop) return null;
-    const stop = trend > 0 ? entry * (1 - stopD) : entry * (1 + stopD);
-    const R = Math.abs(entry - stop);
-    const tp1 = trend > 0 ? entry + CFG.tp1R * R : entry - CFG.tp1R * R, tp2 = trend > 0 ? entry + CFG.tp2R * R : entry - CFG.tp2R * R;
+    let stop = trend > 0 ? entry * (1 - stopD) : entry * (1 + stopD);
     why.push(`вхід лімітом за 1г ${trend > 0 ? 'мінімумом' : 'максимумом'} ${fmt(lvl.p)} (зняття ліквідності), стоп ${(stopD * 100).toFixed(2)}% (0,9×ATR1г, мін. 0,8%)`);
+    // ---- стіни (сервер): стоп за своєю стіною, вхід перед нею, TP перед протилежною; протилежна стіна до TP1 — сетапу немає
+    const wc = WALLS && WALLS.coins && WALLS.coins[c];
+    const strong = wc ? wc.walls.filter(w => w.r >= STRONG.r && w.age >= STRONG.age) : [];
+    const own = trend > 0 ? 'b' : 'a', opp = trend > 0 ? 'a' : 'b', Dn = trend;
+    let wallTag = null;
+    if (wc) {
+      // своя стіна трохи за стопом (до 0,4%) — переносимо стоп за неї (+0,1%), якщо стоп не перевищить максимум
+      const beyond = strong.filter(w => w.s === own && (Dn > 0 ? w.p < stop && w.p >= stop * 0.996 : w.p > stop && w.p <= stop * 1.004)).sort((a, b) => b.u - a.u)[0];
+      if (beyond) { const ns = Dn > 0 ? beyond.p * 0.999 : beyond.p * 1.001, nd = Math.abs(entry - ns) / entry; if (nd <= CFG.maxStop) { stop = ns; stopD = nd; why.push(`стоп перенесено за стіну ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(beyond.p)} ($${(beyond.u / 1e6).toFixed(2)}M, ×${beyond.r.toFixed(1)}, стоїть ${Math.round(beyond.age)} хв) → ${(stopD * 100).toFixed(2)}%`); } }
+      // своя стіна між стопом і входом — вхід «перед полкою»
+      const guard = strong.filter(w => w.s === own && (Dn > 0 ? w.p > stop && w.p < entry : w.p < stop && w.p > entry)).sort((a, b) => b.u - a.u)[0];
+      if (guard) { score += 10; wallTag = 'own'; why.push(`вхід перед стіною ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(guard.p)} ($${(guard.u / 1e6).toFixed(2)}M, ×${guard.r.toFixed(1)}, стоїть ${Math.round(guard.age)} хв) — вона між входом і стопом (+10)`); }
+    }
+    const R = Math.abs(entry - stop);
+    const tp1 = entry + Dn * CFG.tp1R * R; let tp2 = entry + Dn * CFG.tp2R * R;
+    if (wc) {
+      const between = (a, b) => strong.filter(w => w.s === opp && (Dn > 0 ? w.p > a && w.p < b : w.p < a && w.p > b));
+      const block = between(entry, tp1).sort((a, b) => b.u - a.u)[0];
+      if (block) { diag.wallReject = (diag.wallReject || 0) + 1; return null; }
+      const cap = between(tp1, tp2).sort((a, b) => Dn > 0 ? a.p - b.p : b.p - a.p)[0];
+      if (cap) { const nt = Dn > 0 ? cap.p * 0.999 : cap.p * 1.001, nr = Dn * (nt - entry) / R; if (nr < CFG.tp1R + 0.3) { diag.wallReject = (diag.wallReject || 0) + 1; return null; } tp2 = nt; why.push(`TP2 поставлено перед стіною ${opp === 'a' ? 'продавця' : 'покупця'} ${fmt(cap.p)} ($${(cap.u / 1e6).toFixed(2)}M, ×${cap.r.toFixed(1)}) → ${nr.toFixed(2)}R`); }
+      else why.push(`між входом і TP2 сильних стін ${opp === 'a' ? 'продавця' : 'покупця'} немає`);
+    }
     // натовп (бектест 12.12: шорт при натовпі ≥90% своєї історії PF 1,62; натовп у шорті як лонг-сигнал не працює)
     const cr = crowd[c];
     if (cr && cr.p != null) {
@@ -224,7 +250,7 @@ async function main() {
     const fu = +ctx[c].funding * 100; // % за годину
     if (trend < 0 && fu > 0.0025) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — лонги платять (+5)`); }
     if (trend > 0 && fu < -0.001) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — шорти платять (+5)`); }
-    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net) };
+    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net) };
   }
 
   // ---------- супровід сетапу за 15-хв свічками ----------

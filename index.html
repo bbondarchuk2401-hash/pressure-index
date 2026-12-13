@@ -31,7 +31,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 19:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 13.12 21:00</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -102,31 +102,6 @@ header h1{font-size:20px;margin:0}
 </section>
 </div>
 
-<style>
-#wsec{margin-top:12px}
-#wsec .wr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--ln)}#wsec .wr:first-child{border-top:0}
-#wsec .wb{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;text-align:center}#wsec .wb.b{background:#1f5c41}#wsec .wb.a{background:#6b2a2a}
-#wev .ev{padding:7px 0;border-top:1px solid var(--ln)}#wev .ev:first-child{border-top:0}
-.wset{display:grid;gap:8px;margin-top:8px}.wset label{display:grid;gap:3px}.wset input[type=text],.wset input[type=password],.wset input[type=number]{font:inherit;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:8px;min-height:38px;width:100%}
-.wset .bt{display:flex;gap:6px;flex-wrap:wrap}.wset .bt button{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:38px;background:#1c2230}
-</style>
-<section class="card" id="wsec"><h2>Полки, що стоять довго · <span id="wsc" style="color:var(--ink)"></span> <span id="wss" style="font-weight:400"></span></h2>
-<div id="wlive" class="sm mut">Стежу за стінами від ×5 у межах ±1%…</div>
-<h2 style="margin-top:14px">Події за 24 год: полку зняли або з'їли</h2>
-<div id="wev" class="sm mut">Поки подій немає.</div>
-<details class="sm" style="margin-top:14px"><summary style="cursor:pointer;color:var(--mut)">Сповіщення: Telegram і цей пристрій · налаштування</summary>
-<div class="wset">
-<p class="mut" style="margin:0">Алерт приходить, коли стіна (від ×N медіани) простояла щонайменше вказаний час і зникла. «Зняли» — ціна до рівня не дійшла; «з'їли» — ціна дійшла до рівня. Працює, лише поки сторінка відкрита (на ПК вкладка може бути у фоні; на iPad/iPhone застосунок має бути на екрані). Стежить за монетою, вибраною вгорі.</p>
-<label>Мінімальний час життя стіни, хв<input type="number" id="wlf" min="3" max="600" step="1"></label>
-<label>Стіна — від ×<input type="number" id="wrr" min="2" max="20" step="0.5"></label>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wea"> слати також «з'їли» (не лише «зняли»)</label>
-<label>Telegram: токен бота (від @BotFather)<input type="password" id="wtk" autocomplete="off" placeholder="123456:ABC…"></label>
-<label>Telegram: chat id<input type="text" id="wch" inputmode="numeric" placeholder="натисни «Знайти мій chat id»"></label>
-<div class="bt"><button id="wfind">Знайти мій chat id</button><button id="wtest">Тест у Telegram</button><button id="wdev">Сповіщення на цьому пристрої</button><button id="wsave">Зберегти</button></div>
-<div id="wst" class="mut"></div>
-<p class="mut" style="margin:0">Токен і chat id зберігаються лише в цьому браузері (у файли сайту не потрапляють). Як отримати: у Telegram відкрий @BotFather → /newbot → скопіюй токен сюди → напиши своєму боту /start → «Знайти мій chat id» → «Тест».</p>
-</div></details>
-</section>
 
 <style>
 #rad{margin-top:12px}
@@ -235,6 +210,10 @@ header h1{font-size:20px;margin:0}
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Аналіз — сетапи в реальному часі <span id="ast" class="mut sm" style="font-weight:400"></span></h2>
 <p class="mut sm" style="margin:0 0 10px">Програма сама сканує ринок раз на 15 хв на сервері GitHub (сторінку відкривати не треба) і веде паперовий журнал: до 10 найсильніших сетапів на добу, вхід лімітом, стоп, TP1 (закрити 30%, стоп у беззбиток), TP2. Депозит $945, ризик 0,5% на угоду, комісія 0,1% врахована. Це тест — не сигнали для реальної торгівлі.</p>
 <div class="ak" id="ask"></div>
+<section class="card" style="margin-bottom:12px"><h2>Сервер і сповіщення</h2><div id="srv" class="sm mut">Перевіряю сервер…</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="pon" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Увімкнути сповіщення про нові картки</button><button id="ptest" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Тест</button></div>
+<div id="pst" class="sm mut" style="margin-top:6px"></div>
+<p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), шукає сетапи і про кожну нову картку надсилає сповіщення. Стіни — чинник картки: сильна протилежна стіна до TP1 скасовує сетап, TP2 ставиться перед нею, своя стіна між входом і стопом дає +10. Картки позначені «ТЕСТ», доки журнал не покаже результат на 30+ угодах.</p></section>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий тест: короткий вихід проти поточного</h2><div id="acmp" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Активні: чекають ліміт або в позиції</h2><div id="aac" class="sm mut">Завантаження…</div></section>
@@ -416,7 +395,6 @@ function render(d){
  const fq2=[...FB.values(),...FA.values()].map(x=>x[0]).sort((a,b)=>a-b),fmed=fq2[Math.floor(fq2.length/2)]||1;
  const top=(M,sd)=>[...M.values()].sort((x,y)=>y[0]-x[0]).slice(0,3).map(x=>({s:sd,p:x[1]/x[0],q:x[0],r:x[0]/fmed}));
  st.walls=[...top(FB,'b'),...top(FA,'a')];st.wc=c;drawWalls();
- try{wallTrack(c,FB,FA,fmed,fs,ref,ok,d.shAvg)}catch(e){console.warn('wallTrack',e)}
  {const cb=ok.find(b=>b.k==='Coinbase Spot');farLoad(c,ref,cb?cb.raw:null)}
  /* пропорції бідів/асків по глибині для графіка */
  const BND=[.001,.0025,.005,.01],bal={c,bands:[],vens:[]};
@@ -658,7 +636,7 @@ $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 /* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
 const AN={d:null,ch:null,ls:null,t:0};
 const ANURL='https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
-async function anLoad(){try{const r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
+async function anLoad(){srvStatus();try{let r=null;try{r=await fetch(SRV+'/analysis',{cache:'no-store'});if(!r.ok)r=null}catch(_){r=null}if(!r)r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
 /* живий статус активних сетапів за 1-хв свічками Hyperliquid (сервер оновлює із запізненням) */
 AN.live={};
 async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.cfg||{};
@@ -775,45 +753,25 @@ function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
  const cv=FAR.cov.map(x=>x.err?`${x.k} — нема`:`${x.k} −${x.dn>15?'15+':x.dn.toFixed(1)}%/+${x.up>15?'15+':x.up.toFixed(1)}%`).join(', ');
  $('ftx').innerHTML=FAR.lv.length?`<b>Далекі полки (±15%):</b> `+FAR.lv.map(w=>`<span class="${w.s==='b'?'g':'r'}">${w.s==='b'?'біди':'аски'} ${fpx(w.p)} (${pct((w.p/FAR.mid-1)*100,1)}) $${fq(w.u)} ×${w.r.toFixed(1)}</span>`).join(' · ')+`<br><span class="mut">глибина стаканів: ${cv} · ${hm(FAR.t)}</span>`:`<span class="mut">Далекі полки: ${FAR.err?'помилка — '+esc(FAR.err):FAR.c?'великих скупчень поза ±1% немає':'завантаження…'}${cv?' · глибина: '+cv:''}</span>`}
 
-/* алерти стін: стіна ≥×N простояла ≥ X хв і зникла */
-const WS={cfg:Object.assign({life:20,r:5,eaten:true,tok:'',chat:''},lget('lpi_wcfg',{})),c:null,w:[],vk:'',ev:lget('lpi_wev',[]).filter(x=>Date.now()-x.t<864e5)};
-function wallTrack(c,FB,FA,fmed,fs,mid,ok,sh){const now=Date.now(),vk=ok.map(b=>b.k).sort().join('|');
- if(WS.c!==c){WS.c=c;WS.w=[];WS.vk=vk}const sameV=vk===WS.vk;WS.vk=vk;
- const cur=[];for(const[M,sd]of[[FB,'b'],[FA,'a']])for(const x of M.values())cur.push({s:sd,q:x[0],p:x[1]/x[0],r:x[0]/fmed});
- for(const w of WS.w){let best=null;for(const x of cur)if(x.s===w.s&&Math.abs(x.p-w.p)<=1.5*fs&&(!best||x.q>best.q))best=x;
-  if(best&&best.q>=.4*w.qm){Object.assign(w,{t1:now,miss:0,q:best.q,r:best.r,p:best.p,lo:mid,hi:mid});if(best.q>w.qm)w.qm=best.q;best.used=1}
-  else{if(sameV)w.miss++;w.lo=Math.min(w.lo,mid);w.hi=Math.max(w.hi,mid)}}
- for(const x of cur)if(!x.used&&x.r>=WS.cfg.r&&!WS.w.some(w=>w.s===x.s&&Math.abs(w.p-x.p)<=1.5*fs))WS.w.push({s:x.s,p:x.p,q:x.q,qm:x.q,r:x.r,t0:now,t1:now,miss:0,lo:mid,hi:mid});
- const keep=[];for(const w of WS.w){if(w.s==='b'?w.p<mid*.991:w.p>mid*1.009)continue;if(w.miss<2){keep.push(w);continue}
-  const life=(w.t1-w.t0)/6e4;if(life<WS.cfg.life)continue;
-  const eaten=w.s==='b'?w.lo<=w.p*1.001:w.hi>=w.p*.999;if(eaten&&!WS.cfg.eaten)continue;
-  wallEvent({t:now,c,s:w.s,p:w.p,u:w.qm*w.p,qm:w.qm,r:w.r,life,eaten,px:mid,sh})}
- WS.w=keep.sort((a,b)=>b.r-a.r).slice(0,40);wallRender()}
-function wallText(e){const side=e.s==='b'?'бідів (покупця)':'асків (продавця)',d=(e.px/e.p-1)*100;
- const what=e.eaten?(e.s==='b'?'продавець продавив полку покупця':'покупець пробив полку продавця'):(e.s==='b'?'підтримку прибрали, ціна до неї не дійшла':'опір прибрали, ціна до нього не дійшла');
- return `${e.eaten?'З\'ЇЛИ':'ЗНЯЛИ'} полку ${side} — ${e.c} ${fpx(e.p)}\n$${fq(e.u)} (${fq(e.qm)} ${e.c}, ×${e.r.toFixed(1)}), стояла ${dur(e.life)}\nЦіна ${fpx(e.px)} (${pct(d,2)} від рівня): ${what}.${e.sh!=null?`\nСтакан ±1% зараз: біди ${(e.sh*100).toFixed(0)}% / аски ${(100-e.sh*100).toFixed(0)}%`:''}\nЦе подія в стакані, не сигнал на вхід.`}
-function wallEvent(e){WS.ev.unshift(e);WS.ev=WS.ev.filter(x=>Date.now()-x.t<864e5).slice(0,100);lset('lpi_wev',WS.ev);const tx=wallText(e);tgSend(tx).catch(()=>{});devNotify(`${e.c}: ${e.eaten?'з\'їли':'зняли'} полку ${e.s==='b'?'бідів':'асків'}`,tx.split('\n').slice(1,3).join(' '))}
-function wallRender(){$('wsc').textContent=WS.c||'';const tg=WS.cfg.tok&&WS.cfg.chat;$('wss').innerHTML=`<span class="mut">· від ×${WS.cfg.r}, ≥ ${WS.cfg.life} хв · Telegram ${tg?'<span class="g">увімкнено</span>':'не налаштовано'}${'Notification'in window&&Notification.permission==='granted'?' · пристрій <span class="g">увімкнено</span>':''}</span>`;
- const now=Date.now(),L=WS.w.filter(w=>w.c!==0).map(w=>({...w,m:(now-w.t0)/6e4})).sort((a,b)=>b.m-a.m).slice(0,10);
- $('wlive').innerHTML=L.length?L.map(w=>`<div class="wr"><span class="wb ${w.s}">${w.s==='b'?'біди':'аски'}</span><span><b>${fpx(w.p)}</b> <span class="mut">$${fq(w.q*w.p)} · ×${w.r.toFixed(1)}</span></span><span class="${w.m>=WS.cfg.life?'':'mut'}">${w.m>=WS.cfg.life?'<b>':''}${dur(w.m)}${w.m>=WS.cfg.life?'</b>':''}</span></div>`).join('')+'<div class="mut" style="margin-top:6px">Час — відколи сторінка побачила стіну. Жирним — ті, що вже «довгі»: якщо зникнуть, прийде алерт.</div>':'<span class="mut">Зараз стін від ×'+WS.cfg.r+' немає.</span>';
- $('wev').innerHTML=WS.ev.length?WS.ev.slice(0,20).map(e=>`<div class="ev"><span class="mut">${hm(e.t)}</span> <b class="${e.eaten?'':(e.s==='b'?'r':'g')}">${e.eaten?'з\'їли':'зняли'}</b> <b>${e.c}</b> ${e.s==='b'?'біди':'аски'} ${fpx(e.p)} · $${fq(e.u)} ×${e.r.toFixed(1)} · стояла ${dur(e.life)} · ціна ${pct((e.px/e.p-1)*100,2)} від рівня</div>`).join(''):'<span class="mut">Поки подій немає.</span>'}
-function tgSend(text){const{tok,chat}=WS.cfg;if(!tok||!chat)return Promise.resolve(false);const body=new URLSearchParams({chat_id:chat,text,disable_web_page_preview:'true'});
- return fetch(`https://api.telegram.org/bot${encodeURIComponent(tok).replace('%3A',':')}/sendMessage`,{method:'POST',body}).then(r=>r.json()).then(j=>j.ok?true:Promise.reject(new Error(j.description||'помилка'))).catch(e=>e instanceof TypeError?'nocors':Promise.reject(e))}
-async function devNotify(title,body){try{if(!('Notification'in window)||Notification.permission!=='granted')return;const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.showNotification(title,{body,tag:'w'+Date.now()});else new Notification(title,{body})}catch(_){}}
-function wsetFill(){$('wlf').value=WS.cfg.life;$('wrr').value=WS.cfg.r;$('wea').checked=!!WS.cfg.eaten;$('wtk').value=WS.cfg.tok;$('wch').value=WS.cfg.chat}
-function wsetRead(){WS.cfg.life=Math.max(3,+$('wlf').value||20);WS.cfg.r=Math.max(2,+$('wrr').value||3);WS.cfg.eaten=$('wea').checked;WS.cfg.tok=$('wtk').value.trim();WS.cfg.chat=$('wch').value.trim();lset('lpi_wcfg',WS.cfg);wallRender()}
-$('wsave').onclick=()=>{wsetRead();$('wst').textContent='Збережено.'};
-$('wfind').onclick=async()=>{wsetRead();if(!WS.cfg.tok){$('wst').textContent='Спершу встав токен бота.';return}$('wst').textContent='Шукаю…';
- try{const r=await fetch(`https://api.telegram.org/bot${WS.cfg.tok}/getUpdates`);const j=await r.json();if(!j.ok)throw new Error(j.description||'помилка');
-  const m=(j.result||[]).map(u=>u.message||u.my_chat_member||u.channel_post).filter(Boolean).pop();if(!m)throw new Error('бот ще не отримав повідомлень — напиши йому /start і натисни ще раз');
-  WS.cfg.chat=String(m.chat.id);$('wch').value=WS.cfg.chat;lset('lpi_wcfg',WS.cfg);wallRender();$('wst').innerHTML=`Знайшов chat id <b>${esc(WS.cfg.chat)}</b> (${esc(m.chat.first_name||m.chat.title||'')}). Тепер «Тест у Telegram».`}
- catch(e){$('wst').textContent='Не вдалося: '+(e instanceof TypeError?'браузер не пустив запит до Telegram. Введи chat id вручну: напиши боту @userinfobot — він покаже твій id.':e.message)}};
-$('wtest').onclick=async()=>{wsetRead();if(!WS.cfg.tok||!WS.cfg.chat){$('wst').textContent='Потрібні токен і chat id.';return}$('wst').textContent='Надсилаю…';
- try{const r=await tgSend(`Тест з «Індексу тиску» ${new Date().toLocaleString('uk-UA')}: алерти стін для ${WS.c||st.coin} увімкнено.`);$('wst').textContent=r===true?'Надіслано — перевір Telegram.':r==='nocors'?'Запит пішов, але браузер не показав відповідь Telegram — перевір, чи прийшло повідомлення.':'Не вдалося надіслати.'}catch(e){$('wst').textContent='Telegram відповів: '+e.message}};
-$('wdev').onclick=async()=>{if(!('Notification'in window)){$('wst').textContent='Цей браузер не підтримує сповіщення. На iPad/iPhone — лише з застосунку на головному екрані (iOS 16.4+).';return}
- try{if(navigator.serviceWorker&&!(await navigator.serviceWorker.getRegistration()))await navigator.serviceWorker.register('sw.js');const p=await Notification.requestPermission();$('wst').textContent=p==='granted'?'Сповіщення на цьому пристрої увімкнено.':'Дозвіл не надано.';if(p==='granted')devNotify('Індекс тиску','Сповіщення про стіни працюють.');wallRender()}catch(e){$('wst').textContent='Помилка: '+e.message}};
+/* сервер (DigitalOcean): аналіз раз на 5 хв, стіни, сповіщення в програму */
+const SRV='https://165-22-69-27.sslip.io';
+const b64u=x=>{const p='='.repeat((4-x.length%4)%4),r=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+async function pushState(){const el=$('pst');if(!el)return;
+ if(!('serviceWorker'in navigator)||!('PushManager'in window)){el.innerHTML='Тут сповіщення недоступні. На iPad/iPhone — лише з іконки «Тиск» на головному екрані (iOS 16.4+).';return}
+ try{const r=await navigator.serviceWorker.getRegistration();const sub=r&&await r.pushManager.getSubscription();el.innerHTML=sub&&Notification.permission==='granted'?'<span class="g">Сповіщення на цьому пристрої увімкнено.</span>':'Сповіщення на цьому пристрої вимкнено.'}catch(e){el.textContent='Стан невідомий: '+e.message}}
+async function pushOn(){const el=$('pst');el.textContent='Вмикаю…';try{
+ if(!('serviceWorker'in navigator)||!('PushManager'in window))throw new Error('тут сповіщення недоступні. На iPad: Safari → Поділитися → «На початковий екран», і відкрий програму з іконки');
+ const reg=(await navigator.serviceWorker.getRegistration())||await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+ const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('дозвіл не надано');
+ const {key}=await (await fetch(SRV+'/vapid',{cache:'no-store'})).json();
+ let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)});
+ const r=await (await fetch(SRV+'/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sub)})).json();if(!r.ok)throw new Error('сервер не прийняв підписку');
+ el.innerHTML='<span class="g">Увімкнено.</span> Натисни «Тест», щоб перевірити.'}catch(e){el.textContent='Не вдалося: '+e.message}}
+async function pushTest(){const el=$('pst');el.textContent='Надсилаю…';try{const r=await (await fetch(SRV+'/test-push',{method:'POST'})).json();el.innerHTML=r.sent?`Надіслано на ${r.sent} пристр. — має з'явитись сповіщення.`:'На сервері ще немає жодного пристрою — спершу «Увімкнути».'}catch(e){el.textContent='Сервер не відповів: '+e.message}}
+async function srvStatus(){const el=$('srv');if(!el)return;try{const j=await (await fetch(SRV+'/status',{cache:'no-store'})).json();const vs=Object.values(j.venues||{}),vv=vs.length?Math.round(vs.reduce((a,v)=>a+v.ok.length,0)/vs.length*10)/10:0;
+ el.innerHTML=`<span class="g">Сервер працює</span> · стіни по ${j.wallCoins}/${j.coins} монетах, оновлено ${j.wallsAt?hm(j.wallsAt):'—'} (у середньому ${String(vv).replace('.',',')} з 5 стаканів) · аналіз ${j.analysisAt?hm(j.analysisAt):'ще не було'}${j.analysisErr?' · <span class="r">помилка: '+esc(j.analysisErr)+'</span>':''} · пристроїв зі сповіщеннями: ${j.subs}`}catch(e){el.innerHTML='<span class="r">Сервер не відповідає</span> — показую дані з GitHub (оновлюються рідше).'}}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-wsetFill();wallRender();setInterval(wallRender,6e4);
+$('pon').onclick=pushOn;$('ptest').onclick=pushTest;pushState();
 regLoad();setInterval(regLoad,18e5);
 
 /* Аналіз: порівняння короткого виходу */

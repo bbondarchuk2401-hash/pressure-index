@@ -1,7 +1,6 @@
 name: analysis
 on:
-  schedule:
-    - cron: '*/5 * * * *'
+  # розклад вимкнено 13.12.2026: аналіз тепер робить сервер (server/worker.mjs)
   workflow_dispatch:
   push:
     branches: [main]
