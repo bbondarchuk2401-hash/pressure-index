@@ -1,6 +1,7 @@
 // Аналіз: збирає дані з публічних API, генерує до 10 сетапів на добу і веде паперовий журнал.
 // Запуск: node scripts/analysis.mjs state.json out.json  (GitHub Actions, раз на 15 хв)
 import fs from 'node:fs';
+import { archive, learnStep, pred } from './learn.mjs';
 
 const [, , IN = 'state.json', OUT = 'out.json'] = process.argv;
 const NOW = Date.now(), H = 36e5, D = 864e5, Q = 15 * 6e4;
@@ -201,14 +202,20 @@ async function main() {
     const r = evalCoin(c, c1); if (r) cand.push(r);
   }
   cand.sort((a, b) => b.score - a.score);
+  // самонавчання: прогноз моделі (кандидат у тіні або активна) для кожного кандидата
+  const LM = state.learn && (state.learn.active || state.learn.cand);
+  for (const x of cand) if (LM) { x.lp = pred(LM, x); x.lpV = LM.v; }
   const room = Math.max(0, Math.min(CFG.maxPerRun, CFG.maxDay - todayN));
-  const picked = cand.filter(x => x.score >= CFG.minScore).slice(0, room);
+  const ACT = state.learn && state.learn.active;
+  const picked = ACT
+    ? cand.filter(x => x.lp >= ACT.thr).sort((a, b) => b.lp - a.lp).slice(0, room).map(x => (x.why.push(`обрано моделлю самонавчання v${ACT.v}: прогноз ${x.lp > 0 ? '+' : ''}${x.lp}R (поріг ${ACT.thr}R)`), x))
+    : cand.filter(x => x.score >= CFG.minScore).slice(0, room);
   for (const p of picked) state.setups.push(p);
   // тіньовий журнал (з 13.12.2026): усі інші кандидати з оцінкою ≥ 40 — без сповіщень і без денного ліміту,
   // щоб через 2 тижні порівняти результат за діапазонами оцінки (40–49 / 50–64 / 65+)
   let shAdded = 0;
   for (const x of cand) {
-    if (picked.includes(x) || x.score < CFG.shadowMin) continue;
+    if (picked.includes(x) || (x.score < CFG.shadowMin && !(LM && x.lp >= LM.thr))) continue;
     if (state.shadow.some(s => s.c === x.c && (s.st === 'pending' || s.st === 'open' || NOW - s.t < 4 * H))) continue;
     state.shadow.push({ ...x, id: 'S-' + x.id, shadow: true }); shAdded++;
   }
@@ -243,7 +250,11 @@ async function main() {
   for (const r of ['range', 'up', 'down', 'mixed', 'none']) { const a = both.filter(s => (s.reg || 'none') === r); if (a.length) cmp.byReg[r] = cmpOf(a); }
   const stats = { n: state.setups.length, closed: closed.length, wins: wins.length, losses: loss.length, be: closed.length - wins.length - loss.length, totalR: +(gw - gl).toFixed(2), pf: gl ? +(gw / gl).toFixed(2) : null, dep: +dep.toFixed(2), expired: state.setups.filter(s => s.st === 'expired').length, pending: state.setups.filter(s => s.st === 'pending').length, open: state.setups.filter(s => s.st === 'open').length };
 
-  const out = { updated: NOW, added: picked.map(p => p.id), cfg: CFG, diag, stats, buckets, shadow: state.shadow.slice().sort((a, b) => b.t - a.t), cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
+  // самонавчання: архів закритих угод і тижневий крок навчання
+  archive(state, NOW);
+  learnStep(state, NOW, CFG);
+
+  const out = { updated: NOW, feeV: state.feeV, arch: state.arch, learn: state.learn, added: picked.map(p => p.id), cfg: CFG, diag, stats, buckets, shadow: state.shadow.slice().sort((a, b) => b.t - a.t), cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(JSON.stringify({ diag, stats }, null, 1));
 
@@ -283,7 +294,7 @@ async function main() {
       if (guard) { score += 10; wallTag = 'own'; why.push(`вхід перед стіною ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(guard.p)} ($${(guard.u / 1e6).toFixed(2)}M, ×${guard.r.toFixed(1)}, стоїть ${Math.round(guard.age)} хв) — вона між входом і стопом (+10)`); }
     }
     const R = Math.abs(entry - stop);
-    const tp1 = entry + Dn * CFG.tp1R * R; let tp2 = entry + Dn * CFG.tp2R * R;
+    const tp1 = entry + Dn * CFG.tp1R * R; let tp2 = entry + Dn * ((state.learn && state.learn.active && state.learn.active.tp2R) || CFG.tp2R) * R;
     if (wc) {
       const between = (a, b) => strong.filter(w => w.s === opp && (Dn > 0 ? w.p > a && w.p < b : w.p < a && w.p > b));
       const block = between(entry, tp1).sort((a, b) => b.u - a.u)[0];

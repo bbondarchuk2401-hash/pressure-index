@@ -248,6 +248,7 @@ header h1{font-size:20px;margin:0}
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий журнал: результат за оцінкою сетапу</h2><div id="abk" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий тест: короткий вихід проти поточного</h2><div id="acmp" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-top:12px"><h2>Самонавчання</h2><div id="alrn" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Активні: чекають ліміт або в позиції</h2><div id="aac" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Закриті й прострочені</h2><div class="scroll"><table class="tl acl"><thead><tr><th>Дата</th><th>Монета</th><th>Результат</th><th>R</th><th>Корот.</th><th>Оц.</th></tr></thead><tbody id="acl"></tbody></table></div></section>
 <details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Як програма вибирає сетапи і що працює</summary><div id="adg" style="margin-top:6px"></div>
@@ -890,7 +891,7 @@ function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},
  const cl=(d.setups||[]).filter(s=>s.st==='closed'||s.st==='expired').sort((a,b)=>(b.tc||b.t)-(a.tc||a.t)).slice(0,60);
  $('acl').innerHTML=cl.length?cl.map(s=>{const d=new Date(s.t),p2=n=>String(n).padStart(2,'0'),ex=s.st==='expired',fr=v=>(v>0?'+':'')+String(v).replace('.',',');
   return`<tr><td>${p2(d.getDate())}.${p2(d.getMonth()+1)}<br><span class="mut">${p2(d.getHours())}:${p2(d.getMinutes())}</span></td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span>${ex?'':`<br><button class="tochart" data-id="${esc(s.id)}">На графік</button>`}</td><td class="wr">${ex?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')+(s.mfe!=null?'<br><span class="mut sm">макс. '+fr(s.mfe)+'R · проти '+String(s.mae).replace('.',',')+'R</span>':'')}</td><td style="color:${col(s.R||0)}">${ex?'—':fr(s.R)}</td><td class="wr" style="color:${col(s.alt&&s.alt.R||0)}">${s.alt&&s.alt.st==='closed'?fr(s.alt.R)+'<br><span class="mut sm">'+esc(s.alt.res||'')+'</span>':'—'}</td><td>${s.score}</td></tr>`}).join(''):'<tr><td colspan="6" class="mut">Поки нічого не закрито.</td></tr>';
- anCmp(d);anBuckets(d);
+ anCmp(d);anBuckets(d);anLearn(d);
  const g=d.diag||{};$('adg').innerHTML=`<p>Джерела останнього запуску: Hyperliquid — монет ${g.hl?.coins??'—'}${g.hl?.missing?.length?` (нема на Hyperliquid: ${g.hl.missing.join(', ')})`:''}; натовп — ${g.crowd?.src||'недоступний'} (${g.crowd?.ok??0} монет); ETF — ${g.etf?.ok?'так':'ні'}; гаманці китів/топ-30 — ${g.wallets?.ok??0} з ${g.wallets?.all??0}. Кандидатів: ${g.scan?.cand??'—'}, найкращі: ${(g.scan?.best||[]).join(', ')||'—'}.</p>`;
 }
 /* оновлення: кнопка і свайп вниз */
@@ -1017,6 +1018,15 @@ $('pon').onclick=pushOn;$('ptest').onclick=pushTest;pushState();keyInit();
 regLoad();setInterval(regLoad,18e5);
 
 /* Аналіз: тіньовий журнал за діапазонами оцінки (з 13.12.2026; розбір — 27.12.2026) */
+function anLearn(d){const L=d.learn,el=$('alrn');if(!L){el.innerHTML='Самонавчання запуститься з наступним аналізом на сервері.';return}
+ const dt=t=>t?new Date(t).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'}):'—',n2=v=>v==null?'—':(v>0?'+':'')+String(v).replace('.',','),st=x=>x?`${x.n} уг. · ${n2(x.R)}R · сер. ${n2(x.avg)}R · PF ${x.pf==null?'—':String(x.pf).replace('.',',')}`:'—';
+ const A=L.active,C=L.cand,la=L.last;let h=`<p><b style="color:var(--ink)">Зараз:</b> ${A?`сетапи обирає модель v${A.v} (з ${dt(A.since)}), поріг прогнозу ${n2(A.thr)}R${A.tp2R?`, TP2 ${A.tp2R}R`:''}`:C?`працюють ручні правила; модель v${C.v} у тіні з ${dt(C.t)} — ставить прогноз кожному сетапу, перевірка на свіжих угодах`:'працюють ручні правила (оцінка ≥65)'}. Закритих угод в архіві: ${(d.arch||[]).length}. Навчання раз на 7 днів, мінімум 100 угод.</p>`;
+ if(la&&la.model){h+=`<p><b style="color:var(--ink)">Останнє навчання ${dt(la.t)}</b> (v${la.v}): ${la.n} угод — навчання на старіших ${la.train}, перевірка на новіших ${la.test}.<br>На перевірочних угодах: модель — ${st(la.testModel)}; правила — ${st(la.testRules)}. ${la.ok?'<b style="color:var(--g)">Модель краща</b>':'Модель не краща — правила без змін'}.</p>`;
+  const rows=(la.model.table||[]).slice().sort((a,b)=>b.d-a.d);h+=`<div style="overflow-x:auto"><table class="sm" style="width:100%"><tr><th>Чинник</th><th>Кошик</th><th>Угод</th><th>Сер. R</th><th>Вплив</th></tr>${rows.map(r=>`<tr><td>${esc(r.f)}</td><td>${esc(r.b)}</td><td>${r.n}</td><td style="color:${col(r.avg)}">${n2(r.avg)}</td><td style="color:${col(r.d)}">${r.d?n2(r.d)+'R':'<span class="mut">мало угод</span>'}</td></tr>`).join('')}</table></div>`;
+  if(la.tp2)h+=`<p>TP2 (сума R, навчальні / перевірочні): ${la.tp2.map(o=>`${String(o.X).replace('.',',')}R — ${n2(o.train)} / ${n2(o.test)}`).join(' · ')}${la.tp2R?` → <b>кращий ${la.tp2R}R</b>`:' → без змін'}.</p>`}
+ else if(la)h+=`<p>${esc(la.status||'')}</p>`;
+ if(L.log&&L.log.length)h+=`<p><b style="color:var(--ink)">Журнал:</b><br>${L.log.slice(0,8).map(x=>dt(x.t)+' — '+esc(x.msg)).join('<br>')}</p>`;
+ el.innerHTML=h}
 function anBuckets(d){const B=d.buckets;if(!B){$('abk').innerHTML='Тіньовий журнал запуститься з наступним аналізом на сервері.';return}
  const rows=['65+','50–64','40–49'].map(k=>{const b=B[k];if(!b)return`<tr><td>${k}</td><td colspan="6" class="mut">ще немає</td></tr>`;const wr=b.closed?Math.round(b.wins/b.closed*100)+'%':'—';
   return`<tr><td><b>${k}</b></td><td>${b.n}</td><td>${b.closed}</td><td>${b.expired}</td><td>${wr}</td><td style="color:${col(b.totalR)}">${b.totalR>0?'+':''}${String(b.totalR).replace('.',',')}R</td><td>${b.pf==null?'—':String(b.pf).replace('.',',')}</td></tr>`}).join('');
