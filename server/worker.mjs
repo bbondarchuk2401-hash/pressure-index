@@ -147,28 +147,39 @@ function runAnalysis() {
     for (const id of j.added || []) { const s = (j.setups || []).find(x => x.id === id); if (s) { const n = await pushAll(cardPush(s)); log('картка', id, 'push', n); } }
   });
 }
-// Автомалювання (14.12.2026, прохання Богдана): кожен сетап «Аналізу» з оцінкою ≥ 65, поки він чекає входу або відкритий,
-// сам з'являється на вкладці «Графік» як позиція (вхід / стоп / TP1 / TP2); після закриття чи прострочення — прибирається.
-// Позначка auto:1 — чіпаємо лише свої; позиції, додані кнопкою «На графік» або намальовані вручну, не змінюються.
-// Час — UTC-секунди (tu), сторінка переводить їх у час графіка.
-const AUTO_MIN = 65;
-let AUTO_DONE = new Set(readJ(F('auto-drawn.json'), [])); // уже намальовані: якщо Богдан стер гумкою — не малюємо знову
+// Автомалювання (14.12.2026, прохання Богдана): кожен сетап «Аналізу» з оцінкою ≥ 65 сам з'являється на вкладці «Графік»
+// як позиція (вхід / стоп / TP1 / TP2). Позиція закріплена в часі і несе стан з аналізу: чекає входу → відкрита (момент входу,
+// TP1) → закрита (момент і ціна виходу, причина, R) або «ліміт не спрацював». Закриті тримаємо 3 доби — для розбору, потім прибираємо.
+// Позначка auto:1 — чіпаємо лише свої; ручні малюнки й позиції з кнопки «На графік» не змінюються.
+// Час — UTC-секунди (…u), сторінка переводить їх у час графіка. Стерте гумкою не малюється знову (auto-drawn.json).
+const AUTO_MIN = 65, AUTO_KEEP_H = 72, PENDING_H = 6;
+let AUTO_DONE = new Set(readJ(F('auto-drawn.json'), []));
+const sec = ms => (ms ? Math.floor(ms / 1000) : null);
+function autoItem(s) {
+  return { k: 'pos', side: s.side === 'long' ? 'L' : 'S', tu: sec(s.t), entry: +s.entry, stop: +s.stop, tp1: +s.tp1, tp2: +s.tp2, c: s.c,
+    lbl: 'авто · оцінка ' + s.score, from: s.id, auto: 1, st: s.st, endu: sec(s.t + PENDING_H * 3600e3), tfu: sec(s.tf), ttp1u: sec(s.ttp1),
+    tcu: sec(s.tc), exit: s.exit != null ? +s.exit : null, res: s.res || null, R: s.R != null ? s.R : null };
+}
 function autoDraw(j) {
-  const act = new Map();
-  for (const s of j.setups || []) if ((s.st === 'pending' || s.st === 'open') && s.score >= AUTO_MIN) act.set(s.id, s);
-  const coins = new Set([...act.values()].map(s => s.c));
+  const now = Date.now(), keep = new Map();
+  for (const s of j.setups || []) {
+    if (!(s.score >= AUTO_MIN)) continue;
+    if (s.st === 'pending' || s.st === 'open' || ((s.st === 'closed' || s.st === 'expired') && s.tc && now - s.tc < AUTO_KEEP_H * 3600e3)) keep.set(s.id, s);
+  }
+  const coins = new Set([...keep.values()].map(s => s.c));
   for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.auto)) coins.add(c);
   let ch = 0;
   for (const c of coins) {
     const old = (DRAW[c] && DRAW[c].items) || [];
-    const items = old.filter(x => !x.auto || act.has(x.from));
-    for (const s of act.values()) {
+    const items = [];
+    for (const x of old) { if (!x.auto) { items.push(x); continue; } const s = keep.get(x.from); if (s) items.push(autoItem(s)); }
+    for (const s of keep.values()) {
       if (s.c !== c || AUTO_DONE.has(s.id) || items.some(x => x.from === s.id)) continue;
-      items.push({ k: 'pos', side: s.side === 'long' ? 'L' : 'S', tu: Math.floor(s.t / 1000), entry: +s.entry, stop: +s.stop, tp1: +s.tp1, tp2: +s.tp2, c, lbl: 'авто · оцінка ' + s.score, from: s.id, auto: 1 });
+      items.push(autoItem(s));
     }
-    if (items.length !== old.length || items.some((x, i) => x !== old[i])) { DRAW[c] = { t: Date.now(), items }; ch++; }
+    if (JSON.stringify(items) !== JSON.stringify(old)) { DRAW[c] = { t: Date.now(), items }; ch++; }
   }
-  const done = [...act.keys()].filter(id => AUTO_DONE.has(id) || Object.values(DRAW).some(v => (v.items || []).some(x => x.from === id)));
+  const done = [...keep.keys()].filter(id => AUTO_DONE.has(id) || Object.values(DRAW).some(v => (v.items || []).some(x => x.from === id)));
   if (done.length !== AUTO_DONE.size || done.some(id => !AUTO_DONE.has(id))) { AUTO_DONE = new Set(done); writeJ(F('auto-drawn.json'), done); }
   if (ch) { writeJ(F('drawings.json'), DRAW); log('автомалювання: змінено монет', ch); }
 }
