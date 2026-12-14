@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:45</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -473,7 +473,7 @@ const DR={c:null,items:[],tool:null,a:null,hover:null,prim:null,req:null,T:[],tf
 const DRT=[['','✋','Рух'],['h','—','Горизонталь'],['l','╱','Лінія'],['r','▭','Зона'],['f','Ф','Фібо'],['L','▲','Лонг'],['S','▼','Шорт'],['x','⌫','Гумка'],['clr','🗑','Очистити']];
 const drKey=c=>'lpi_dr_'+c;
 /* позиції, які сервер малює сам (auto), мають час у UTC-секундах (tu) → переводимо в час графіка */
-function drN(a){const off=-new Date().getTimezoneOffset()*60,cv=x=>x!=null?x+off:null;for(const it of a||[])if(it&&it.tu!=null){it.t0=it.tu+off;it.tF=cv(it.tfu);it.tT1=cv(it.ttp1u);it.tC=cv(it.tcu);it.t1=it.st==='closed'||it.st==='expired'?it.tC:it.st==='pending'?cv(it.endu):null}return a||[]}
+function drN(a){const off=-new Date().getTimezoneOffset()*60,cv=x=>x!=null?x+off:null;for(const it of a||[])if(it&&it.tu!=null){it.t0=it.tu+off;it.tF=cv(it.tfu);it.tT1=cv(it.ttp1u);it.tC=cv(it.tcu);it.t1=it.st==='closed'||it.st==='expired'?it.tC:it.st==='open'?Math.max(cv(it.endu)||0,(it.tF||it.t0)+4*3600):cv(it.endu)}return a||[]}
 function drLoad(c){if(DR.c===c)return;DR.c=c;DR.items=drN(lget(drKey(c),[]));DR.a=null;drUpd();drPull(c)}
 /* синхронізація через сервер: останній запис перемагає, окремо для кожної монети */
 const drT=c=>lget('lpi_drt_'+c,0);
@@ -510,7 +510,7 @@ function drPaint(ctx,hr,vr,W){
  const X=x=>x*hr,Y=y=>y*vr,font=s=>`${Math.round(s*vr)}px Inter,system-ui,sans-serif`;
  const placed=[],later=[],rtagL=(...a)=>later.push(()=>rtag(...a));
  /* ярлик, вирівняний правим краєм по xr; якщо накладається на інший — зсувається вниз/вгору */
- const rtag=(txt,xr,y,bg)=>{ctx.font=font(10);const w=ctx.measureText(txt).width+8*hr,h=15*vr;let x=Math.max(0,xr-w),yy=y;
+ const rtag=(txt,xr,y,bg)=>{ctx.font=font(10);const w=ctx.measureText(txt).width+8*hr,h=15*vr;let x=xr-w,yy=y;
   for(let k=0;k<8;k++){const hit=placed.find(q=>x<q.x+q.w&&x+w>q.x&&Math.abs(q.y-yy)<h);if(!hit)break;yy=hit.y+(yy>=hit.y?h+1:-(h+1))}
   placed.push({x,y:yy,w});ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,yy-h/2,w,h,3*hr):ctx.rect(x,yy-h/2,w,h);ctx.fill();ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(txt,x+4*hr,yy)};
  const lab=(txt,x,y,bg,fg)=>{ctx.font=font(11);const w=ctx.measureText(txt).width+8*hr,h=16*vr;x=Math.max(0,Math.min(x,W-w-2*hr));ctx.fillStyle=bg;ctx.fillRect(x,y-h/2,w,h);ctx.fillStyle=fg||'#fff';ctx.textBaseline='middle';ctx.fillText(txt,x+4*hr,y)};
@@ -523,7 +523,7 @@ function drPaint(ctx,hr,vr,W){
   if(it.k==='r'){const xb=xOf(it.b.t),ya=yOf(it.a.p),yb=yOf(it.b.p);if([xa,xb,ya,yb].includes(null))continue;ctx.fillStyle='rgba(56,189,248,.15)';ctx.strokeStyle='rgba(56,189,248,.8)';const x0=Math.min(xa,xb),y0=Math.min(ya,yb),w=Math.abs(xb-xa),h=Math.abs(yb-ya);ctx.fillRect(X(x0),Y(y0),X(w),Y(h));ctx.strokeRect(X(x0),Y(y0),X(w),Y(h));continue}
   if(it.k==='f'){const xb=xOf(it.b.t);if(xa==null||xb==null)continue;const x0=Math.min(xa,xb),x1=Math.max(xa,xb,x0+60);for(const f of DRF){const p=it.b.p+(it.a.p-it.b.p)*f,y=yOf(p);if(y==null)continue;ctx.strokeStyle=f===.5||f===.618?'#f2a93b':'rgba(242,169,59,.55)';ctx.beginPath();ctx.moveTo(X(x0),Y(y));ctx.lineTo(X(x1),Y(y));ctx.stroke();ctx.font=font(10);ctx.fillStyle='#f2a93b';ctx.textBaseline='bottom';ctx.fillText(`${f} · ${fpx(p)}`,X(x0)+3*hr,Y(y)-1)}continue}
   if(it.k==='pos'){if(xa==null)continue;const ye=yOf(it.entry),ys=yOf(it.stop),y2=yOf(it.tp2),y1=it.tp1!=null?yOf(it.tp1):null;if([ye,ys,y2].includes(null))continue;
-   const nT=DR.T.length,xb=it.t1?xOf(it.t1):it.st==='open'&&nT?xOf(DR.T[nT-1]+DR.tf):null,x1=Math.max(xb??(xa+DR.bars*CH.timeScale().options().barSpacing),xa+12);
+   const xb=xOf(it.t1||it.t0+POSW),x1=Math.max(xb??xa+12,xa+12);
    const L=it.side==='L',done=it.st==='closed',exp=it.st==='expired',live=!done&&!exp,sel=DR.sel===it,filled=!it.ghost&&(it.st?it.st==='open'||done:posFilled(it));
    const top=Math.min(ye,ys,y2),bot=Math.max(ye,ys,y2),XA=X(xa),XW=X(x1-xa);
    /* заливка: жива — помірна (темніша, коли вхід узявся); закрита/прострочена — лише контур, щоб не закривати свічки */
@@ -533,7 +533,7 @@ function drPaint(ctx,hr,vr,W){
    ctx.lineWidth=1*hr;ctx.strokeStyle=live||sel?'rgba(230,237,243,.85)':'rgba(230,237,243,.3)';ctx.beginPath();ctx.moveTo(XA,Y(ye));ctx.lineTo(X(x1),Y(ye));ctx.stroke();
    if(y1!=null&&(live||sel)){ctx.strokeStyle='rgba(46,194,126,.8)';ctx.setLineDash([4*hr,3*hr]);ctx.beginPath();ctx.moveTo(XA,Y(y1));ctx.lineTo(X(x1),Y(y1));ctx.stroke();ctx.setLineDash([])}
    /* ярлики — короткі, притиснуті до правого краю видимої частини зони (не їздять по графіку) */
-   const xr=Math.min(X(x1),W-2*hr);
+   const xr=X(x1);
    if((live||sel)&&xr>XA+20*hr){const n2=v=>fpx(v);
     rtagL(`${L?'▲':'▼'} ${it.c||DR.c}${it.lbl&&/оцінка (\d+)/.test(it.lbl)?' · '+it.lbl.match(/оцінка (\d+)/)[1]:''} ${n2(it.entry)}`,xr,Y(ye),exp?'#444c56':L?'#1f5c41':'#6b2a2a');
     rtagL('SL '+n2(it.stop),xr,Y(ys),'rgba(107,42,42,.95)');
@@ -545,11 +545,13 @@ function drPaint(ctx,hr,vr,W){
     if(done&&it.tC&&it.exit!=null){const g=it.R>0.05,b=it.R<-0.05,col=g?'#2ea043':b?'#da3633':'#8b949e';dot(it.tC,it.exit,col);const x=xOf(it.tC),y=yOf(it.exit);if(x!=null&&y!=null&&X(x)>40*hr&&X(x)<W)rtagL(`${it.R>0?'+':''}${String(it.R).replace('.',',')}R`,X(x)-6*hr,Y(y)+(L?1:-1)*0,col)}}}
  }ctx.globalAlpha=1;for(const f of later)f()}
 DR.bars=30;
+/* позиція без часу кінця (намальована вручну) — фіксована ширина 7,5 год, як інструмент позиції в TradingView: не тягнеться за графіком */
+const POSW=30*900;
 /* час графіка (уже в київському) → «ДД.ММ ГГ:ХХ» */
 const fhm=t=>{const d=new Date(t*1000);return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
 function drMake(tool,a,b){if(!a||!b)return null;
  if(tool==='l'||tool==='r'||tool==='f')return{k:tool,a,b};
- if(tool==='L'||tool==='S'){let side=tool;const e=a.p,s=b.p;if(side==='L'&&s>=e)side='S';else if(side==='S'&&s<=e)side='L';const R=Math.abs(e-s),D=side==='L'?1:-1;return{k:'pos',side,t0:a.t,entry:e,stop:s,tp1:e+D*1.5*R,tp2:e+D*3*R,c:DR.c,lbl:'вручну'}}
+ if(tool==='L'||tool==='S'){let side=tool;const e=a.p,s=b.p;if(side==='L'&&s>=e)side='S';else if(side==='S'&&s<=e)side='L';const R=Math.abs(e-s),D=side==='L'?1:-1;return{k:'pos',side,t0:a.t,t1:a.t+POSW,entry:e,stop:s,tp1:e+D*1.5*R,tp2:e+D*3*R,c:DR.c,lbl:'вручну'}}
  return null}
 function drHit(pt,point){let best=-1,bd=12;DR.items.forEach((it,i)=>{let d=1e9;
   if(it.k==='h'){const y=yOf(it.p);if(y!=null)d=Math.abs(y-point.y)}
