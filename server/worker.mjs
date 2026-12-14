@@ -4,13 +4,16 @@
 // 2) Раз на 5 хв запускає scripts/analysis.mjs (пошук сетапів) зі стінами як чинником.
 // 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
 // 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
-// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /icebergs, /vapid, /subscribe, /test-push.
+// 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
+// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { startIcebergs } from './iceberg.mjs';
+import { startScenarios } from './scenario.mjs';
+import { startEtfFunds } from './etf-funds.mjs';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
 
@@ -82,7 +85,10 @@ async function scanCoin(c) {
   for (const k of Object.keys(st)) if (!seen.has(k)) delete st[k]; // зникла або пішла за ±5%
   const walls = Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) }))
     .sort((a, b) => b.u - a.u).slice(0, 30);
-  WALLS.coins[c] = { mid: +mid.toPrecision(7), bs, med: Math.round(med), venues: ok.map(o => o.k), walls };
+  // частка бідів у стакані ±1% (середнє по майданчиках; якщо стакан біржі вужчий — у симетричному вікні, яке він покриває) — для індексу й сценаріїв
+  let shSum = 0, shN = 0;
+  for (const o of ok) { const m = (o.b[0][0] + o.a[0][0]) / 2, cov = Math.min(0.01, 1 - o.b[o.b.length - 1][0] / m, o.a[o.a.length - 1][0] / m - 1); if (!(cov > 0)) continue; let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - cov)) break; B += q; } for (const [p, q] of o.a) { if (p > m * (1 + cov)) break; A += q; } if (B + A > 0) { shSum += B / (B + A); shN++; } }
+  WALLS.coins[c] = { mid: +mid.toPrecision(7), bs, med: Math.round(med), venues: ok.map(o => o.k), walls, sh1: shN ? +(shSum / shN).toFixed(4) : null, t: now };
   // історія для бектесту (файл на день UTC)
   try { fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: WALLS.coins[c].mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]) }) + '\n'); } catch {}
 }
@@ -203,6 +209,8 @@ http.createServer(async (req, res) => {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
+    if (u === '/etf-funds') { if (!ETFF) return send(res, 503, { ok: false }); const a = new URL(req.url, 'http://x').searchParams.get('a') || 'bitcoin'; return send(res, 200, ETFF.get(a)); }
     if (u === '/icebergs') { if (!ICE) return send(res, 503, { ok: false, err: 'детектор айсбергів не працює' }); const q = new URL(req.url, 'http://x').searchParams; const c = (q.get('c') || '').toUpperCase(); if (q.get('near')) return send(res, 200, { status: ICE.status(), near: ICE.near() }); return send(res, 200, c ? ICE.get(c) : { status: ICE.status(), last24h: ICE.summary() }); }
     if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: keyOk(req) });
     if (u === '/claim' && req.method === 'POST') {
@@ -235,5 +243,8 @@ http.createServer(async (req, res) => {
 log('старт', LIST.length, 'монет');
 let ICE = null;
 try { ICE = startIcebergs({ LIST, DIR, F, log, readJ, writeJ }); } catch (e) { log('айсберги не стартували', e.message); }
+let SCN = null, ETFF = null;
+try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } catch (e) { log('сценарії не стартували', e.message); }
+try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { log('ETF по фондах не стартували', e.message); }
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни
