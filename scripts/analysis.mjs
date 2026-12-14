@@ -203,19 +203,19 @@ async function main() {
   }
   cand.sort((a, b) => b.score - a.score);
   // самонавчання: прогноз моделі (кандидат у тіні або активна) для кожного кандидата
-  const LM = state.learn && (state.learn.active || state.learn.cand);
-  for (const x of cand) if (LM) { x.lp = pred(LM, x); x.lpV = LM.v; }
+  const LA = state.learn && state.learn.active, LC = state.learn && state.learn.cand;
+  for (const x of cand) { if (LA) { x.lpA = pred(LA, x); x.lpAV = LA.v; } if (LC) { x.lpC = pred(LC, x); x.lpCV = LC.v; } }
   const room = Math.max(0, Math.min(CFG.maxPerRun, CFG.maxDay - todayN));
   const ACT = state.learn && state.learn.active;
   const picked = ACT
-    ? cand.filter(x => x.lp >= ACT.thr).sort((a, b) => b.lp - a.lp).slice(0, room).map(x => (x.why.push(`обрано моделлю самонавчання v${ACT.v}: прогноз ${x.lp > 0 ? '+' : ''}${x.lp}R (поріг ${ACT.thr}R)`), x))
+    ? cand.filter(x => x.lpA >= ACT.thr).sort((a, b) => b.lpA - a.lpA).slice(0, room).map(x => (x.why.push(`обрано моделлю самонавчання v${ACT.v}: прогноз ${x.lpA > 0 ? '+' : ''}${x.lpA}R (поріг ${ACT.thr}R)`), x))
     : cand.filter(x => x.score >= CFG.minScore).slice(0, room);
   for (const p of picked) state.setups.push(p);
   // тіньовий журнал (з 13.12.2026): усі інші кандидати з оцінкою ≥ 40 — без сповіщень і без денного ліміту,
   // щоб через 2 тижні порівняти результат за діапазонами оцінки (40–49 / 50–64 / 65+)
   let shAdded = 0;
   for (const x of cand) {
-    if (picked.includes(x) || (x.score < CFG.shadowMin && !(LM && x.lp >= LM.thr))) continue;
+    if (picked.includes(x) || (x.score < CFG.shadowMin && !(LA && x.lpA >= LA.thr) && !(LC && x.lpC >= LC.thr))) continue;
     if (state.shadow.some(s => s.c === x.c && (s.st === 'pending' || s.st === 'open' || NOW - s.t < 4 * H))) continue;
     state.shadow.push({ ...x, id: 'S-' + x.id, shadow: true }); shAdded++;
   }
