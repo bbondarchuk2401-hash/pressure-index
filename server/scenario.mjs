@@ -8,7 +8,8 @@
 //    беремо коридор з ПОПЕРЕДНЬОГО прогону, щоб стіни після пробою не підмінили рівень;
 //  - тригер: перша закрита 15m свічка Binance Perp після того прогону з закриттям за рівнем; вхід = це закриття;
 //  - стоп: назад за рівень на 0,5% (шорт: рівень × 1,005), але не ближче 1% від входу; > 3% — угоди немає (записується як «стоп > 3%»);
-//  - ціль: наступна сильна стіна (×5) за рівнем, інакше дзеркальна ширина коридору; ціль ближча за стоп — угоди немає («ціль < стопу»);
+//  - ціль: перша сильна стіна (×5) за рівнем, до якої від входу не ближче, ніж до стопу; якщо такої немає — дзеркальна ширина коридору;
+//    якщо й вона ближча за стоп — угоди немає («ціль < стопу»). (Уточнено 14.12 ≈ 18:05, до першої угоди: найближча стіна часто впритул.)
 //  - вихід: стоп / ціль / 6 год (за закриттям); у свічці, де досягнуто і стоп, і ціль, — стоп; комісія 0,1% ціни входу за угоду;
 //  - одна відкрита угода на монету й напрям; той самий рівень повторно — не раніше ніж через 2 год.
 // Індекс тиску рахується тут як на сторінці, але без ліквідацій (на сервері немає їхнього потоку): стакан 30, дельта спот 12,5,
@@ -50,8 +51,8 @@ export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep })
     const inB = x => d(x) >= 0.005 && d(x) <= 0.03;
     const Sb = str.filter(x => x.s === 'b' && x.p < px && inB(x)).sort((a, b) => b.u - a.u)[0], Ra = str.filter(x => x.s === 'a' && x.p > px && inB(x)).sort((a, b) => b.u - a.u)[0];
     if (!Sb && !Ra) return null;
-    const S2 = Sb ? str.filter(x => x.s === 'b' && x.p < Sb.p).sort((a, b) => b.p - a.p)[0] : null, R2 = Ra ? str.filter(x => x.s === 'a' && x.p > Ra.p).sort((a, b) => a.p - b.p)[0] : null;
-    return { t: w.t || Date.now(), px, S: Sb ? { p: Sb.p, u: Sb.u, r: Sb.r } : null, R: Ra ? { p: Ra.p, u: Ra.u, r: Ra.r } : null, S2: S2 ? S2.p : null, R2: R2 ? R2.p : null };
+    const Sx = Sb ? str.filter(x => x.s === 'b' && x.p < Sb.p).map(x => x.p).sort((a, b) => b - a) : [], Rx = Ra ? str.filter(x => x.s === 'a' && x.p > Ra.p).map(x => x.p).sort((a, b) => a - b) : [];
+    return { t: w.t || Date.now(), px, S: Sb ? { p: Sb.p, u: Sb.u, r: Sb.r } : null, R: Ra ? { p: Ra.p, u: Ra.u, r: Ra.r } : null, Sx, Rx };
   }
 
   function track(tr, kl) {
@@ -83,8 +84,8 @@ export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep })
           for (const k of kl) {
             const t = +k[0] + Q, cl = +k[4]; if (t <= prev.t) continue;
             let side = null, lvl = null, nxt = null;
-            if (prev.S && cl < prev.S.p) { side = 'short'; lvl = prev.S; nxt = prev.S2 ?? (prev.R ? prev.S.p - (prev.R.p - prev.S.p) : null); }
-            else if (prev.R && cl > prev.R.p) { side = 'long'; lvl = prev.R; nxt = prev.R2 ?? (prev.S ? prev.R.p + (prev.R.p - prev.S.p) : null); }
+            if (prev.S && cl < prev.S.p) { side = 'short'; lvl = prev.S; }
+            else if (prev.R && cl > prev.R.p) { side = 'long'; lvl = prev.R; }
             if (!side) continue;
             const key = c + side + lvl.p;
             if (S.open.some(x => x.c === c && x.side === side) || (S.lastLvl[key] && t - S.lastLvl[key] < 2 * H)) break;
@@ -92,6 +93,7 @@ export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep })
             const L = side === 'long', x = await ctx(c);
             const met = L ? x.sdir > 0 && x.idx >= 55 : x.sdir < 0 && x.sh1 != null && x.sh1 <= 0.35;
             let stop = L ? Math.min(lvl.p * 0.995, cl * 0.99) : Math.max(lvl.p * 1.005, cl * 1.01);
+            { const sd = Math.abs(cl - stop), xs = (L ? prev.Rx : prev.Sx) || [], far = xs.find(p => (L ? p - cl : cl - p) >= sd), mir = prev.S && prev.R ? (L ? prev.R.p + (prev.R.p - prev.S.p) : prev.S.p - (prev.R.p - prev.S.p)) : null; nxt = far ?? mir; }
             const dist = Math.abs(stop - cl) / cl;
             const rec = { id: c + '-' + t, c, side, t, lvl: lvl.p, lvlU: lvl.u, lvlR: lvl.r, entry: cl, stop, stop0: stop, tp: nxt, met, ctx: x, corr: { S: prev.S && prev.S.p, R: prev.R && prev.R.p } };
             const tgtD = nxt == null ? 0 : (L ? nxt - cl : cl - nxt), stpD = Math.abs(cl - stop);
