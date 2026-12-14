@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 15:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 16:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -542,7 +542,9 @@ function drPaint(ctx,hr,vr,W){
   if(it.k==='r'){const xb=xOf(it.b.t),ya=yOf(it.a.p),yb=yOf(it.b.p);if([xa,xb,ya,yb].includes(null))continue;ctx.fillStyle='rgba(56,189,248,.15)';ctx.strokeStyle='rgba(56,189,248,.8)';const x0=Math.min(xa,xb),y0=Math.min(ya,yb),w=Math.abs(xb-xa),h=Math.abs(yb-ya);ctx.fillRect(X(x0),Y(y0),X(w),Y(h));ctx.strokeRect(X(x0),Y(y0),X(w),Y(h));continue}
   if(it.k==='f'){const xb=xOf(it.b.t);if(xa==null||xb==null)continue;const x0=Math.min(xa,xb),x1=Math.max(xa,xb,x0+60);for(const f of DRF){const p=it.b.p+(it.a.p-it.b.p)*f,y=yOf(p);if(y==null)continue;ctx.strokeStyle=f===.5||f===.618?'#f2a93b':'rgba(242,169,59,.55)';ctx.beginPath();ctx.moveTo(X(x0),Y(y));ctx.lineTo(X(x1),Y(y));ctx.stroke();ctx.font=font(10);ctx.fillStyle='#f2a93b';ctx.textBaseline='bottom';ctx.fillText(`${f} · ${fpx(p)}`,X(x0)+3*hr,Y(y)-1)}continue}
   if(it.k==='pos'){if(xa==null)continue;const ye=yOf(it.entry),ys=yOf(it.stop),y2=yOf(it.tp2),y1=it.tp1!=null?yOf(it.tp1):null;if([ye,ys,y2].includes(null))continue;
-   const xb=xOf(it.t1||it.t0+POSW),x1=Math.max(xb??xa+12,xa+12);
+   /* відкрита угода (з «Аналізу») тягнеться до поточної свічки, поки діє — але не далі за вхід + 24 год (CFG.tradeH); 14.12: раніше обривалась на вході + 4 год */
+   let te=it.t1||it.t0+POSW;if(it.st==='open'&&DR.T&&DR.T.length){const now=DR.T[DR.T.length-1]+DR.tf;te=Math.min((it.tF||it.t0)+24*3600,Math.max(te,now))}
+   const xb=xOf(te),x1=Math.max(xb??xa+12,xa+12);
    const L=it.side==='L',done=it.st==='closed',exp=it.st==='expired',live=!done&&!exp,sel=DR.sel===it,filled=!it.ghost&&(it.st?it.st==='open'||done:posFilled(it));
    const top=Math.min(ye,ys,y2),bot=Math.max(ye,ys,y2),XA=X(xa),XW=X(x1-xa);
    /* заливка: жива — помірна (темніша, коли вхід узявся); закрита/прострочена — лише контур, щоб не закривати свічки */
