@@ -21,7 +21,7 @@ export function startEtfFunds({ F, log, readJ, writeJ, J, sleep }) {
   (async () => { await sleep(20e3); for (;;) { await run(); await sleep(30 * 60e3); } })();
   return {
     get(asset) {
-      const days = Object.keys(D.days).sort().filter(d => Object.values(D.days[d]).some(x => x.a === asset));
+      const days = Object.keys(D.days).sort().filter(d => Object.values(D.days[d]).some(x => x.a === asset && x.f)); // дні, де всі фонди 0, — ще не заповнені DefiLlama
       const last5 = days.slice(-5), prev5 = days.slice(-10, -5), sum = ds => { const m = {}; for (const d of ds) for (const [t, x] of Object.entries(D.days[d])) if (x.a === asset) { m[t] = m[t] || { t, i: x.i, v: 0 }; m[t].v += x.f; } return Object.values(m).sort((a, b) => b.v - a.v); };
       return { t: D.t, asset, nDays: days.length, from: days[0] || null, week: { days: last5, funds: sum(last5) }, prevWeek: { days: prev5, funds: sum(prev5) }, daily: days.slice(-20).map(d => ({ d, f: Object.fromEntries(Object.entries(D.days[d]).filter(([, x]) => x.a === asset).map(([t, x]) => [t, x.f])) })) };
     },

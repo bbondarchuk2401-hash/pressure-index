@@ -3,11 +3,12 @@
 // якщо спот у мінусі і біди ±1% ≤ 35%; лонг при закритті вище стелі, якщо спот у плюсі і індекс ≥ 55. У коридорі — поза ринком.
 // Записуємо ВСІ пробої коридору з позначкою «умови виконані / ні» — так видно, чи їхні фільтри щось додають.
 // Правила (зафіксовані до запуску, 14.12.2026 ≈ 17:45 Київ):
-//  - коридор: опора = найближча стіна бідів нижче ціни, стеля = найближча стіна асків вище (стіни сервера ±5%, від ×3 і стоїть ≥ 10 хв);
+//  - коридор (уточнено 14.12 ≈ 17:55, до першої угоди): опора = найсильніша стіна бідів на 0,5–3% нижче ціни, стеля = найсильніша стіна
+//    асків на 0,5–3% вище (стіни сервера, від ×5 і стоїть ≥ 10 хв). Перша версія брала найближчі стіни від ×3 — коридор BTC вийшов 0,3%;
 //    беремо коридор з ПОПЕРЕДНЬОГО прогону, щоб стіни після пробою не підмінили рівень;
 //  - тригер: перша закрита 15m свічка Binance Perp після того прогону з закриттям за рівнем; вхід = це закриття;
 //  - стоп: назад за рівень на 0,5% (шорт: рівень × 1,005), але не ближче 1% від входу; > 3% — угоди немає (записується як «стоп > 3%»);
-//  - ціль: наступна сильна стіна за рівнем, інакше дзеркальна ширина коридору;
+//  - ціль: наступна сильна стіна (×5) за рівнем, інакше дзеркальна ширина коридору; ціль ближча за стоп — угоди немає («ціль < стопу»);
 //  - вихід: стоп / ціль / 6 год (за закриттям); у свічці, де досягнуто і стоп, і ціль, — стоп; комісія 0,1% ціни входу за угоду;
 //  - одна відкрита угода на монету й напрям; той самий рівень повторно — не раніше ніж через 2 год.
 // Індекс тиску рахується тут як на сторінці, але без ліквідацій (на сервері немає їхнього потоку): стакан 30, дельта спот 12,5,
@@ -18,6 +19,7 @@ const H = 3600e3, Q = 15 * 60e3;
 
 export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }) {
   const S = readJ(F('scenarios.json'), { corr: {}, open: [], closed: [], lastLvl: {}, started: Date.now() });
+  if (S.v !== 2) { S.corr = {}; S.v = 2; S.started = Date.now(); } // v2 = коридор 0,5–3%, стіни ×5, ціль ≥ стоп
   const save = () => writeJ(F('scenarios.json'), S);
   let FUND = {}, fundT = 0;
 
@@ -44,10 +46,12 @@ export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep })
 
   function corridor(c) {
     const w = WALLS.coins[c]; if (!w || !w.walls) return null;
-    const px = w.mid, str = w.walls.filter(x => x.r >= 3 && x.age >= 10);
-    const bs = str.filter(x => x.s === 'b' && x.p < px).sort((a, b) => b.p - a.p), as = str.filter(x => x.s === 'a' && x.p > px).sort((a, b) => a.p - b.p);
-    if (!bs[0] && !as[0]) return null;
-    return { t: w.t || Date.now(), px, S: bs[0] ? { p: bs[0].p, u: bs[0].u, r: bs[0].r } : null, R: as[0] ? { p: as[0].p, u: as[0].u, r: as[0].r } : null, S2: bs[1] ? bs[1].p : null, R2: as[1] ? as[1].p : null };
+    const px = w.mid, str = w.walls.filter(x => x.r >= 5 && x.age >= 10), d = x => Math.abs(x.p / px - 1);
+    const inB = x => d(x) >= 0.005 && d(x) <= 0.03;
+    const Sb = str.filter(x => x.s === 'b' && x.p < px && inB(x)).sort((a, b) => b.u - a.u)[0], Ra = str.filter(x => x.s === 'a' && x.p > px && inB(x)).sort((a, b) => b.u - a.u)[0];
+    if (!Sb && !Ra) return null;
+    const S2 = Sb ? str.filter(x => x.s === 'b' && x.p < Sb.p).sort((a, b) => b.p - a.p)[0] : null, R2 = Ra ? str.filter(x => x.s === 'a' && x.p > Ra.p).sort((a, b) => a.p - b.p)[0] : null;
+    return { t: w.t || Date.now(), px, S: Sb ? { p: Sb.p, u: Sb.u, r: Sb.r } : null, R: Ra ? { p: Ra.p, u: Ra.u, r: Ra.r } : null, S2: S2 ? S2.p : null, R2: R2 ? R2.p : null };
   }
 
   function track(tr, kl) {
@@ -90,7 +94,8 @@ export function startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep })
             let stop = L ? Math.min(lvl.p * 0.995, cl * 0.99) : Math.max(lvl.p * 1.005, cl * 1.01);
             const dist = Math.abs(stop - cl) / cl;
             const rec = { id: c + '-' + t, c, side, t, lvl: lvl.p, lvlU: lvl.u, lvlR: lvl.r, entry: cl, stop, stop0: stop, tp: nxt, met, ctx: x, corr: { S: prev.S && prev.S.p, R: prev.R && prev.R.p } };
-            if (dist > 0.03 || nxt == null || (L ? nxt <= cl : nxt >= cl)) { rec.why = dist > 0.03 ? 'стоп > 3%' : 'нема цілі'; rec.skip = 1; rec.tc = t; S.closed.push(rec); log('сценарій без угоди', c, side, rec.why); }
+            const tgtD = nxt == null ? 0 : (L ? nxt - cl : cl - nxt), stpD = Math.abs(cl - stop);
+            if (dist > 0.03 || nxt == null || tgtD <= 0 || tgtD < stpD) { rec.why = dist > 0.03 ? 'стоп > 3%' : nxt == null || tgtD <= 0 ? 'нема цілі' : 'ціль < стопу'; rec.skip = 1; rec.tc = t; S.closed.push(rec); log('сценарій без угоди', c, side, rec.why); }
             else { S.open.push(rec); log('сценарій', c, side, 'від', lvl.p, met ? 'умови ✓' : 'умови ✗'); if (track(rec, kl.filter(k => +k[0] >= t))) { S.open = S.open.filter(y => y !== rec); S.closed.push(rec); } }
             break;
           }
