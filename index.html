@@ -8,6 +8,14 @@
 :root{color-scheme:dark;--bg:#0c1016;--card:#141a23;--ln:#222b37;--ink:#e6edf3;--mut:#8592a3;--g:#2ec27e;--r:#e5534b;--a:#f2a93b;--v:#a78bfa}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+/* ===== підгонка під пристрій (14.12.2026): нічого не має виходити за ширину екрана ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img,video,iframe{max-width:100%}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.card{max-width:100%}
+.cmp th,.cmp td{padding-left:3px!important;padding-right:3px!important;font-size:12px!important}
+.fitx{max-width:100%!important;overflow-wrap:anywhere;flex-wrap:wrap}
+@media (max-width:380px){body{font-size:13px}.wrap{padding-left:10px!important;padding-right:10px!important}.card{padding:11px}}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden;position:fixed;inset:0;display:flex;flex-direction:column}
 #scr{flex:1 1 auto;overflow-y:auto;overflow-x:clip;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -31,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:05</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -127,7 +135,7 @@ header h1{font-size:20px;margin:0}
 .tf{display:flex;gap:4px}.tf button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px;min-height:32px}.tf button.on{background:#232c3a;color:var(--ink)}
 #ch{height:max(360px,calc(100vh - 330px));margin-top:6px}
 #wl{accent-color:var(--g)}
-#bal{margin:4px 0 8px;font-size:12px}#bal .br{display:grid;grid-template-columns:96px 1fr 92px;gap:8px;align-items:center;padding:3px 0}#bal .sb{position:relative;height:16px;border-radius:4px;background:var(--r);overflow:hidden}#bal .sb i{position:absolute;left:0;top:0;bottom:0;background:var(--g)}#bal .sb em{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:16px}#bal .vr{text-align:end;font-weight:600}#bal .hd{color:var(--mut);margin-top:6px}#bal .vn .sb{height:10px}#bal .vn .sb em{display:none}#bal .vn{color:var(--mut)}
+#bal{margin:4px 0 8px;font-size:12px}#bal .br{display:grid;grid-template-columns:96px minmax(0,1fr) 92px;gap:8px;align-items:center;padding:3px 0}#bal .sb{position:relative;height:16px;border-radius:4px;background:var(--r);overflow:hidden}#bal .sb i{position:absolute;left:0;top:0;bottom:0;background:var(--g)}#bal .sb em{position:absolute;inset:0;display:flex;justify-content:space-between;padding:0 5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:16px}#bal .vr{text-align:end;font-weight:600}#bal .hd{color:var(--mut);margin-top:6px}#bal .vn .sb{height:10px}#bal .vn .sb em{display:none}#bal .vn{color:var(--mut)}
 </style>
 <section class="card" id="chs"><h2>Графік · <span id="cht" style="color:var(--ink)"></span><span class="tf" id="tfs"></span><label class="sm" style="margin-inline-start:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="wl" checked> стіни</label><label class="sm" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fl" checked> далекі полки</label></h2>
 <div id="dtb" class="dtb"></div><div id="dsy" class="sm mut" style="margin:-4px 0 6px"></div>
@@ -171,7 +179,7 @@ header h1{font-size:20px;margin:0}
 .trl>div[data-i]{padding:10px 4px;border-top:1px solid var(--ln);cursor:pointer}.trl>div[data-i]:first-child{border-top:0}.trl>div.sel{background:#1c2230;border-radius:8px}
 .tr1,.tr2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tr1 .nm{font-weight:700;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr1 .rk{color:var(--mut);width:22px;flex:none}.tr2{font-size:12px;color:var(--mut);margin:4px 0 0 30px;gap:4px 12px}.tr2 b{color:var(--ink);font-weight:600}
 .det{background:#10151c;border-radius:8px;padding:10px;margin:6px 0 4px}.pc{padding:8px 0;border-top:1px solid var(--ln);font-size:13px}.pc:first-of-type{border-top:0}.pc .tr2{margin-left:0}
-#tvs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#tvs>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}#tvs .ar{font-size:44px;line-height:1;font-weight:700}#tvs b{display:block;font-size:20px}#tvs .vd{grid-column:1/-1;background:none;border:0;padding:0 2px;display:block}
+#tvs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}#tvs>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}#tvs .ar{font-size:44px;line-height:1;font-weight:700}#tvs b{display:block;font-size:20px}#tvs .vd{grid-column:1/-1;background:none;border:0;padding:0 2px;display:block}
 .mv{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--ln);font-size:13px;flex-wrap:wrap}.mv:first-child{border-top:0}
 </style>
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Топ-30 трейдерів Hyperliquid <span id="trs" class="mut sm" style="font-weight:400"></span></h2>
@@ -188,7 +196,7 @@ header h1{font-size:20px;margin:0}
 <style>
 #mvf{display:flex;gap:4px;margin:0 0 8px;flex-wrap:wrap}
 #mvc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}#mvcs{font:inherit;color:var(--ink);background:#1c2230;border:1px solid var(--ln);border-radius:8px;padding:6px 8px;min-height:36px;margin-inline-start:4px}#mvh{display:flex;gap:4px}#mvh button{padding:7px 10px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#mvh button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
-#mvsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}#mvsum:empty{display:none}#mvsum>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:12px}#mvsum b{font-size:15px}#mvf button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#mvf button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
+#mvsum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}#mvsum:empty{display:none}#mvsum>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:12px}#mvsum b{font-size:15px}#mvf button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#mvf button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
 .mv .tg{font-size:11px;padding:1px 6px;border-radius:5px;background:#2a3442;color:var(--mut)}
 </style>
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Ходи великих гравців <span id="mst" class="mut sm" style="font-weight:400"></span></h2>
@@ -924,5 +932,41 @@ st.hist[st.coin]=lget('lpi_h_'+st.coin,[]);drawH();
 tick(true);setInterval(tick,15000);show(location.hash.slice(1));
 setTimeout(radar,4000);setInterval(radar,180000);
 }
+</script>
+<script>
+/* ===== підгонка під пристрій (14.12.2026) =====
+   Після кожної зміни сторінки, повороту чи зміни розміру шукає те, що вилазить за ширину екрана, і виправляє:
+   таблиці → у прокручуваний контейнер + компактний режим; інші блоки → max-width:100% і перенос; якщо й так не вміщається — прокрутка вбік
+   у самому блоці, а не обрізання. Графіки (Lightweight Charts) не чіпає — вони самі підлаштовуються (autoSize).
+   Що виправлено — window.__fit (для перевірки). */
+(function(){
+ const root=document.getElementById('scr');if(!root)return;
+ const log=window.__fit=[];let busy=false,tm=0;
+ const skip=el=>el.closest('.tv-lightweight-charts,canvas,#chips,#nav');
+ const name=el=>(el.id?'#'+el.id:el.tagName.toLowerCase())+(el.className&&typeof el.className==='string'?'.'+el.className.trim().split(/\s+/).join('.'):'');
+ function fit(){busy=true;try{pass();pass()}catch(e){}setTimeout(()=>{busy=false},0)}
+ function pass(){
+  const lim=root.getBoundingClientRect().right+1;
+  for(const t of root.querySelectorAll('table')){if(skip(t)||!t.offsetParent)continue;
+   let sc=t.closest('.scroll');if(!sc){sc=document.createElement('div');sc.className='scroll';t.parentNode.insertBefore(sc,t);sc.appendChild(t);log.push('обгорнуто '+name(t))}
+   if(sc.scrollWidth>sc.clientWidth+1&&!t.classList.contains('cmp')){t.classList.add('cmp');log.push('компактно '+name(t))}}
+  const all=root.querySelectorAll('.wrap *');
+  for(const el of all){if(!el.offsetParent||skip(el)||el.closest('.scroll'))continue;
+   const r=el.getBoundingClientRect();if(r.width===0)continue;
+   // вилазить сам блок або його власний текст (а не текст вкладених блоків — ті виправляються окремо)
+   const ownTxt=[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
+   const boxOut=r.right>lim,txtOut=ownTxt&&el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX==='visible'&&r.left+el.scrollWidth>lim;
+   if(!boxOut&&!txtOut)continue;
+   const p=el.parentElement;if(p&&p!==root&&!p.classList.contains('wrap')&&!p.closest('.scroll')&&p.getBoundingClientRect().right>lim)continue; // виправляємо найвищий блок, що вилазить
+   if(!el.classList.contains('fitx')){el.classList.add('fitx');log.push('перенос '+name(el))}
+   else if(el.style.overflowX!=='auto'){el.style.overflowX='auto';log.push('прокрутка '+name(el))}}
+  if(log.length>200)log.splice(0,log.length-200);
+ }
+ const later=()=>{if(busy)return;clearTimeout(tm);tm=setTimeout(()=>requestAnimationFrame(fit),250)};
+ new MutationObserver(later).observe(root,{childList:true,subtree:true,characterData:true});
+ addEventListener('resize',later);addEventListener('orientationchange',later);addEventListener('hashchange',later);
+ window.visualViewport&&visualViewport.addEventListener('resize',later);
+ later();window.fitNow=fit;
+})();
 </script>
 </body></html>
