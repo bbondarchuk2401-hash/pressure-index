@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:50</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 12:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -294,9 +294,11 @@ function perpStream(c){if(PS.c===c)return;if(PS.w){PS.w.onclose=null;PS.w.close(
 function pDelta(){const cut=Math.floor(Date.now()/60e3)-59;let v=0,b=0;for(const[k,x]of PS.m){if(k<cut)PS.m.delete(k);else{v+=x.v;b+=x.b}}if(!v)throw new Error('збираю угоди…');return{d:2*b-v,sh:b/v,min:Math.min(60,Math.ceil((Date.now()-PS.t0)/60e3))}}
 /* Binance Perp: знімок через WS API + потік змін (REST біржа сторінці не віддає) */
 const PB={c:null,w:null,bk:null,buf:[],last:0,prev:null,state:''};
-function perpBook(c){if(PB.c===c)return;if(PB.w){PB.w.onclose=null;PB.w.close()}Object.assign(PB,{c,bk:null,buf:[],last:0,prev:null,state:'збираю стакан…'});const s=c.toLowerCase()+'usdt';
- const snap=async()=>{PB.state='знімок стакану…';try{const j=await wsF('depth',{symbol:c+'USDT',limit:1000});if(PB.c!==c)return;const b=new Map(),a=new Map();for(const[p,q]of j.bids)b.set(+p,+q);for(const[p,q]of j.asks)a.set(+p,+q);PB.lo=+j.bids[j.bids.length-1][0];PB.hi=+j.asks[j.asks.length-1][0];PB.bk={b,a};PB.last=j.lastUpdateId;PB.prev=null;const buf=PB.buf;PB.buf=[];for(const d of buf)if(PB.bk)apply(d);PB.state=''}catch(e){PB.state=e.message;PB.buf=[]}};
- const apply=d=>{if(d.u<PB.last)return;if(PB.prev!=null&&d.pu!==PB.prev){PB.bk=null;PB.buf=[d];snap();return}PB.prev=d.u;for(const[p,q]of d.b)+q?PB.bk.b.set(+p,+q):PB.bk.b.delete(+p);for(const[p,q]of d.a)+q?PB.bk.a.set(+p,+q):PB.bk.a.delete(+p)};
+function perpBook(c){if(PB.c===c)return;if(PB.w){PB.w.onclose=null;PB.w.close()}Object.assign(PB,{c,bk:null,buf:[],last:0,prev:null,state:'збираю стакан…',ck:0,rs:0,m0:0});const s=c.toLowerCase()+'usdt';
+ const snap=async()=>{PB.state='знімок стакану…';try{const j=await wsF('depth',{symbol:c+'USDT',limit:1000});if(PB.c!==c)return;const b=new Map(),a=new Map();for(const[p,q]of j.bids)b.set(+p,+q);for(const[p,q]of j.asks)a.set(+p,+q);PB.lo=+j.bids[j.bids.length-1][0];PB.hi=+j.asks[j.asks.length-1][0];PB.m0=(+j.bids[0][0]+ +j.asks[0][0])/2;PB.bk={b,a};PB.last=j.lastUpdateId;PB.prev=null;const buf=PB.buf;PB.buf=[];for(const d of buf)if(PB.bk)apply(d);PB.state=''}catch(e){PB.state=e.message;PB.buf=[]}};
+ const apply=d=>{if(d.u<PB.last)return;if(PB.prev!=null&&d.pu!==PB.prev){PB.bk=null;PB.buf=[d];snap();return}PB.prev=d.u;for(const[p,q]of d.b)+q?PB.bk.b.set(+p,+q):PB.bk.b.delete(+p);for(const[p,q]of d.a)+q?PB.bk.a.set(+p,+q):PB.bk.a.delete(+p);
+  /* знімок має лише 1000 рівнів (BTC — це ±0,27%): коли ціна підходить до краю вікна, беремо новий знімок, інакше один бік стакану зникає */
+  const nw=Date.now();if(nw-PB.ck>5e3){PB.ck=nw;let bb=-Infinity,ba=Infinity;for(const[p,q]of PB.bk.b)if(q>0&&p>bb)bb=p;for(const[p,q]of PB.bk.a)if(q>0&&p<ba)ba=p;if(nw-PB.rs>3e4&&(bb-PB.lo<(PB.m0-PB.lo)*.4||PB.hi-ba<(PB.hi-PB.m0)*.4)){PB.rs=nw;PB.bk=null;PB.buf=[];PB.state='оновлюю знімок…'}}};
  const go=()=>{const w=PB.w=new WebSocket(`wss://fstream.binance.com/public/stream?streams=${s}@depth@500ms`);w.onmessage=e=>{let j;try{j=JSON.parse(e.data)}catch(_){return}const d=j.data;if(!d||PB.c!==c)return;if(!PB.bk){PB.buf.push(d);if(PB.buf.length===1)snap();return}apply(d)};w.onclose=()=>{if(PB.w===w){PB.bk=null;PB.buf=[];setTimeout(()=>PB.c===c&&go(),15000)}}};
  go()}
 function pbArr(){if(!PB.bk)throw new Error(PB.state||'збираю стакан…');const b=[...PB.bk.b].filter(x=>x[1]>0&&x[0]>=PB.lo).sort((x,y)=>y[0]-x[0]),a=[...PB.bk.a].filter(x=>x[1]>0&&x[0]<=PB.hi).sort((x,y)=>x[0]-y[0]);return{b,a}}
