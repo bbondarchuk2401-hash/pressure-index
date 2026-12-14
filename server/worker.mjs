@@ -3,12 +3,14 @@
 //    пам'ятає, скільки кожна стіна стоїть, пише walls.json для аналізу та історію для майбутнього бектесту.
 // 2) Раз на 5 хв запускає scripts/analysis.mjs (пошук сетапів) зі стінами як чинником.
 // 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
-// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /vapid, /subscribe, /test-push.
+// 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
+// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /icebergs, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import { startIcebergs } from './iceberg.mjs';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
 
@@ -198,9 +200,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/icebergs') { if (!ICE) return send(res, 503, { ok: false, err: 'детектор айсбергів не працює' }); const q = new URL(req.url, 'http://x').searchParams; const c = (q.get('c') || '').toUpperCase(); if (q.get('near')) return send(res, 200, { status: ICE.status(), near: ICE.near() }); return send(res, 200, c ? ICE.get(c) : { status: ICE.status(), last24h: ICE.summary() }); }
     if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: keyOk(req) });
     if (u === '/claim' && req.method === 'POST') {
       const b = await readBody(req); const k = b && String(b.key || '');
@@ -230,5 +233,7 @@ http.createServer(async (req, res) => {
 }).listen(+ENV.PORT || 8080, '127.0.0.1', () => log('http', +ENV.PORT || 8080));
 
 log('старт', LIST.length, 'монет');
+let ICE = null;
+try { ICE = startIcebergs({ LIST, DIR, F, log, readJ, writeJ }); } catch (e) { log('айсберги не стартували', e.message); }
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни

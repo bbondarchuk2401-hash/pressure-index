@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 12:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 15:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -148,8 +148,9 @@ header h1{font-size:20px;margin:0}
 <div id="dpl"></div>
 <div class="sm" id="wtx" style="margin-top:8px"></div>
 <div class="sm" id="ftx" style="margin-top:6px"></div>
+<div class="sm" id="itx" style="margin-top:6px"></div>
 <div class="sm" id="dbg" style="margin-top:4px;color:var(--a)"></div>
-<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год.</div>
+<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год. Стрілки «А $…» — айсберги на Binance Perp (сервер, 48 год): зелена під свічкою — продавці били в бід, а він поповнювався й устояв; червона над свічкою — те саме з асками. Це ознака поглинання, не сигнал входу; у картки «Аналізу» не входить, доки не буде бектесту.</div>
 </section>
 </main>
 <main id="v-etf" hidden>
@@ -462,7 +463,7 @@ async function loadChart(c){if($('v-chart').hidden)return;initChart();const j=aw
  CV.setData(l.map(x=>({time:+x[0]/1000+off,value:+x[5],color:+x[4]>=+x[1]?'rgba(46,194,126,.35)':'rgba(229,83,75,.35)'})));
  $('cht').textContent=c+'USDT';
  chLen=l.length;chFirst=nf;if(!same){chKey=k;fitCh();CH.priceScale('right').applyOptions({autoScale:true})}else if(lr)CH.timeScale().setVisibleLogicalRange({from:lr.from-sh,to:lr.to-sh});
- drawWalls()}
+ drawWalls();drawIce();loadIce(c)}
 function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';return}
  const row=(lab,B,A,cls)=>{const t=B+A;if(!t)return`<div class="br ${cls||''}"><span>${lab}</span><span class="mut">нема даних</span><span></span></div>`;const sh=B/t,r=B>=A?B/A:A/B;const v=Math.abs(sh-.5)<.03?'<span class="mut">паритет</span>':`<span style="color:${sh>.5?'var(--g)':'var(--r)'}">${sh>.5?'покупці':'продавці'} ×${r>=10?r.toFixed(0):r.toFixed(1)}</span>`;
   return`<div class="br ${cls||''}"><span>${lab}</span><span class="sb" title="біди $${fq(B)} / аски $${fq(A)}"><i style="width:${sh*100}%"></i><em><span>${(sh*100).toFixed(0)}%</span><span>${(100-sh*100).toFixed(0)}%</span></em></span><span class="vr">${v}</span>${cls?'':`<span></span><span class="mut" style="grid-column:2/4;margin-top:-2px">біди <b class="g">$${fq(B)}</b> · аски <b class="r">$${fq(A)}</b></span>`}</div>`};
@@ -470,6 +471,20 @@ function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';re
 let BALV=false;
 function drawWalls(){try{drawFar()}catch(_){}const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
  for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.55)':'rgba(229,83,75,.55)',lineWidth:w.r>=5?3:w.r>=3?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
+/* ===== айсберги (14.12.2026): сервер ловить на Binance Perp рівні, по яких б'ють агресивні угоди, а заявка знову й знову поповнюється і ціна не проходить.
+   Купівля (зелена стрілка під свічкою) — продавці били в бід, бід встояв; продаж (червона над свічкою) — покупці били в аск, аск встояв.
+   Це ознака поглинання, не доказ справжнього айсберга і не сигнал входу: чинником картки стане лише після бектесту. */
+const ICEB={c:null,ev:[],t:0,err:null,busy:0};let ICEON=lget('lpi_ice',true);
+async function loadIce(c){if(ICEB.busy||(ICEB.c===c&&Date.now()-ICEB.t<30e3))return;ICEB.busy=1;
+ try{const j=await J(SRV+'/icebergs?c='+c);if(c!==st.coin)return;ICEB.c=c;ICEB.ev=j.events||[];ICEB.err=null}catch(e){ICEB.c=c;ICEB.ev=[];ICEB.err=e.message}finally{ICEB.t=Date.now();ICEB.busy=0}drawIce()}
+function drawIce(){const el=$('itx');if(!el)return;const c=st.coin,ok=ICEB.c===c,tf=+st.tf*60,off=-new Date().getTimezoneOffset()*60;
+ if(CS){const M=new Map();if(ICEON&&ok)for(const e of ICEB.ev){const t=Math.floor(e.t0/1000/tf)*tf+off,k=t+e.s;const m=M.get(k)||{t,s:e.s,usd:0,n:0};m.usd+=e.usd;m.n++;M.set(k,m)}
+  const L=DR.T&&DR.T.length?DR.T[0]:0;CS.setMarkers([...M.values()].filter(m=>m.t>=L).sort((x,y)=>x.t-y.t||(x.s<y.s?-1:1)).map(m=>({time:m.t,position:m.s==='buy'?'belowBar':'aboveBar',shape:m.s==='buy'?'arrowUp':'arrowDown',color:m.s==='buy'?'#2ec27e':'#e5534b',text:'А $'+fq(m.usd)})))}
+ const last=ok?ICEB.ev.slice(-5).reverse():[];
+ el.innerHTML=`<label style="display:inline-flex;gap:6px;align-items:center;margin-inline-end:8px"><input type="checkbox" id="ion"${ICEON?' checked':''}> <b>Айсберги</b></label>`+
+  (!ICEON?'<span class="mut">вимкнено</span>':!ok?'<span class="mut">завантаження…</span>':ICEB.err?`<span class="mut">сервер не відповів: ${esc(ICEB.err)}</span>`:!last.length?'<span class="mut">за 48 год по цій монеті не було (Binance Perp)</span>':
+  last.map(e=>`<span class="${e.s==='buy'?'g':'r'}">${new Date(e.t0).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} ${e.s==='buy'?'купівля':'продаж'} ${fpx(e.p)} · $${fq(e.usd)}${e.n>1?' ×'+e.n:''} · бал ${e.score}</span>`).join(' · '));
+ $('ion').onchange=ev=>{ICEON=ev.target.checked;lset('lpi_ice',ICEON);drawIce()}}
 /* ===== малювання на графіку (13.12.2026): лінії, зони, Фібо, позиції лонг/шорт; позиції з вкладки «Аналіз» ===== */
 const DR={c:null,items:[],tool:null,a:null,hover:null,prim:null,req:null,T:[],tf:900};
 const DRT=[['','✋','Рух'],['h','—','Горизонталь'],['l','╱','Лінія'],['r','▭','Зона'],['f','Ф','Фібо'],['L','▲','Лонг'],['S','▼','Шорт'],['x','⌫','Гумка'],['clr','🗑','Очистити']];
