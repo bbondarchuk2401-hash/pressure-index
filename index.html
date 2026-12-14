@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:30</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:45</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -129,6 +129,10 @@ header h1{font-size:20px;margin:0}
 <main id="v-chart" hidden>
 <style>
 #chs{margin-top:0}
+#dpl{margin-top:8px;display:flex;flex-direction:column;gap:4px}#dpl:empty{display:none}#dpl .ph{font-size:12px;color:var(--mut);margin:2px 0}
+#dpl button{display:flex;flex-direction:column;align-items:stretch;text-align:start;gap:2px;padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:#10151c;font-size:12px;width:100%}
+#dpl button.on{border-color:var(--v);background:#1c2230}#dpl .r1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#dpl .r2{color:var(--mut);display:none;line-height:1.5}#dpl button.on .r2{display:block}
+#dpl i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}#dpl .rs{margin-inline-start:auto;font-weight:700}
 .dtb{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:2px 0 8px}.dtb button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px;min-height:44px;padding:4px 6px;border:1px solid var(--ln);border-radius:8px;background:#1c2230;font-size:10px;color:var(--mut)}.dtb button span{font-size:15px;color:var(--ink);line-height:1.1}.dtb button.on{border-color:var(--v);background:#2a2350;color:var(--ink)}
 .tochart{border:1px solid var(--ln);border-radius:6px;padding:3px 8px;font-size:12px;background:#1c2230;margin-inline-start:auto}
 #chs h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -141,6 +145,7 @@ header h1{font-size:20px;margin:0}
 <div id="dtb" class="dtb"></div><div id="dsy" class="sm mut" style="margin:-4px 0 6px"></div>
 <div id="bal"></div>
 <div id="ch"></div>
+<div id="dpl"></div>
 <div class="sm" id="wtx" style="margin-top:8px"></div>
 <div class="sm" id="ftx" style="margin-top:6px"></div>
 <div class="sm" id="dbg" style="margin-top:4px;color:var(--a)"></div>
@@ -462,7 +467,7 @@ function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';re
  $('bal').innerHTML=`<div class="mut" style="margin-bottom:2px">Протистояння в стакані — біди (зелене) проти асків (червоне), $, усі 7 майданчиків разом:</div>`+o.bands.map(b=>row('±'+(b.w*100).toLocaleString('uk-UA')+'%',b.B,b.A)).join('')+`<details id="balv"${BALV?' open':''}><summary class="hd" style="cursor:pointer">По майданчиках, ±1%</summary>`+o.vens.map(v=>row(v.k.replace(' Spot',' спот').replace(' Perp',' перп')+(v.full?'':'*'),v.B,v.A,'vn')).join('')+(o.vens.some(v=>!v.full)?'<div class="mut">* біржа віддала стакан менше ±1% — пораховано в доступному вікні; у вузьких діапазонах такі біржі не враховуються, якщо не покривають їх.</div>':'')+'</details>';$('balv').ontoggle=e=>{BALV=e.target.open}}
 let BALV=false;
 function drawWalls(){try{drawFar()}catch(_){}const ws=st.wc===st.coin?st.walls||[]:[];$('wtx').textContent=!$('wl').checked?'':ws.length?'Найбільші рівні зараз: '+ws.slice().sort((x,y)=>y.p-x.p).map(w=>`${w.s==='b'?'біди':'аски'} ${fq(w.q)} на ${fq(w.p)} (×${w.r.toFixed(1)})`).join(' · '):'Стакан ще завантажується…';const dg=()=>{};if(!CS){dg();return}for(const x of WL)CS.removePriceLine(x);WL=[];if(!$('wl').checked||!ws.length){dg();return}
- for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.9)':'rgba(229,83,75,.9)',lineWidth:w.r>=5?4:w.r>=3?3:w.r>=2?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${w.s==='b'?'біди':'аски'} ${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
+ for(const w of st.walls||[])WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(46,194,126,.55)':'rgba(229,83,75,.55)',lineWidth:w.r>=5?3:w.r>=3?2:1,lineStyle:w.r>=2?0:2,axisLabelVisible:true,title:`${fq(w.q)} ×${w.r.toFixed(1)}`}));dg()}
 /* ===== малювання на графіку (13.12.2026): лінії, зони, Фібо, позиції лонг/шорт; позиції з вкладки «Аналіз» ===== */
 const DR={c:null,items:[],tool:null,a:null,hover:null,prim:null,req:null,T:[],tf:900};
 const DRT=[['','✋','Рух'],['h','—','Горизонталь'],['l','╱','Лінія'],['r','▭','Зона'],['f','Ф','Фібо'],['L','▲','Лонг'],['S','▼','Шорт'],['x','⌫','Гумка'],['clr','🗑','Очистити']];
@@ -479,7 +484,19 @@ async function drPull(c){try{const j=await (await fetch(SRV+'/drawings?c='+encod
 function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':DR.sync==='ro'||KEYST==='none'||KEYST==='bad'?'<span class="r">●</span> немає ключа власника — малюнки з цього пристрою не синхронізуються (див. «Аналіз» → «Сервер і сповіщення»)':''}
 setInterval(()=>{if(DR.c&&!$('v-chart').hidden&&!document.hidden&&!DR.a)drPull(DR.c)},30000);
 function drSave(){drPut(DR.c,DR.items)}
-function drUpd(){DR.req&&DR.req()}
+function drUpd(){if(DR.sel&&!DR.items.includes(DR.sel))DR.sel=DR.items.find(x=>x.k==='pos'&&x.from&&x.from===DR.sel.from)||null;DR.req&&DR.req();try{drList()}catch(e){}}
+/* список позицій монети під графіком: стан і результат; тап — виділити й показати на графіку */
+function drList(){const el=$('dpl');if(!el)return;const ps=DR.items.filter(x=>x.k==='pos').sort((a,b)=>b.t0-a.t0);
+ const sig=JSON.stringify(ps.map(x=>[x.from,x.st,x.R,x.t0,x.entry]))+'|'+(DR.sel?DR.sel.from||DR.items.indexOf(DR.sel):'');if(el.dataset.sig===sig)return;el.dataset.sig=sig;
+ if(!ps.length){el.innerHTML='';return}
+ const sc=x=>{const m=/оцінка (\d+)/.exec(x.lbl||'');return m?' · оц. '+m[1]:x.lbl==='вручну'?' · вручну':''},fr=v=>(v>0?'+':'')+String(v).replace('.',','),hm=t=>t?fhm(t):'—';
+ el.innerHTML='<div class="ph">Позиції на графіку — тапни, щоб виділити</div>'+ps.map((x,k)=>{const L=x.side==='L',done=x.st==='closed',exp=x.st==='expired';
+  const col=done?(x.R>0.05?'var(--g)':x.R<-0.05?'var(--r)':'var(--mut)'):exp?'#6e7681':x.st==='open'?'var(--a)':'var(--v)';
+  const stt=done?`${esc(x.res||'')} <span style="color:${col}">${fr(x.R)}R</span>`:exp?'ліміт не спрацював':x.st==='open'?'відкрита':x.st==='pending'?'чекає входу':'';
+  return`<button data-k="${DR.items.indexOf(x)}" class="${DR.sel===x?'on':''}"><span class="r1"><i style="background:${col}"></i><b>${L?'Лонг':'Шорт'}</b><span class="mut">${hm(x.t0)}${sc(x)}</span><span class="rs">${stt}</span></span>
+   <span class="r2">Вхід ${fpx(x.entry)} · стоп ${fpx(x.stop)}${x.tp1!=null?' · TP1 '+fpx(x.tp1):''} · TP2 ${fpx(x.tp2)}${x.st?`<br>Вхід узявся: ${hm(x.tF)} · TP1: ${hm(x.tT1)}${done?` · вихід ${hm(x.tC)} по ${fpx(x.exit)}`:''}`:''}</span></button>`}).join('')}
+$('dpl')&&$('dpl').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const it=DR.items[+b.dataset.k];if(!it)return;
+ DR.sel=DR.sel===it?null:it;if(DR.sel&&CH){const g0=lgOf(it.t0),g1=lgOf(it.t1||(DR.T.length?DR.T[DR.T.length-1]:it.t0));if(g0!=null&&g1!=null){const pad=Math.max(10,(g1-g0)*.25);CH.timeScale().setVisibleLogicalRange({from:g0-pad,to:g1+pad})}}drUpd()})
 /* час ↔ логічний індекс (працює й за межами свічок) */
 function lgOf(t){const T=DR.T,n=T.length;if(!n)return null;if(t<=T[0])return(t-T[0])/DR.tf;if(t>=T[n-1])return n-1+(t-T[n-1])/DR.tf;let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m]<=t)lo=m;else hi=m}return lo+(t-T[lo])/(T[hi]-T[lo])}
 function tOf(g){const T=DR.T,n=T.length;if(!n||g==null)return null;if(g<=0)return T[0]+g*DR.tf;if(g>=n-1)return T[n-1]+(g-(n-1))*DR.tf;const i=Math.floor(g);return T[i]+(g-i)*(T[i+1]-T[i])}
@@ -491,6 +508,11 @@ function posFilled(it){for(const b of DR.D||[]){if(b.time<it.t0)continue;if(it.t
 const DRF=[0,.236,.382,.5,.618,.786,1];
 function drPaint(ctx,hr,vr,W){
  const X=x=>x*hr,Y=y=>y*vr,font=s=>`${Math.round(s*vr)}px Inter,system-ui,sans-serif`;
+ const placed=[],later=[],rtagL=(...a)=>later.push(()=>rtag(...a));
+ /* ярлик, вирівняний правим краєм по xr; якщо накладається на інший — зсувається вниз/вгору */
+ const rtag=(txt,xr,y,bg)=>{ctx.font=font(10);const w=ctx.measureText(txt).width+8*hr,h=15*vr;let x=Math.max(0,xr-w),yy=y;
+  for(let k=0;k<8;k++){const hit=placed.find(q=>x<q.x+q.w&&x+w>q.x&&Math.abs(q.y-yy)<h);if(!hit)break;yy=hit.y+(yy>=hit.y?h+1:-(h+1))}
+  placed.push({x,y:yy,w});ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect?ctx.roundRect(x,yy-h/2,w,h,3*hr):ctx.rect(x,yy-h/2,w,h);ctx.fill();ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(txt,x+4*hr,yy)};
  const lab=(txt,x,y,bg,fg)=>{ctx.font=font(11);const w=ctx.measureText(txt).width+8*hr,h=16*vr;x=Math.max(0,Math.min(x,W-w-2*hr));ctx.fillStyle=bg;ctx.fillRect(x,y-h/2,w,h);ctx.fillStyle=fg||'#fff';ctx.textBaseline='middle';ctx.fillText(txt,x+4*hr,y)};
  const list=DR.items.slice();
  if(DR.a&&DR.hover&&DR.tool){const it=drMake(DR.tool,DR.a,DR.hover);if(it){it.ghost=1;list.push(it)}}
@@ -501,23 +523,27 @@ function drPaint(ctx,hr,vr,W){
   if(it.k==='r'){const xb=xOf(it.b.t),ya=yOf(it.a.p),yb=yOf(it.b.p);if([xa,xb,ya,yb].includes(null))continue;ctx.fillStyle='rgba(56,189,248,.15)';ctx.strokeStyle='rgba(56,189,248,.8)';const x0=Math.min(xa,xb),y0=Math.min(ya,yb),w=Math.abs(xb-xa),h=Math.abs(yb-ya);ctx.fillRect(X(x0),Y(y0),X(w),Y(h));ctx.strokeRect(X(x0),Y(y0),X(w),Y(h));continue}
   if(it.k==='f'){const xb=xOf(it.b.t);if(xa==null||xb==null)continue;const x0=Math.min(xa,xb),x1=Math.max(xa,xb,x0+60);for(const f of DRF){const p=it.b.p+(it.a.p-it.b.p)*f,y=yOf(p);if(y==null)continue;ctx.strokeStyle=f===.5||f===.618?'#f2a93b':'rgba(242,169,59,.55)';ctx.beginPath();ctx.moveTo(X(x0),Y(y));ctx.lineTo(X(x1),Y(y));ctx.stroke();ctx.font=font(10);ctx.fillStyle='#f2a93b';ctx.textBaseline='bottom';ctx.fillText(`${f} · ${fpx(p)}`,X(x0)+3*hr,Y(y)-1)}continue}
   if(it.k==='pos'){if(xa==null)continue;const ye=yOf(it.entry),ys=yOf(it.stop),y2=yOf(it.tp2),y1=it.tp1!=null?yOf(it.tp1):null;if([ye,ys,y2].includes(null))continue;
-   const nT=DR.T.length,xb=it.t1?xOf(it.t1):it.st==='open'&&nT?xOf(DR.T[nT-1]+DR.tf):null,x1=Math.max(xb??(xa+DR.bars*CH.timeScale().options().barSpacing),xa+40),filled=!it.ghost&&(it.st?it.st==='open'||it.st==='closed':posFilled(it)),exp=it.st==='expired',al=exp?.07:filled?.32:.16;
-   ctx.fillStyle=`rgba(229,83,75,${al})`;ctx.fillRect(X(xa),Y(Math.min(ye,ys)),X(x1-xa),Y(Math.abs(ys-ye)));
-   ctx.fillStyle=`rgba(46,194,126,${al})`;ctx.fillRect(X(xa),Y(Math.min(ye,y2)),X(x1-xa),Y(Math.abs(y2-ye)));
-   ctx.strokeStyle='#e6edf3';ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(X(xa),Y(ye));ctx.lineTo(X(x1),Y(ye));ctx.stroke();
-   if(y1!=null){ctx.strokeStyle='rgba(46,194,126,.9)';ctx.setLineDash([4*hr,3*hr]);ctx.beginPath();ctx.moveTo(X(xa),Y(y1));ctx.lineTo(X(x1),Y(y1));ctx.stroke();ctx.setLineDash([])}
-   const L=it.side==='L',R=Math.abs(it.entry-it.stop),pc=p=>((p/it.entry-1)*100).toFixed(2).replace('.',',')+'%',rr=p=>(Math.abs(p-it.entry)/R).toFixed(1).replace('.',',')+'R';
-   const stx=it.st==='pending'?' · чекає входу':it.st==='open'?' · відкрита':it.st==='expired'?' · ліміт не спрацював':it.st==='closed'?` · ${it.res} ${it.R>0?'+':''}${String(it.R).replace('.',',')}R`:filled?' · узявся':'';
-   lab(`${L?'Лонг':'Шорт'} ${it.c||DR.c}${it.lbl?' · '+it.lbl:''} · вхід ${fpx(it.entry)}${stx}`,X(xa)+2,Y(ye),exp?'#444c56':L?'#1f5c41':'#6b2a2a');
-   /* мітки подій: вхід, TP1, вихід — закріплені в часі */
-   const dot=(t,p,col,txt,up)=>{const x=xOf(t),y=yOf(p);if(x==null||y==null)return;ctx.fillStyle=col;ctx.strokeStyle='#0d1117';ctx.lineWidth=1.5*hr;ctx.beginPath();ctx.arc(X(x),Y(y),5*hr,0,7);ctx.fill();ctx.stroke();if(txt)lab(txt,X(x)+7*hr,Y(y)+(up?-14:14)*vr,col)};
-   if(it.st){if(it.tF)dot(it.tF,it.entry,'#d29922','вхід '+fhm(it.tF),!L);if(it.tT1)dot(it.tT1,it.tp1,'#2ea043','TP1 '+fhm(it.tT1)+' · стоп у БУ',L);
-    if(it.st==='closed'&&it.tC&&it.exit!=null){const g=it.R>0.05,b=it.R<-0.05;dot(it.tC,it.exit,g?'#2ea043':b?'#da3633':'#6e7681',`${it.res} ${it.R>0?'+':''}${String(it.R).replace('.',',')}R · ${fhm(it.tC)}`,g?L:!L)}
-    if(exp&&it.tC){ctx.strokeStyle='#6e7681';ctx.setLineDash([3*hr,3*hr]);ctx.beginPath();ctx.moveTo(X(x1),Y(Math.min(ye,ys,y2)));ctx.lineTo(X(x1),Y(Math.max(ye,ys,y2)));ctx.stroke();ctx.setLineDash([])}}
-   lab(`TP2 ${fpx(it.tp2)} (${pc(it.tp2)}, ${rr(it.tp2)})`,X(xa)+2,Y(y2)+(L?-1:1)*10*vr,'rgba(31,92,65,.95)');
-   if(y1!=null)lab(`TP1 ${fpx(it.tp1)} (${rr(it.tp1)})`,X(xa)+2,Y(y1),'rgba(31,92,65,.8)');
-   lab(`Стоп ${fpx(it.stop)} (${pc(it.stop)})`,X(xa)+2,Y(ys)+(L?1:-1)*10*vr,'rgba(107,42,42,.95)')}
- }ctx.globalAlpha=1}
+   const nT=DR.T.length,xb=it.t1?xOf(it.t1):it.st==='open'&&nT?xOf(DR.T[nT-1]+DR.tf):null,x1=Math.max(xb??(xa+DR.bars*CH.timeScale().options().barSpacing),xa+12);
+   const L=it.side==='L',done=it.st==='closed',exp=it.st==='expired',live=!done&&!exp,sel=DR.sel===it,filled=!it.ghost&&(it.st?it.st==='open'||done:posFilled(it));
+   const top=Math.min(ye,ys,y2),bot=Math.max(ye,ys,y2),XA=X(xa),XW=X(x1-xa);
+   /* заливка: жива — помірна (темніша, коли вхід узявся); закрита/прострочена — лише контур, щоб не закривати свічки */
+   const a=live?(filled?.2:.1):sel?.12:0;
+   if(a){ctx.fillStyle=`rgba(229,83,75,${a})`;ctx.fillRect(XA,Y(Math.min(ye,ys)),XW,Y(Math.abs(ys-ye)));ctx.fillStyle=`rgba(46,194,126,${a})`;ctx.fillRect(XA,Y(Math.min(ye,y2)),XW,Y(Math.abs(y2-ye)))}
+   if(!live||sel){ctx.strokeStyle=sel?'#a78bfa':done?(it.R>0.05?'rgba(46,194,126,.55)':it.R<-0.05?'rgba(229,83,75,.55)':'rgba(139,148,158,.55)'):'rgba(110,118,129,.45)';ctx.lineWidth=(sel?1.5:1)*hr;ctx.setLineDash(sel?[]:[4*hr,3*hr]);ctx.strokeRect(XA,Y(top),XW,Y(bot-top));ctx.setLineDash([])}
+   ctx.lineWidth=1*hr;ctx.strokeStyle=live||sel?'rgba(230,237,243,.85)':'rgba(230,237,243,.3)';ctx.beginPath();ctx.moveTo(XA,Y(ye));ctx.lineTo(X(x1),Y(ye));ctx.stroke();
+   if(y1!=null&&(live||sel)){ctx.strokeStyle='rgba(46,194,126,.8)';ctx.setLineDash([4*hr,3*hr]);ctx.beginPath();ctx.moveTo(XA,Y(y1));ctx.lineTo(X(x1),Y(y1));ctx.stroke();ctx.setLineDash([])}
+   /* ярлики — короткі, притиснуті до правого краю видимої частини зони (не їздять по графіку) */
+   const xr=Math.min(X(x1),W-2*hr);
+   if((live||sel)&&xr>XA+20*hr){const n2=v=>fpx(v);
+    rtagL(`${L?'▲':'▼'} ${it.c||DR.c}${it.lbl&&/оцінка (\d+)/.test(it.lbl)?' · '+it.lbl.match(/оцінка (\d+)/)[1]:''} ${n2(it.entry)}`,xr,Y(ye),exp?'#444c56':L?'#1f5c41':'#6b2a2a');
+    rtagL('SL '+n2(it.stop),xr,Y(ys),'rgba(107,42,42,.95)');
+    if(y1!=null)rtagL('TP1 '+n2(it.tp1),xr,Y(y1),'rgba(31,92,65,.85)');
+    rtagL('TP2 '+n2(it.tp2),xr,Y(y2),'rgba(31,92,65,.95)')}
+   /* події — маленькі кружки без тексту; подробиці — у списку під графіком */
+   if(it.st){const dot=(t,p,col)=>{const x=xOf(t),y=yOf(p);if(x==null||y==null)return;ctx.fillStyle=col;ctx.strokeStyle='#0d1117';ctx.lineWidth=1.2*hr;ctx.beginPath();ctx.arc(X(x),Y(y),(sel?5:3.5)*hr,0,7);ctx.fill();ctx.stroke()};
+    if(it.tF)dot(it.tF,it.entry,'#d29922');if(it.tT1)dot(it.tT1,it.tp1,'#2ea043');
+    if(done&&it.tC&&it.exit!=null){const g=it.R>0.05,b=it.R<-0.05,col=g?'#2ea043':b?'#da3633':'#8b949e';dot(it.tC,it.exit,col);const x=xOf(it.tC),y=yOf(it.exit);if(x!=null&&y!=null&&X(x)>40*hr&&X(x)<W)rtagL(`${it.R>0?'+':''}${String(it.R).replace('.',',')}R`,X(x)-6*hr,Y(y)+(L?1:-1)*0,col)}}}
+ }ctx.globalAlpha=1;for(const f of later)f()}
 DR.bars=30;
 /* час графіка (уже в київському) → «ДД.ММ ГГ:ХХ» */
 const fhm=t=>{const d=new Date(t*1000);return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')};
@@ -527,10 +553,12 @@ function drMake(tool,a,b){if(!a||!b)return null;
  return null}
 function drHit(pt,point){let best=-1,bd=12;DR.items.forEach((it,i)=>{let d=1e9;
   if(it.k==='h'){const y=yOf(it.p);if(y!=null)d=Math.abs(y-point.y)}
-  else if(it.k==='pos'){const xa=xOf(it.t0),ys=[it.entry,it.stop,it.tp2].map(yOf);if(xa!=null&&point.x>=xa-6&&!ys.includes(null)&&point.y>=Math.min(...ys)-6&&point.y<=Math.max(...ys)+6)d=0}
+  else if(it.k==='pos'){const xa=xOf(it.t0),xe=it.t1?xOf(it.t1):null,ys=[it.entry,it.stop,it.tp2].map(yOf);if(xa!=null&&point.x>=xa-6&&(xe==null||point.x<=xe+6)&&!ys.includes(null)&&point.y>=Math.min(...ys)-6&&point.y<=Math.max(...ys)+6)d=0}
   else{const xa=xOf(it.a.t),xb=xOf(it.b.t),ya=yOf(it.a.p),yb=yOf(it.b.p);if(![xa,xb,ya,yb].includes(null)){if(it.k==='l'){const dx=xb-xa,dy=yb-ya,L2=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((point.x-xa)*dx+(point.y-ya)*dy)/L2));d=Math.hypot(point.x-(xa+u*dx),point.y-(ya+u*dy))}else if(point.x>=Math.min(xa,xb)-6&&point.x<=Math.max(xa,xb,it.k==='f'?xa+60:0)+6&&point.y>=Math.min(ya,yb)-6&&point.y<=Math.max(ya,yb)+6)d=0}}
   if(d<bd){bd=d;best=i}});return best}
-function drClick(param){if(!DR.tool||!param.point)return;const pt=ptOf(param.point);if(!pt)return;
+function drClick(param){if(!param.point)return;
+ if(!DR.tool){const i=drHit(null,param.point),it=i>=0&&DR.items[i].k==='pos'?DR.items[i]:null;if(it!==DR.sel){DR.sel=it;drUpd()}return}
+ const pt=ptOf(param.point);if(!pt)return;
  if(DR.tool==='h'){DR.items.push({k:'h',p:pt.p});drSave();return}
  if(DR.tool==='x'){const i=drHit(pt,param.point);if(i>=0){DR.items.splice(i,1);drSave()}return}
  if(!DR.a){DR.a=pt;drTb();drUpd();return}
@@ -851,7 +879,7 @@ async function farLoad(c,mid,cbRaw){if(FAR.busy||(FAR.c===c&&Date.now()-FAR.t<3e
   FAR.lv=[...pick(AM,'a'),...pick(BM,'b')].sort((a,b)=>b.p-a.p);FAR.cov=cov;FAR.c=c;FAR.t=Date.now();FAR.mid=mid;FAR.err=null}
  catch(e){FAR.err=e.message}finally{FAR.busy=0}drawFar()}
 function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
- if(CS){for(const x of FLN)CS.removePriceLine(x);FLN=[];if(on)for(const w of FAR.lv)FLN.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(120,220,170,.75)':'rgba(255,150,140,.75)',lineWidth:w.r>=5?3:2,lineStyle:3,axisLabelVisible:true,title:`далека ${w.s==='b'?'біди':'аски'} $${fq(w.u)} ×${w.r.toFixed(1)}`}))}
+ if(CS){for(const x of FLN)CS.removePriceLine(x);FLN=[];if(on)for(const w of FAR.lv)FLN.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'rgba(120,220,170,.75)':'rgba(255,150,140,.75)',lineWidth:w.r>=5?2:1,lineStyle:3,axisLabelVisible:true,title:`далеко $${fq(w.u)} ×${w.r.toFixed(1)}`}))}
  if(!on){$('ftx').textContent='';return}
  const cv=FAR.cov.map(x=>x.err?`${x.k} — нема`:`${x.k} −${x.dn>15?'15+':x.dn.toFixed(1)}%/+${x.up>15?'15+':x.up.toFixed(1)}%`).join(', ');
  $('ftx').innerHTML=FAR.lv.length?`<b>Далекі полки (±15%):</b> `+FAR.lv.map(w=>`<span class="${w.s==='b'?'g':'r'}">${w.s==='b'?'біди':'аски'} ${fpx(w.p)} (${pct((w.p/FAR.mid-1)*100,1)}) $${fq(w.u)} ×${w.r.toFixed(1)}</span>`).join(' · ')+`<br><span class="mut">глибина стаканів: ${cv} · ${hm(FAR.t)}</span>`:`<span class="mut">Далекі полки: ${FAR.err?'помилка — '+esc(FAR.err):FAR.c?'великих скупчень поза ±1% немає':'завантаження…'}${cv?' · глибина: '+cv:''}</span>`}
