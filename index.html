@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 11:50</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -500,7 +500,9 @@ $('dpl')&&$('dpl').addEventListener('click',e=>{const b=e.target.closest('button
 /* час ↔ логічний індекс (працює й за межами свічок) */
 function lgOf(t){const T=DR.T,n=T.length;if(!n)return null;if(t<=T[0])return(t-T[0])/DR.tf;if(t>=T[n-1])return n-1+(t-T[n-1])/DR.tf;let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m]<=t)lo=m;else hi=m}return lo+(t-T[lo])/(T[hi]-T[lo])}
 function tOf(g){const T=DR.T,n=T.length;if(!n||g==null)return null;if(g<=0)return T[0]+g*DR.tf;if(g>=n-1)return T[n-1]+(g-(n-1))*DR.tf;const i=Math.floor(g);return T[i]+(g-i)*(T[i+1]-T[i])}
-const xOf=t=>{const g=lgOf(t);return g==null?null:CH.timeScale().logicalToCoordinate(g)};
+/* logicalToCoordinate у LWC 4.2 для дробового індексу повертає 0 (через це позиція «розтягувалась» до лівого краю, 14.12) —
+   беремо цілий індекс і додаємо дробову частину × відстань між свічками */
+const xOf=t=>{const g=lgOf(t);if(g==null||!isFinite(g))return null;const ts=CH.timeScale(),i=Math.floor(g),c=ts.logicalToCoordinate(i);if(c==null)return null;if(g===i)return c;const c2=ts.logicalToCoordinate(i+1);return c2==null?c:c+(g-i)*(c2-c)};
 const yOf=p=>CS.priceToCoordinate(p);
 function ptOf(point){if(!point)return null;const g=CH.timeScale().coordinateToLogical(point.x),p=CS.coordinateToPrice(point.y);if(g==null||p==null)return null;return{t:tOf(g),p}}
 /* позиція: чи вже взявся вхід (за свічками після t0) */
