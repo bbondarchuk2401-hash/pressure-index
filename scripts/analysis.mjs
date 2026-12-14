@@ -13,7 +13,8 @@ const CFG = {
   shadowMin: 40,       // тіньовий журнал: від цієї оцінки, без сповіщень (з 13.12.2026)
   riskPct: 0.005,      // ризик 0,5% депозиту
   dep0: 945,
-  fee: 0.001,          // 0,1% від номіналу за угоду (вхід+вихід)
+  // комісії MEXC Futures (14.12.2026): ліміт (вхід, TP1, TP2) — maker 0%; стоп/беззбиток/вихід за часом — taker 0,02% (стоп-маркет)
+  feeMaker: 0, feeTaker: 0.0002,
   tp1R: 1.5, tp2R: 3, tp1Part: 0.3,
   pendingH: 6,         // ліміт живе 6 год
   tradeH: 24,          // відкрита угода закривається за ринком через 24 год
@@ -21,6 +22,15 @@ const CFG = {
   // тіньовий «короткий вихід» (тактика з відео 13.12): ті самі входи, але TP1 1R (30%, стоп у б/з), TP2 2R, вихід за ринком через 3 год
   alt: { tp1R: 1, tp2R: 2, tp1Part: 0.3, tradeH: 3 },
 };
+
+// R угоди з комісіями MEXC: вхід лімітом (maker) на весь номінал; частина TP1 — maker; залишок: TP2 — maker, стоп/беззбиток/час — taker
+function calcR(s, part, tp1R, px, why) {
+  const L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);
+  const rRest = L * (px - s.entry) / risk;
+  const makerExit = /^TP2/.test(why || '');
+  const fee = CFG.feeMaker + part * CFG.feeMaker + (1 - part) * (makerExit ? CFG.feeMaker : CFG.feeTaker);
+  return +(part * tp1R + (1 - part) * rRest - fee / (s.stopPct / 100)).toFixed(3);
+}
 
 let state = {};
 try { state = JSON.parse(fs.readFileSync(IN, 'utf8')); } catch { state = {}; }
@@ -151,6 +161,35 @@ async function main() {
   for (const s of state.setups) { if (s.st === 'pending' || s.st === 'open') { track(s, C15[s.c]); if (C15[s.c]) s.alt = simAlt(s, C15[s.c]); } }
   for (const s of state.shadow) { if (s.st === 'pending' || s.st === 'open') track(s, C15[s.c]); }
 
+  // перерахунок R закритих угод під комісії MEXC (одноразово, 14.12.2026; було 0,1% номіналу)
+  if (state.feeV !== 2) {
+    const oldFee = 0.001; let n = 0;
+    for (const s of [...state.setups, ...state.shadow]) {
+      if (s.st !== 'closed' || s.exit == null) continue;
+      s.R = calcR(s, s.part || 0, CFG.tp1R, +s.exit, s.res); n++;
+      const a = s.alt;
+      if (a && a.st === 'closed' && a.exit != null) {
+        let part = a.part;
+        if (part == null) { // старі записи не зберігали частку TP1 — відновлюємо зі старого R
+          const L = s.side === 'long' ? 1 : -1, rr = L * (+a.exit - s.entry) / Math.abs(s.entry - s.stop), f = oldFee / (s.stopPct / 100);
+          const r0 = rr - f, r3 = 0.3 * CFG.alt.tp1R + 0.7 * rr - f;
+          part = Math.abs(r3 - a.R) < Math.abs(r0 - a.R) ? 0.3 : 0;
+        }
+        a.R = calcR(s, part, CFG.alt.tp1R, +a.exit, a.res); a.part = part;
+      }
+    }
+    state.feeV = 2; diag.feeMigrated = n;
+  }
+  // mfe/mae для закритих угод без них (до 6 угод за запуск, свічки 15m Hyperliquid)
+  let bf = 0;
+  for (const s of [...state.setups, ...state.shadow]) {
+    if (bf >= 6) break;
+    if (s.st !== 'closed' || s.mfe != null || !s.tf || !s.tc) continue;
+    try { const k = await HL({ type: 'candleSnapshot', req: { coin: s.c, interval: '15m', startTime: s.tf, endTime: s.tc } }); replayExc(s, k.map(x => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c }))); bf++; } catch {}
+    await sleep(800);
+  }
+  diag.mfeBackfill = bf;
+
   // ---------- нові сетапи ----------
   const today = kyivDay(NOW);
   const todayN = state.setups.filter(s => kyivDay(s.t) === today).length;
@@ -273,7 +312,9 @@ async function main() {
     const fu = +ctx[c].funding * 100; // % за годину
     if (trend < 0 && fu > 0.0025) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — лонги платять (+5)`); }
     if (trend > 0 && fu < -0.001) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — шорти платять (+5)`); }
-    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net) };
+    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net),
+      // числові чинники для самонавчання (з 14.12.2026)
+      f: { side: trend, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(trend > 0 ? bk : 1 - bk).toFixed(3) : null, etf: ef && NOW - Date.parse(ef.day) < 3 * D ? Math.round(ef.v) : null, fund: +fu.toFixed(5), wall: wc ? (wallTag || 'none') : null, stop: +(stopD * 100).toFixed(2), dist: +(Math.abs(entry - px) / px * 100).toFixed(2), atr: +(a1 / px * 100).toFixed(3), hr: new Date(NOW).getUTCHours(), reg: regime ? regime.k : null, tp2R: +(Dn * (tp2 - entry) / R).toFixed(2) } };
   }
 
   // ---------- супровід сетапу за 15-хв свічками ----------
@@ -288,13 +329,15 @@ async function main() {
         if (x.t > s.t + CFG.pendingH * H) { s.st = 'expired'; s.tc = x.t; return; }
         const hit = L > 0 ? x.l <= s.entry : x.h >= s.entry;
         if (!hit) continue;
-        s.st = 'open'; s.tf = x.t; s.part = 0; s.cur = s.stop;
+        s.st = 'open'; s.tf = x.t; s.part = 0; s.cur = s.stop; s.mfe = 0; s.mae = 0;
+        exc(s, x, true); // свічка входу: лише проти нас (порядок усередині невідомий)
         // та сама свічка: консервативно — спершу перевіряємо стоп
         if ((L > 0 && x.l <= s.stop) || (L < 0 && x.h >= s.stop)) { close(s, s.stop, x.t + Q, 'стоп'); return; }
         continue;
       }
       if (s.st === 'open') {
         const stopHit = L > 0 ? x.l <= s.cur : x.h >= s.cur;
+        exc(s, x, stopHit);
         if (stopHit) { close(s, s.cur, x.t + Q, s.part ? 'беззбиток' : 'стоп'); return; }
         if (!s.part && (L > 0 ? x.h >= s.tp1 : x.l <= s.tp1)) { s.part = CFG.tp1Part; s.cur = s.entry; s.ttp1 = x.t + Q; }
         if (L > 0 ? x.h >= s.tp2 : x.l <= s.tp2) { close(s, s.tp2, x.t + Q, 'TP2'); return; }
@@ -302,11 +345,29 @@ async function main() {
       }
     }
   }
+  // макс. хід ціни в R: mfe — у наш бік, mae — проти. Консервативно: у свічці, де зачепило стоп/беззбиток, хід у наш бік не рахуємо
+  function exc(s, x, adverseOnly) {
+    const L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);
+    const adv = -L * ((L > 0 ? x.l : x.h) - s.entry) / risk;
+    s.mae = +Math.min(1.5, Math.max(s.mae || 0, adv)).toFixed(3);
+    if (!adverseOnly) s.mfe = +Math.max(s.mfe || 0, L * ((L > 0 ? x.h : x.l) - s.entry) / risk).toFixed(3);
+  }
+  // дорахувати mfe/mae для вже закритих угод (прогін від входу до виходу тими самими правилами)
+  function replayExc(s, k) {
+    const L = s.side === 'long' ? 1 : -1; let cur = s.stop, part = 0; s.mfe = 0; s.mae = 0;
+    for (const x of k) {
+      if (x.t < s.tf || x.t + Q > s.tc) continue;
+      if (x.t === s.tf) { exc(s, x, true); continue; }
+      const hit = L > 0 ? x.l <= cur : x.h >= cur; exc(s, x, hit); if (hit) break;
+      if (!part && (L > 0 ? x.h >= s.tp1 : x.l <= s.tp1)) { part = 1; cur = s.entry; }
+      if (L > 0 ? x.h >= s.tp2 : x.l <= s.tp2) break;
+    }
+  }
   // тіньовий короткий вихід: повний прогін від створення сетапу (свічки 15m за 2 доби покривають ліміт 6 год + угоду)
   function simAlt(s, k) {
     const A = CFG.alt, L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);
     const a = { st: 'pending' }; let part = 0, cur = s.stop, tf = 0;
-    const fin = (px, t, why) => { const rRest = L * (px - s.entry) / risk, feeR = CFG.fee / (s.stopPct / 100); a.R = +((part ? part * A.tp1R + (1 - part) * rRest : rRest) - feeR).toFixed(3); a.st = 'closed'; a.tc = t; a.exit = fmt(px); a.res = why; return a; };
+    const fin = (px, t, why) => { a.R = calcR(s, part, A.tp1R, px, why); a.part = part; a.st = 'closed'; a.tc = t; a.exit = fmt(px); a.res = why; return a; };
     const tp1 = s.entry + L * A.tp1R * risk, tp2 = s.entry + L * A.tp2R * risk;
     for (const x of k) {
       if (x.t + Q > NOW) break;
@@ -326,11 +387,8 @@ async function main() {
     a.part = part; return a;
   }
   function close(s, px, t, why) {
-    const L = s.side === 'long' ? 1 : -1, risk = Math.abs(s.entry - s.stop);
-    const rRest = L * (px - s.entry) / risk, r1 = CFG.tp1R;
-    const feeR = CFG.fee / (s.stopPct / 100);
-    s.R = +((s.part ? s.part * r1 + (1 - s.part) * rRest : rRest) - feeR).toFixed(3);
     s.st = 'closed'; s.tc = t; s.exit = fmt(px); s.res = why;
+    s.R = calcR(s, s.part || 0, CFG.tp1R, px, why);
   }
 }
 
