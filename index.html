@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 16:40</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 18:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -59,6 +59,19 @@ header h1{font-size:20px;margin:0}
 #skw{text-align:center;margin:-6px 0 10px;font-size:13px;color:#c6d0dc}
 </style>
 <section class="card" id="regc"><div id="reg" class="sm mut">Режим ринку BTC: завантаження…</div></section>
+<style>
+#pic{margin-bottom:12px}#pic .pg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#pic .ph{font-weight:700;margin-bottom:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#pic .lt{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px;padding:5px 0;border-top:1px solid var(--ln);font-size:13px}
+#pic .lt i{width:10px;height:10px;border-radius:50%;margin-top:4px;background:#8b95a3}#pic .lt i.g{background:var(--g)}#pic .lt i.r{background:var(--r)}
+#pic .lt b{font-weight:600}#pic .lt .mut{display:block;font-size:11px}
+#pic .vd{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+#pic .sc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#pic .sc>div{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font-size:13px}
+#pic .sc .on{outline:2px solid var(--a)}
+#pic .tg{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}#pic .tg.g{background:#1f5c41}#pic .tg.r{background:#6b2a2a}#pic .tg.w{background:#2a3442}
+@media(max-width:600px){#pic .pg,#pic .sc{grid-template-columns:1fr}}
+</style>
+<section class="card" id="pic"><h2>Картина · момент проти фону <span class="mut sm" id="pict" style="font-weight:400"></span></h2><div id="picb" class="sm mut">Чекаю дані…</div></section>
 <div class="grid">
 <section class="card"><h2 id="t1">Індекс</h2>
 <svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
@@ -377,6 +390,7 @@ async function load(c){
  const idx=Math.max(0,Math.min(100,50+sum));
  const price=!tk.err?+tk.lastPrice:ok.length?ok[0].mid:null;
  render({c,books,ok,s,val,miss,idx,sum,shAvg,dS,dP,f,lq,price,pch});
+ picBg(c);
  const H=st.hist[c]||(st.hist[c]=lget('lpi_h_'+c,[]));const now=Date.now();
  if(H.length&&now-H[H.length-1][0]<60e3)H[H.length-1]=[H[H.length-1][0],idx,price];else H.push([now,idx,price]);
  while(H.length&&H[0][0]<now-864e5)H.shift();lset('lpi_h_'+c,H);drawH();
@@ -422,6 +436,7 @@ function render(d){
  for(const w of BND){let B=0,A=0,n=0;for(const b of ok){if(b.cov<w-1e-9)continue;n++;const lo=b.mid*(1-w),hi=b.mid*(1+w);for(const[p,q]of b.raw.b){if(p<lo)break;B+=p*q}for(const[p,q]of b.raw.a){if(p>hi)break;A+=p*q}}bal.bands.push({w,B,A,n})}
  for(const b of ok)bal.vens.push({k:b.k,B:b.B*b.mid,A:b.A*b.mid,cov:b.cov,full:b.full});
  st.bal=bal;drawBal();
+ st.pm={c,price:d.price,shAvg:d.shAvg,idx,dS:d.dS,dP:d.dP,t:Date.now()};try{renderPic()}catch(e){$('picb').textContent='Картина: '+e.message}
  $('bigo').innerHTML='<div class="mut"><span></span><span>бід</span><span>аск</span></div>'+ok.map(b=>`<div><span>${b.k}</span><span class="g">${fq(b.mb[0])} × ${fq(b.mb[1])}</span><span class="r">${fq(b.ma[0])} × ${fq(b.ma[1])}</span></div>`).join('');
 }
 
@@ -440,6 +455,56 @@ function drawH(){
 $('hm1').onclick=()=>{st.hm='i';$('hm1').classList.add('on');$('hm2').classList.remove('on');drawH()};
 $('hm2').onclick=()=>{st.hm='p';$('hm2').classList.add('on');$('hm1').classList.remove('on');drawH()};
 const ro=new ResizeObserver(drawH);ro.observe($('hc'));
+
+/* ===== Картина: момент проти фону (14.12.2026, за розбором Liquidar / Mr. Trader Pro) =====
+   Момент: стакан ±1%, індекс, спот проти перпа. Фон: глибина ±30%, ETF за тиждень, натовп Bybit (перцентиль), стіни сервера → коридор і умовні сценарії.
+   Пороги сценаріїв (біди ≤35%, індекс ≥55) — з їхнього розбору, бектестом НЕ перевірені. */
+const PB2={walls:null,wt:0,crowd:{},busy:0};
+const ETFC={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',HYPE:'hyperliquid'};
+async function picBg(c){if(PB2.busy)return;PB2.busy=1;try{
+  const jobs=[];
+  if(!PB2.walls||Date.now()-PB2.wt>12e4)jobs.push(J(SRV+'/walls').then(j=>{PB2.walls=j;PB2.wt=Date.now();PB2.werr=null},e=>{PB2.werr=e.message;PB2.wt=Date.now()}));
+  const cr=PB2.crowd[c];if(!cr||Date.now()-cr.t>36e5)jobs.push(JT(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${c}USDT&period=1d&limit=500`,{},10000).then(j=>{const l=(j.result&&j.result.list||[]).map(x=>+x.buyRatio);if(l.length<61){PB2.crowd[c]={t:Date.now(),none:1,n:l.length};return}const cur=l[0],h=l.slice(1);PB2.crowd[c]={t:Date.now(),cur,pr:h.filter(x=>x<cur).length/h.length,n:h.length}},()=>{PB2.crowd[c]={t:Date.now(),none:1}}));
+  if(ETFC[c]&&!EF)jobs.push(loadEtf().catch(()=>{}));
+  await Promise.all(jobs)}finally{PB2.busy=0}try{renderPic()}catch(e){$('picb').textContent='Картина: '+e.message}}
+function svVerdict(dS,dP){const dir=x=>!x||x.err?null:Math.abs(x.sh-.5)<.02?0:Math.sign(x.sh-.5);const a=dir(dS),b=dir(dP);
+ if(a==null)return{l:'w',t:'спот: нема даних'};
+ if(a!==0&&b!=null&&a===b)return{l:a>0?'g':'r',t:`спот підтверджує: ${a>0?'купують':'продають'} і на споті, і на перпі`};
+ if(a===0&&b)return{l:'w',t:`тисне перп (${b>0?'покупці':'продавці'}), спот рівний — тиск слабший, ніж здається`};
+ if(a&&(b===0||b==null))return{l:a>0?'g':'r',t:`тисне спот (${a>0?'покупці':'продавці'}) — реальні гроші; перп ${b==null?'без даних':'рівний'}`};
+ if(a&&b&&a!==b)return{l:a>0?'g':'r',t:`розбіжність: спот ${a>0?'купує':'продає'}, перп ${b>0?'купує':'продає'} — вірити споту`};
+ return{l:'w',t:'ніхто не тисне: спот і перп рівні'}}
+function renderPic(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,L=(l,n,v,sub)=>`<div class="lt"><i class="${l}"></i><span><b>${n}</b> ${v}${sub?`<span class="mut">${sub}</span>`:''}</span></div>`;
+ const sc=x=>x==='g'?1:x==='r'?-1:0,M=[],F=[];
+ // момент
+ const bl=m.shAvg==null?'w':m.shAvg>=.53?'g':m.shAvg<=.47?'r':'w';
+ M.push([bl,L(bl,'Стакан ±1%:',m.shAvg==null?'нема даних':`біди ${(m.shAvg*100).toFixed(1)}% / аски ${(100-m.shAvg*100).toFixed(1)}%`,'зелене ≥53% бідів, червоне ≤47%')]);
+ const il=m.idx>=55?'g':m.idx<=45?'r':'w';M.push([il,L(il,'Індекс тиску:',m.idx.toFixed(1),'зелене ≥55, червоне ≤45')]);
+ const sv=svVerdict(m.dS,m.dP),cq=x=>!x||x.err?'нема даних':`${x.d>0?'+':''}${fq(x.d)} ${c} (${(x.sh*100).toFixed(1)}% покупок)`;
+ M.push([sv.l,L(sv.l,'Спот проти перпа, 1 год:',sv.t,`спот ${cq(m.dS)} · перп ${cq(m.dP)}${m.dP&&!m.dP.err&&m.dP.min<60?` (перп за ${m.dP.min} хв — з відкриття сторінки)`:''}`)]);
+ // фон
+ const dp=st.depth&&st.depth.c===c?st.depth:null;
+ if(dp){const b=[...dp.bands].reverse().find(x=>x.ks.length&&x.B+x.A>0);if(b){const sh=b.B/(b.B+b.A),l=sh>=.6?'g':sh<=.4?'r':'w';F.push([l,L(l,`Глибина ±${b.w*100}%:`,`біди $${fq(b.B)} (${(sh*100).toFixed(0)}%) · аски $${fq(b.A)}`,`стакани: ${b.ks.join(', ')} · зелене ≥60% бідів`+dp.bands.filter(x=>x!==b&&x.ks.length).map(x=>` · ±${x.w*100}%: ${(x.B/(x.B+x.A)*100).toFixed(0)}% бідів`).join(''))])}else F.push(['w',L('w','Глибина ±30%:','жоден стакан не покриває навіть ±5%','')])}else F.push(['w',L('w','Глибина ±30%:','завантаження…','')]);
+ if(ETFC[c]){if(EF){const f=series(ETFC[c]);if(f.length>=10){const w1=f.slice(-5).reduce((a,x)=>a+x.v,0),w0=f.slice(-10,-5).reduce((a,x)=>a+x.v,0),ld=f[f.length-1],l=w1>0?'g':w1<0?'r':'w';F.push([l,L(l,`ETF ${c}, 5 сесій:`,fm(w1),`попередні 5: ${fm(w0)} · останній день ${ld.d.split('-').reverse().join('.')}: ${fm(ld.v)} · слабкий фон (бектест 12.12: PF 1,12; лише > $500M — 1,87)`)])}}else F.push(['w',L('w',`ETF ${c}:`,'завантаження…','')])}
+ const cr=PB2.crowd[c];if(cr&&!cr.none){const p=Math.round(cr.pr*100),l=cr.pr>=.9?'r':'w';F.push([l,L(l,'Натовп Bybit:',`лонгів ${(cr.cur*100).toFixed(1)}% рахунків — вище, ніж у ${p}% днів за ${cr.n} днів`,cr.pr>=.9?'≥ 90% своєї історії — контр-сигнал на шорт (бектест 12.12: PF 1,62, лише в падаючому ринку)':cr.pr<=.1?'натовп у шорті — НЕ сигнал лонгу (бектест)':'не екстрем')])}else F.push(['w',L('w','Натовп Bybit:',cr?'нема історії (Bybit не віддав ≥ 60 днів)':'завантаження…','')]);
+ const sm=a=>a.reduce((s,x)=>s+sc(x[0]),0),vm=sm(M),vf=sm(F),wd=v=>v>0?['g','покупець']:v<0?['r','продавець']:['w','рівно'];
+ const [mc,mt]=wd(vm),[fc,ft]=wd(vf);
+ // коридор зі стін сервера
+ let cor='';const W=PB2.walls&&PB2.walls.coins&&PB2.walls.coins[c];
+ if(!W)cor=`<div class="vd mut">Коридор: ${PB2.werr?'сервер недоступний ('+esc(PB2.werr)+')':'стіни сервера завантажуються…'}</div>`;
+ else{const px=m.price||W.mid,str=W.walls.filter(w=>w.r>=3&&w.age>=10),bs=str.filter(w=>w.s==='b'&&w.p<px).sort((a,b)=>b.p-a.p),as=str.filter(w=>w.s==='a'&&w.p>px).sort((a,b)=>a.p-b.p),S=bs[0],R=as[0];
+  const wl=w=>w?`${fpx(w.p)} ($${fq(w.u)}, ×${w.r.toFixed(1)}, стоїть ${Math.round(w.age)} хв)`:'—';
+  const sdir=!m.dS||m.dS.err?0:Math.abs(m.dS.sh-.5)<.02?0:Math.sign(m.dS.sh-.5);
+  const shortOk=sdir<0&&m.shAvg!=null&&m.shAvg<=.35,longOk=sdir>0&&m.idx>=55;
+  const where=!S&&!R?'сильних стін (×3, ≥10 хв) поруч немає':S&&px<S.p?'нижче опори':R&&px>R.p?'вище стелі':'у коридорі — поза ринком';
+  const tS=bs[1]?fpx(bs[1].p):S&&R?fpx(S.p-(R.p-S.p)):'—',tL=as[1]?fpx(as[1].p):S&&R?fpx(R.p+(R.p-S.p)):'—';
+  cor=`<div class="vd"><b>Коридор зі стін (сервер, ±5%, від ×3 і ≥10 хв):</b> опора ${wl(S)} · стеля ${wl(R)}. Ціна ${fpx(px)} — <b>${where}</b>.</div>
+  <div class="sc"><div class="${shortOk&&S?'on':''}"><span class="tg r">ШОРТ</span> якщо 15m закриється нижче ${S?fpx(S.p):'опори'}, спот у мінусі і біди ±1% ≤ 35%.<span class="mut sm" style="display:block">Зараз: спот ${sdir<0?'мінус ✓':'не мінус ✗'} · біди ${m.shAvg!=null?(m.shAvg*100).toFixed(0)+'% '+(m.shAvg<=.35?'✓':'✗'):'—'}. Ціль — ${tS}.</span></div>
+  <div class="${longOk&&R?'on':''}"><span class="tg g">ЛОНГ</span> якщо 15m закриється вище ${R?fpx(R.p):'стелі'}, спот у плюсі і індекс ≥ 55.<span class="mut sm" style="display:block">Зараз: спот ${sdir>0?'плюс ✓':'не плюс ✗'} · індекс ${m.idx.toFixed(0)} ${m.idx>=55?'✓':'✗'}. Ціль — ${tL}.</span></div></div>
+  <div class="mut sm" style="margin-top:6px">Умови сценаріїв узято з розбору Liquidar (Mr. Trader Pro, 14.12) — бектестом не перевірені, лише орієнтир. Стіни оновлюються на сервері раз на ~5 хв.</div>`}
+ $('pict').textContent=`${c} · ${new Date(m.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}`;
+ $('picb').innerHTML=`<div class="pg"><div><div class="ph">Момент <span class="tg ${mc}">${mt}</span></div>${M.map(x=>x[1]).join('')}</div><div><div class="ph">Фон <span class="tg ${fc}">${ft}</span></div>${F.map(x=>x[1]).join('')}</div></div>
+ <div class="vd">${mc===fc&&mc!=='w'?`Момент і фон в один бік — <b>${mt}</b>.`:mc!=='w'&&fc!=='w'?`У моменті <b>${mt}</b>, у фоні <b>${ft}</b> — суперечать, рішення за рівнем.`:`Момент: <b>${mt}</b> · фон: <b>${ft}</b>.`} Це картина ринку, не сигнал входу.</div>${cor}`}
 
 /* графік */
 let CH=null,CS=null,CV=null,chKey='',WL=[],chLen=0,chFirst=0;
@@ -892,6 +957,8 @@ async function farLoad(c,mid,cbRaw){if(FAR.busy||(FAR.c===c&&Date.now()-FAR.t<3e
    J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT&sz=5000`).then(j=>{const d=okB(j.data&&j.data[0]);return{k:'OKX',b:num(d.bids),a:num(d.asks)}},e=>({k:'OKX',err:e.message})),
    Promise.resolve(cbRaw?{k:'Coinbase',b:cbRaw.b,a:cbRaw.a}:{k:'Coinbase',err:'нема'})]);
   if(c!==st.coin)return;
+  /* глибина ±5 / 10 / 30% — лише по майданчиках, чий стакан покриває смугу з обох боків (14.12, за розбором Liquidar) */
+  {const bands=[];for(const w of [.05,.1,.3]){let B=0,A=0;const ks=[];for(const o of src){if(o.err||!o.b||!o.b.length||!o.a||!o.a.length)continue;if(o.b[o.b.length-1][0]>mid*(1-w)||o.a[o.a.length-1][0]<mid*(1+w))continue;ks.push(o.k);for(const[p,q]of o.b){if(p<mid*(1-w))break;if(p<=mid)B+=p*q}for(const[p,q]of o.a){if(p>mid*(1+w))break;if(p>=mid)A+=p*q}}bands.push({w,B,A,ks})}st.depth={c,t:Date.now(),bands};try{renderPic()}catch(_){}}
   const R=.15,bs=nice(mid*.005),BM=new Map(),AM=new Map(),cov=[];
   for(const o of src){if(o.err||!o.b||!o.b.length||!o.a||!o.a.length){cov.push({k:o.k,err:o.err||'порожньо'});continue}
    cov.push({k:o.k,dn:(1-o.b[o.b.length-1][0]/mid)*100,up:(o.a[o.a.length-1][0]/mid-1)*100});
