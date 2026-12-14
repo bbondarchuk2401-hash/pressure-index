@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 18:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 18:20</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -467,7 +467,7 @@ async function picBg(c){if(PB2.busy)return;PB2.busy=1;try{
   const cr=PB2.crowd[c];if(!cr||Date.now()-cr.t>36e5)jobs.push(JT(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${c}USDT&period=1d&limit=500`,{},10000).then(j=>{const l=(j.result&&j.result.list||[]).map(x=>+x.buyRatio);if(l.length<61){PB2.crowd[c]={t:Date.now(),none:1,n:l.length};return}const cur=l[0],h=l.slice(1);PB2.crowd[c]={t:Date.now(),cur,pr:h.filter(x=>x<cur).length/h.length,n:h.length}},()=>{PB2.crowd[c]={t:Date.now(),none:1}}));
   if(ETFC[c]&&!EF)jobs.push(loadEtf().catch(()=>{}));
   await Promise.all(jobs)}finally{PB2.busy=0}try{renderPic()}catch(e){$('picb').textContent='Картина: '+e.message}}
-function svVerdict(dS,dP){const dir=x=>!x||x.err?null:Math.abs(x.sh-.5)<.02?0:Math.sign(x.sh-.5);const a=dir(dS),b=dir(dP);
+function svVerdict(dS,dP){const dir=x=>!x||x.err?null:Math.abs(x.sh-.5)<.02?0:Math.sign(x.sh-.5);const a=dir(dS),b=dP&&!dP.err&&dP.min<15?null:dir(dP); /* перп рахується з відкриття сторінки — у вердикт лише після 15 хв */
  if(a==null)return{l:'w',t:'спот: нема даних'};
  if(a!==0&&b!=null&&a===b)return{l:a>0?'g':'r',t:`спот підтверджує: ${a>0?'купують':'продають'} і на споті, і на перпі`};
  if(a===0&&b)return{l:'w',t:`тисне перп (${b>0?'покупці':'продавці'}), спот рівний — тиск слабший, ніж здається`};
