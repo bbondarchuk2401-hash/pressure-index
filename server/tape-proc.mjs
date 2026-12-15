@@ -141,19 +141,23 @@ async function coinbase() {
 function liveBook(c) {
   const sym = c + 'USDT';
   const B = { bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map() };
-  stat.books[c] = { ready: false, resync: 0 };
+  stat.books[c] = { ready: false, gaps: 0 };
+  // Знімок — не частіше 1 разу на 10 хв на монету (15.12 21:20: часті знімки дали HTTP 429 від Binance).
+  // Пропущене оновлення не страшне: diff-потік шле повну кількість на рівні, тож рівень виправиться при наступній зміні.
+  let lastSnap = 0;
   async function snapshot() {
+    if (Date.now() - lastSnap < 600e3) { B.ready = true; stat.books[c].ready = true; return; }
+    lastSnap = Date.now();
     B.ready = false; B.bids.clear(); B.asks.clear(); B.walls.clear();
     try {
       const s = await J(`https://fapi.binance.com/fapi/v1/depth?symbol=${sym}&limit=1000`);
       for (const [p, q] of s.bids) B.bids.set(+p, +q);
       for (const [p, q] of s.asks) B.asks.set(+p, +q);
       B.last = s.lastUpdateId;
-      const pend = B.buf.filter(e => e.u >= B.last); B.buf = [];
-      let first = true;
-      for (const e of pend) { if (first && !(e.U <= B.last && e.u >= B.last)) continue; apply(e); first = false; }
+      const pend = B.buf.filter(e => e.u > B.last); B.buf = [];
+      for (const e of pend) apply(e);
       B.ready = true; stat.books[c].ready = true;
-    } catch (e) { errLog('стакан ' + c, e); setTimeout(snapshot, 30e3); }
+    } catch (e) { errLog('стакан ' + c, e); B.ready = true; stat.books[c].ready = true; } // без знімка — далі на diff-потоці
   }
   function apply(e) {
     for (const [p, q] of e.b) { const P = +p, Q = +q; if (Q === 0) B.bids.delete(P); else B.bids.set(P, Q); }
@@ -161,11 +165,11 @@ function liveBook(c) {
     B.last = e.u;
   }
   socket('стакан ' + c, `wss://fstream.binance.com/public/stream?streams=${sym.toLowerCase()}@depth@500ms`, {
-    onOpen: () => { B.buf = []; B.ready = false; setTimeout(snapshot, 1500); },
+    onOpen: () => { B.buf = []; B.ready = false; lastSnap = 0; setTimeout(snapshot, 1500 + BOOK_COINS.indexOf(c) * 5000); },
     onMsg: raw => {
       const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return;
       if (!B.ready) { B.buf.push(e); if (B.buf.length > 2000) B.buf.shift(); return; }
-      if (e.pu !== B.last) { stat.books[c].resync++; B.buf = [e]; snapshot(); return; }
+      if (e.pu !== B.last) stat.books[c].gaps = (stat.books[c].gaps || 0) + 1; // пропуск — рахуємо, але не перезапитуємо знімок
       apply(e); walls(e.E);
     },
   });
