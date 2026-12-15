@@ -5,7 +5,8 @@
 // 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
 // 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
-// 6) Потік спот/перп і OI щохвилини-5 (flow.mjs) + сирі файли історії для дослідження (/hist).
+// 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
+// 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
 // HTTP за Caddy (HTTPS): /hist, /status, /analysis, /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,6 +18,7 @@ import { startScenarios } from './scenario.mjs';
 import { startEtfFunds } from './etf-funds.mjs';
 import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
+import { startTape } from './tape.mjs';
 import zlib from 'node:zlib';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
@@ -24,6 +26,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
+let TAPE = null; // стрічка угод і живий стакан (tape.mjs → tape-proc.mjs)
 const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SEED = 'https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
@@ -254,7 +257,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
@@ -279,9 +282,9 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
-      res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; return res.end(zlib.gzipSync(fs.readFileSync(F(f))));
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow|tape|big|liq|book|wev)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
@@ -303,5 +306,6 @@ try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } 
 try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { log('ETF по фондах не стартували', e.message); }
 try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
 try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
+try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни
