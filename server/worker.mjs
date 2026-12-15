@@ -20,6 +20,7 @@ import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
 import { startTape } from './tape.mjs';
 import zlib from 'node:zlib';
+import os from 'node:os';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
 
@@ -257,7 +258,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, sys: SYS() });
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
@@ -307,5 +308,18 @@ try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { l
 try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
 try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
+
+// Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
+// пам'ять, диск. Пік за добу — sysPeak (скидається о 00:00 UTC).
+const sysPeak = { day: '', load1: 0, memUsedMB: 0 };
+function SYS() {
+  const l = os.loadavg(), tot = os.totalmem(), free = os.freemem(), used = Math.round((tot - free) / 1048576), d = new Date().toISOString().slice(0, 10);
+  if (sysPeak.day !== d) Object.assign(sysPeak, { day: d, load1: 0, memUsedMB: 0 });
+  sysPeak.load1 = Math.max(sysPeak.load1, l[0]); sysPeak.memUsedMB = Math.max(sysPeak.memUsedMB, used);
+  let disk = null; try { const f = fs.statfsSync(DIR); disk = { totalGB: +(f.blocks * f.bsize / 1e9).toFixed(1), freeGB: +(f.bavail * f.bsize / 1e9).toFixed(1) }; } catch {}
+  return { cpus: os.cpus().length, load: l.map(x => +x.toFixed(2)), memTotalMB: Math.round(tot / 1048576), memUsedMB: used, disk, peak: { ...sysPeak, load1: +sysPeak.load1.toFixed(2) }, node: process.version };
+}
+setInterval(SYS, 60e3);
+
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни
