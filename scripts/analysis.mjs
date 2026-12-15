@@ -110,7 +110,7 @@ async function main() {
 
   // ---------- ETF (DefiLlama) ----------
   const etf = {};
-  try { const fl = await getJ('https://etfs.llama.fi/flows'); for (const g of ['bitcoin', 'ethereum']) { const s = fl.filter(x => x.gecko_id === g).sort((a, b) => a.day < b.day ? -1 : 1); const l = s[s.length - 1]; if (l) etf[g === 'bitcoin' ? 'BTC' : 'ETH'] = { day: l.day.slice(0, 10), v: +l.total_flow_usd || 0, v5: s.slice(-5).reduce((p, x) => p + (+x.total_flow_usd || 0), 0) }; } diag.etf = { ok: true, ...Object.fromEntries(Object.entries(etf).map(([k, v]) => [k, v.day])) }; } catch (e) { diag.etf = { ok: false, err: e.message }; }
+  try { const fl = await getJ('https://etfs.llama.fi/flows'); for (const g of ['bitcoin', 'ethereum']) { const s = fl.filter(x => x.gecko_id === g).sort((a, b) => a.day < b.day ? -1 : 1); const l = s[s.length - 1]; if (l) etf[g === 'bitcoin' ? 'BTC' : 'ETH'] = { day: l.day.slice(0, 10), v: +l.total_flow_usd || 0, v5: s.slice(-5).reduce((p, x) => p + (+x.total_flow_usd || 0), 0), v3: s.slice(-3).reduce((p, x) => p + (+x.total_flow_usd || 0), 0), streak: (() => { let k = 0; const sg = Math.sign(+s[s.length - 1].total_flow_usd || 0); for (let i = s.length - 1; i >= 0 && sg && Math.sign(+s[i].total_flow_usd || 0) === sg; i--) k++; return sg * k; })() }; } diag.etf = { ok: true, ...Object.fromEntries(Object.entries(etf).map(([k, v]) => [k, v.day])) }; } catch (e) { diag.etf = { ok: false, err: e.message }; }
 
   // ---------- кити і топ-30 ----------
   if (!state.wallets || NOW - state.wallets.t > 6 * H) {
@@ -264,7 +264,7 @@ async function main() {
   const pbStats = { all: pbStat(pbClosed), n: state.pb.length, pending: state.pb.filter(s => s.st === 'pending').length, open: state.pb.filter(s => s.st === 'open').length, expired: state.pb.filter(s => s.st === 'expired').length,
     firstDef: pbStat(pbClosed.filter(s => s.f.firstDef)), retest: pbStat(pbClosed.filter(s => !s.f.firstDef)), shelf: pbStat(pbClosed.filter(s => s.f.shelfR)), noShelf: pbStat(pbClosed.filter(s => !s.f.shelfR)),
     glWith: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir > 0)), glAgainst: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir <= 0)),
-    etfWith: pbStat(pbClosed.filter(s => s.f.etf5 != null && Math.sign(s.f.etf5) === s.f.dir)), etfAgainst: pbStat(pbClosed.filter(s => s.f.etf5 != null && Math.sign(s.f.etf5) !== s.f.dir)) };
+    etfWith: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) === s.f.dir)), etfAgainst: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) !== s.f.dir)) };
 
   // ---------- статистика і депозит ----------
   state.setups = state.setups.filter(s => NOW - s.t < 45 * D);
@@ -420,7 +420,8 @@ async function main() {
     if (wc) { shelf = wc.walls.filter(x => x.r >= STRONG.r && x.age >= STRONG.age && x.s === (dir < 0 ? 'a' : 'b') && x.p >= z.lo * 0.996 && x.p <= z.hi * 1.004).sort((a, b) => b.u - a.u)[0] || null;
       why.push(shelf ? `полка ${dir < 0 ? 'продавця' : 'покупця'} у зоні: ${fmt(shelf.p)} ($${(shelf.u / 1e6).toFixed(2)}M, ×${shelf.r.toFixed(1)}, стоїть ${Math.round(shelf.age)} хв)` : 'сильної полки в зоні немає'); }
     const eb = etf.BTC; const etf5 = eb && NOW - Date.parse(eb.day) < 4 * D ? Math.round(eb.v5) : null;
-    if (etf5 != null) why.push(`ETF BTC за 5 днів: ${etf5 > 0 ? 'приплив' : 'відтік'} $${(Math.abs(etf5) / 1e6).toFixed(0)}M — ${Math.sign(etf5) === dir ? 'у бік угоди' : 'проти угоди'}`);
+    const etf3 = etf5 != null ? Math.round(eb.v3) : null, etfStreak = etf5 != null ? eb.streak : null;
+    if (etf5 != null) why.push(`ETF BTC: 3 останні сесії ${etf3 > 0 ? 'приплив' : 'відтік'} $${(Math.abs(etf3) / 1e6).toFixed(0)}M (${Math.sign(etf3) === dir ? 'у бік угоди' : 'проти угоди'}), серія ${Math.abs(etfStreak)} ${etfStreak > 0 ? 'днів притоку' : 'днів відтоку'}; за 5 сесій ${etf5 > 0 ? '+' : '−'}$${(Math.abs(etf5) / 1e6).toFixed(0)}M`);
     const cr = crowd[c]; let net = 0; for (const m of state.moves) if (m.c === c && m.t > NOW - 4 * H) net += m.dir * m.v;
     const bk = book[c], fu = +ctx[c].funding * 100;
     if (cr && cr.p != null) why.push(`натовп: ${(cr.v * 100).toFixed(0)}% рахунків у лонгу (${(cr.p * 100).toFixed(0)}-й перцентиль)`);
@@ -428,7 +429,7 @@ async function main() {
     return { id: 'PB-' + c + '-' + NOW, c, side: dir > 0 ? 'long' : 'short', t: NOW, score: null, pb: true, why, reg: regime ? regime.k : null,
       px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1x), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending',
       f: { dir, btc: btcDir, firstDef: !z.touch, touch: z.touch, obAgeH: n - 1 - z.k, dist: +(z.d * 100).toFixed(2), shelfR: shelf ? +shelf.r.toFixed(1) : 0, shelfU: shelf ? Math.round(shelf.u) : 0, walls: !!wc,
-        etf5, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(dir > 0 ? bk : 1 - bk).toFixed(3) : null, fund: +fu.toFixed(5),
+        etf5, etf3, etfStreak, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(dir > 0 ? bk : 1 - bk).toFixed(3) : null, fund: +fu.toFixed(5),
         stop: +(stopD * 100).toFixed(2), atr: +(a1 / px * 100).toFixed(3), hr: new Date(NOW).getUTCHours(), reg: regime ? regime.k : null, gl: null } };
   }
 
