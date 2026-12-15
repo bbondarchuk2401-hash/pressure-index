@@ -15,7 +15,7 @@
 //   book-YYYY-MM-DD.jsonl кожні 10 с: [t, монета, mid, біди $ у ±0,25/0,5/1/2 %, аски $ у ±0,25/0,5/1/2 %, топ-5 бідів [ціна,$], топ-5 асків]
 //   (з 15.12 ≈ 21:45 останнє поле book — [біди, аски] стін, що жили < 2 с: «мерехтіння»)
 //   wev-YYYY-MM-DD.jsonl — події стін, що прожили ≥ 2 с або були з'їдені (рівень ≥ ×5 медіани рівнів у ±2 % і ≥ 100 000 $): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
-// Стан: tape-stat.json щохвилини. Зберігаємо 30 днів.
+// Стан: tape-stat.json щохвилини. Зберігаємо 30 днів; події стін wev — 14 днів (≈2 000/хв ≈ 170 МБ/добу).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -236,7 +236,7 @@ setInterval(() => {
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
   stat.at = Date.now();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
-  try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > KEEP_DAYS * 864e5) fs.unlinkSync(F(f)); } } catch {}
+  try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);
 process.once('SIGTERM', () => { try { flush(true); } catch {} process.exit(0); });
 process.on('uncaughtException', e => errLog('uncaught', e));
