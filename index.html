@@ -71,6 +71,22 @@ header h1{font-size:20px;margin:0}
 #pic .tg{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}#pic .tg.g{background:#1f5c41}#pic .tg.r{background:#6b2a2a}#pic .tg.w{background:#2a3442}
 @media(max-width:600px){#pic .pg,#pic .sc{grid-template-columns:1fr}}
 </style>
+<style>
+#sup{margin-bottom:12px}#sup .hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+#sup .px{font-size:30px;font-weight:800;line-height:1.1}#sup .bdg{border:2px solid var(--ln);border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px;display:inline-flex;gap:6px;align-items:center}
+#sup .bdg.g{border-color:var(--g)}#sup .bdg.r{border-color:var(--r)}#sup .bdg i{width:9px;height:9px;border-radius:50%;background:#8b95a3}#sup .bdg.g i{background:var(--g)}#sup .bdg.r i{background:var(--r)}
+#sup .bar{position:relative;height:12px;background:#1b222c;border-radius:6px;margin:10px 0 2px}#sup .bar .f{position:absolute;top:0;bottom:0;border-radius:6px}
+#sup .bar .k{position:absolute;top:-3px;width:16px;height:16px;border-radius:50%;background:#e6edf3;border:2px solid #0c1016;transform:translateX(-50%)}
+#sup .ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+#sup .mt{display:grid;grid-template-columns:12px minmax(0,auto) minmax(0,1fr) 34px;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--ln);font-size:13px}
+#sup .mt i{width:9px;height:9px;border-radius:50%;background:#e6edf3;align-self:center}#sup .mt i.g{background:var(--g)}#sup .mt i.r{background:var(--r)}
+#sup .mt .v{color:var(--mut);min-width:0}#sup .mt .p{text-align:right;font-weight:800}#sup .mt .p.g{color:var(--g)}#sup .mt .p.r{color:var(--r)}
+#sup .st{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:13px}
+#sup .st dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:6px 0 0}#sup .st dt{color:var(--mut)}#sup .st dd{margin:0;min-width:0}
+#sup .ttl{color:#5b9cff;font-weight:800}
+@media(max-width:600px){#sup .mt{grid-template-columns:12px minmax(0,1fr) 30px}#sup .mt .v{grid-column:2/4;grid-row:2}}
+</style>
+<section class="card" id="sup"><h2>Сетап · бали <span class="mut sm" id="supt" style="font-weight:400"></span></h2><div id="supb" class="sm mut">Чекаю дані…</div></section>
 <section class="card" id="pic"><h2>Картина · момент проти фону <span class="mut sm" id="pict" style="font-weight:400"></span></h2><div id="picb" class="sm mut">Чекаю дані…</div></section>
 <div class="grid">
 <section class="card"><h2 id="t1">Індекс</h2>
@@ -511,8 +527,78 @@ function renderPic(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,L=(l,
   cor+=`<div class="vd"><b>Журнал сценаріїв (сервер, усі 30 монет, з ${new Date(J2.started).toLocaleDateString('uk-UA')}):</b> умови виконані — ${g(J2.stats.met)} · без умов — ${g(J2.stats.notmet)} · відкрито зараз ${op.length}${oc.length?` (${c}: ${oc.map(x=>`${x.side==='long'?'лонг':'шорт'} від ${fpx(x.entry)}, стоп ${fpx(x.stop)}, ціль ${fpx(x.tp)}${x.met?' · умови ✓':' · умови ✗'}`).join('; ')})`:''}.<span class="mut sm" style="display:block">Записуються всі пробої коридору; стоп — за рівень на 0,5%, не ближче 1%; ціль — перша стіна за рівнем не ближче за стоп, інакше дзеркальна ширина коридору; 6 год; комісія 0,1%. Висновки — коли набереться ≥ 30 угод у кожній групі.</span></div>`}}
  $('pict').textContent=`${c} · ${new Date(m.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}`;
  $('picb').innerHTML=`<div class="pg"><div><div class="ph">Момент <span class="tg ${mc}">${mt}</span></div>${M.map(x=>x[1]).join('')}</div><div><div class="ph">Фон <span class="tg ${fc}">${ft}</span></div>${F.map(x=>x[1]).join('')}</div></div>
- <div class="vd">${mc===fc&&mc!=='w'?`Момент і фон в один бік — <b>${mt}</b>.`:mc!=='w'&&fc!=='w'?`У моменті <b>${mt}</b>, у фоні <b>${ft}</b> — суперечать, рішення за рівнем.`:`Момент: <b>${mt}</b> · фон: <b>${ft}</b>.`} Це картина ринку, не сигнал входу.</div>${cor}`}
+ <div class="vd">${mc===fc&&mc!=='w'?`Момент і фон в один бік — <b>${mt}</b>.`:mc!=='w'&&fc!=='w'?`У моменті <b>${mt}</b>, у фоні <b>${ft}</b> — суперечать, рішення за рівнем.`:`Момент: <b>${mt}</b> · фон: <b>${ft}</b>.`} Це картина ринку, не сигнал входу.</div>${cor}`;try{renderSetup()}catch(e){$('supb').textContent='Сетап: '+e.message}}
 
+
+/* ===== Сетап · бали (15.12.2026, за карткою Liga P3 / Liquidar «Day trade сетап») =====
+   П'ять метрик → бал −10…+10: стакани ±2, алерт-радар ±1, тиск ±2, спот-полиця ±4, ф'юч-полиця ±1.
+   Вето «А»: для лонгу біди спот ±1% ≥ 50% і спот за 1 год купує (для шорту навпаки); без А — лише «підготовка».
+   Стоп — за полицю, не ближче 1% від входу; TP1 = 1R (50% + стоп у беззбиток), TP2 — перед першою сильною стіною або 2R; горизонт 2–4 год.
+   Ваги й пороги — наші, бектестом НЕ перевірені. */
+const SUP_DEP=945,SUP_RISK=.005;
+function supSession(){const h=+new Date().toLocaleString('en-GB',{timeZone:'Europe/Kyiv',hour:'2-digit',hour12:false}),m=new Date().getMinutes(),t=h*60+m;
+ return t<60?'Ніч':t<540?'Азія':t<840?'Європа':t<990?'Міжсесія':t<1380?'США':'Ніч'}
+function supShelf(ws,px,bs){ // найсильніша полиця кожного боку в межах 1%, вага за близькістю
+ const S=(ws||[]).filter(w=>w.r>=5&&w.age>=10),pick=(side)=>{let best=null;for(const w of S){if(side==='b'?w.p>=px:w.p<=px)continue;const d=Math.abs(w.p/px-1);if(d>.01)continue;const v=w.u*(1-d/.01);if(!best||v>best.v)best={...w,d,v}}return best};
+ const b=pick('b'),a=pick('a'),B=b?b.v:0,A=a?a.v:0;return{b,a,dom:B+A?(B-A)/(B+A):0}}
+function renderSetup(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,W=PB2.walls&&PB2.walls.coins&&PB2.walls.coins[c],px=m.price||(W&&W.mid);
+ if(!W||!px){$('supb').textContent=PB2.werr?'Сервер стін недоступний: '+PB2.werr:'Чекаю стіни сервера…';return}
+ if(!W.sw){$('supb').textContent='Сервер ще не віддає окремі стіни спот/перп — з’являться після оновлення сервера (до ~10 хв).';return}
+ const sg=x=>x>0?'g':x<0?'r':'w',pt=x=>(x>0?'+':'')+x,pc=x=>(x*100).toFixed(0)+'%',R=[];
+ const dS=m.dS&&!m.dS.err?m.dS:null,dP=m.dP&&!m.dP.err?m.dP:null;
+ // 1 стакани
+ let s1=0;if(W.shS!=null)s1+=W.shS>=.55?1:W.shS<=.45?-1:0;if(dS)s1+=dS.sh>=.55?1:dS.sh<=.45?-1:0;
+ R.push(['Стакани',`біди спота ${W.shS!=null?pc(W.shS):'—'} · CVD спота ${dS?`${dS.d>0?'+':''}${fq(dS.d)} ${c} (${pc(dS.sh)})`:'—'}`,s1]);
+ // 2 алерт-радар: зникли за годину (бік біда — мінус, аска — плюс) і нові сильні полиці ±1% (бід плюс, аск мінус)
+ const gone=[...(W.sw.gone||[]),...(W.pw&&W.pw.gone||[])],nw=[...W.sw.walls,...(W.pw?W.pw.walls:[])].filter(w=>w.r>=5&&w.age<60&&w.age>=10&&Math.abs(w.p/px-1)<=.01);
+ const rv=gone.reduce((a,g)=>a+(g.s==='b'?-1:1),0)+nw.reduce((a,w)=>a+(w.s==='b'?1:-1),0),s2=Math.sign(rv);
+ const gt=gone.map(g=>`${g.s==='b'?'бід':'аск'} ${fpx(g.p)} ${g.e?'з’їли':'зняли'}`),nt=nw.map(w=>`нова ${w.s==='b'?'бід':'аск'}-полиця ${fpx(w.p)}`);
+ R.push(['Алерт-радар',gt.length||nt.length?[...gt,...nt].slice(0,3).join(' · '):'за годину знять і нових полиць немає',s2]);
+ // 3 тиск
+ const s3=m.idx>=70?2:m.idx>=60?1:m.idx<=30?-2:m.idx<=40?-1:0,zl=m.idx>=60?'«Купують»':m.idx<=40?'«Продають»':'«Паритет»';
+ R.push(['Тиск',`індекс тиску ${m.idx.toFixed(0)} ${zl}`,s3]);
+ // 4 спот-полиця
+ const SP=supShelf(W.sw.walls,px,W.bs),s4=Math.max(-4,Math.min(4,Math.round(4*SP.dom)));
+ const wt=w=>w?`${fpx(w.p)} (${w.p<px?'−':'+'}${(w.d*100).toFixed(2).replace('.',',')}%, $${fq(w.u)}, ${Math.round(w.age)} хв)`:'—';
+ R.push(['Спот-полиця',`бід ${wt(SP.b)} · аск ${wt(SP.a)}`,s4]);
+ // 5 ф'юч-полиця
+ const PP=W.pw?supShelf(W.pw.walls,px,W.bs):{dom:0},s5=Math.round(PP.dom);
+ R.push(['Ф’юч-полиця',`перп-бід ${wt(PP.b)} · перп-аск ${wt(PP.a)}${dP?` · CVD перпа ${dP.d>0?'+':''}${fq(dP.d)} (за ${dP.min} хв)`:''}`,s5]);
+ const S=R.reduce((a,x)=>a+x[2],0),dir=S>=4?1:S<=-4?-1:0;
+ // вето А
+ const aL=W.shS!=null&&W.shS>=.5&&dS&&dS.sh>.5,aS=W.shS!=null&&W.shS<=.5&&dS&&dS.sh<.5,A=dir>0?aL:dir<0?aS:false;
+ const vet=dir>0&&!aL?`біди спота ${W.shS!=null?pc(W.shS):'—'}${dS&&dS.sh<=.5?', спот продає':''}`:dir<0&&!aS?`біди спота ${W.shS!=null?pc(W.shS):'—'}${dS&&dS.sh>=.5?', спот купує':''}`:'';
+ const lab=Math.abs(S)>=7?'ДИСБАЛАНС':dir?'ПЕРЕКІС':'РІВНОВАГА';
+ // сетап
+ let set='';
+ if(dir){const L=dir>0,sh=L?(SP.b||PP.b):(SP.a||PP.a),sh2=L?PP.b:PP.a;
+  if(!sh)set=`<div class="st"><span class="ttl">Сетап</span> бал є, але ${L?'бід':'аск'}-полиці в межах 1% немає — входу немає.</div>`;
+  else{const bs=W.bs,zA=L?sh.p:sh.p-bs,zB=L?sh.p+bs:sh.p,en=(zA+zB)/2;
+   let stc=L?Math.min(sh.p,sh2&&sh2.p<en&&en/sh2.p-1<=.015?sh2.p:sh.p)*(1-.002):Math.max(sh.p,sh2&&sh2.p>en&&sh2.p/en-1<=.015?sh2.p:sh.p)*(1+.002);
+   const minS=L?en*.99:en*1.01,stp=L?Math.min(stc,minS):Math.max(stc,minS),r=Math.abs(en-stp),rp=r/en,tp1=en+dir*r;
+   const opp=(W.walls||[]).filter(w=>w.r>=5&&(L?w.s==='a'&&w.p>tp1&&w.p<=en+3*r:w.s==='b'&&w.p<tp1&&w.p>=en-3*r)).sort((a,b)=>L?a.p-b.p:b.p-a.p)[0];
+   const tp2=opp?opp.p*(L?.999:1.001):en+dir*2*r,tp2R=Math.abs(tp2-en)/r,sum=SUP_DEP*SUP_RISK/rp;
+   const why=`${dS?`Спот ${dS.sh>.5?'купує':'продає'} (CVD ${dS.d>0?'+':''}${fq(dS.d)}), `:''}індекс ${m.idx.toFixed(0)}; ${L?'бід':'аск'}-полиця ${fpx(sh.p)} ${L?'під':'над'} ціною${sh===SP.b||sh===SP.a?' на споті':' на перпі'}. ${A?'Умова А виконана.':`Вето: ${vet} — поки підготовка.`}${(L?SP.a:SP.b)?` ${L?'Зверху аск':'Знизу бід'} ${fpx((L?SP.a:SP.b).p)} — перша перешкода.`:''}`;
+   set=`<div class="st"><span class="ttl">Сетап</span> <b>${A?(L?'лонг · вхід від полиці':'шорт · вхід від полиці'):(L?'підготовка лонга · вхід після А':'підготовка шорта · вхід після А')}</b>
+   <dl><dt>Вхід</dt><dd>${L?'відкат':'відскок'} до ${fpx(zA)}–${fpx(zB)}, закриття 1h ${L?'над':'під'} полицею${A?'':' + А'}</dd>
+   <dt>Сума</dt><dd>${Math.round(sum).toLocaleString('uk-UA')} $ (ризик ${(SUP_RISK*100).toString().replace('.',',')}% від ${SUP_DEP} $)</dd>
+   <dt>Стоп</dt><dd>${fpx(stp)} — ${(rp*100).toFixed(2).replace('.',',')}% від входу${stp===minS?' (мінімум 1%)':` (за ${L?'бід':'аск'}-полицю${sh2&&sh2!==sh?' і перп-полицю':''})`}</dd>
+   <dt>TP1</dt><dd>${fpx(tp1)} · 1R — закрити 50%, стоп у беззбиток</dd>
+   <dt>TP2</dt><dd>${fpx(tp2)} · ${tp2R.toFixed(1).replace('.',',')}R${opp?` — перед стіною ${fpx(opp.p)} ($${fq(opp.u)})`:' — сильних стін до 3R немає'}</dd>
+   <dt>Горизонт</dt><dd>2–4 год; не заповнився за 2 год — скасувати</dd>
+   <dt>Скасування</dt><dd>зняли ${L?'бід':'аск'} ${fpx(sh.p)} / закриття 1h ${L?'нижче':'вище'} нього</dd></dl>
+   <div style="margin-top:8px"><span class="ttl">Чому</span> ${why}</div></div>`}}
+ else set=`<div class="st"><span class="ttl">Сетап</span> бал ${pt(S)} — у межах −3…+3 перекосу немає, сетапу немає.</div>`;
+ const pos=v=>(v+10)/20*100,cl=S>0?'var(--g)':S<0?'var(--r)':'#8b95a3';
+ $('supt').textContent=`${c} · ${supSession()} · ${new Date(m.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}`;
+ $('supb').innerHTML=`<div class="hd"><div><div class="mut sm">${c} · спот ${W.vS?W.vS.length:0} + перп ${W.vP?W.vP.length:0} стакани</div><div class="px">${fpx(px)}</div></div>
+ <div style="text-align:right"><span class="bdg ${sg(dir)}"><i></i>${lab} ${S>0?'↑':S<0?'↓':''}</span><div class="mut sm" style="margin-top:4px">${dir?(A?`S ${pt(S)}, умова А виконана`:`S ${pt(S)}, але А не виконано (${vet}) → вето`):`S ${pt(S)}`}</div></div></div>
+ <div style="display:flex;gap:10px;align-items:center"><span class="mut">Підсумковий бал</span><b style="color:${cl};font-size:18px">${pt(S)}</b></div>
+ <div class="bar"><div class="f" style="left:${Math.min(pos(0),pos(S))}%;width:${Math.abs(pos(S)-pos(0))}%;background:${cl}"></div><div class="k" style="left:${pos(S)}%"></div></div>
+ <div class="ax"><span>−10</span><span>−7</span><span>−4</span><span>0</span><span>+4</span><span>+7</span><span>+10</span></div>
+ <div style="margin-top:8px">${R.map(([n,v,p])=>`<div class="mt"><i class="${sg(p)}"></i><b>${n}</b><span class="v">${v}</span><span class="p ${sg(p)}">${pt(p)}</span></div>`).join('')}</div>
+ ${set}
+ <div class="mut sm" style="margin-top:8px">Стіни: сервер, знімок ${new Date(W.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} (раз на ~5 хв); сильна полиця — ≥ ×5 медіани свого ринку і стоїть ≥ 10 хв. Ваги балів і вето — наші, бектестом не перевірені. Не фінпорада.</div>`}
 /* графік */
 let CH=null,CS=null,CV=null,chKey='',WL=[],chLen=0,chFirst=0;
 const fitCh=()=>{if(CH&&chLen)CH.timeScale().setVisibleLogicalRange({from:chLen-140,to:chLen+8})};

@@ -55,6 +55,39 @@ const VEN = [
 ];
 
 // ---------- стіни ----------
+// частка бідів у стакані ±1% (середнє по майданчиках набору)
+function share1(set) {
+  let sum = 0, n = 0;
+  for (const o of set) { const m = (o.b[0][0] + o.a[0][0]) / 2, cov = Math.min(0.01, 1 - o.b[o.b.length - 1][0] / m, o.a[o.a.length - 1][0] / m - 1); if (!(cov > 0)) continue; let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - cov)) break; B += q; } for (const [p, q] of o.a) { if (p > m * (1 + cov)) break; A += q; } if (B + A > 0) { sum += B / (B + A); n++; } }
+  return n ? +(sum / n).toFixed(4) : null;
+}
+// стіни одного ринку (спот або перп): ±3%, кошики як у зведених, стіна ≥ ×3 медіани ринку, вік між сканами;
+// зникла сильна стіна (≥ ×5, стояла ≥ 20 хв) іде в журнал gone на 60 хв: e=1 — ціна дійшла до неї (з'їли), e=0 — зняли
+const GONE = readJ(F('walls-gone.json'), {});
+function mkt(key, set, mid, bs, now) {
+  const lo = mid * 0.97, hi = mid * 1.03, B = new Map(), A = new Map();
+  for (const o of set) {
+    for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = B.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; B.set(k, x); }
+    for (const [p, q] of o.a) { if (p > hi) break; if (p < mid) continue; const k = Math.ceil(p / bs), x = A.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; A.set(k, x); }
+  }
+  const all = [...B.values(), ...A.values()].map(x => x[0]).sort((a, b) => a - b), med = all[Math.floor(all.length / 2)] || 1;
+  const st = WS[key] || (WS[key] = {}), cur = [], seen = new Set();
+  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const r = x[0] / med; if (r >= MIN_R) { const p = x[1] / x[0]; cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); } }
+  for (const w of cur) {
+    let k2 = w.s + w.n;
+    for (const d of [0, -1, 1]) { const kk = w.s + (w.n + d); if (st[kk] && !seen.has(kk)) { k2 = kk; break; } }
+    seen.add(k2); const o = st[k2]; st[k2] = { s: w.s, p: w.p, u: w.u, r: w.r, t0: o ? o.t0 : now, t1: now, rm: Math.max(w.r, o && o.rm || 0) };
+  }
+  const g = (GONE[key] || []).filter(x => now - x.t < 36e5);
+  for (const k of Object.keys(st)) if (!seen.has(k)) {
+    const w = st[k];
+    if ((w.rm || w.r) >= 5 && w.t1 - w.t0 >= 20 * 6e4 && Math.abs(w.p / mid - 1) <= 0.02) g.push({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +(w.rm || w.r).toFixed(1), age: Math.round((w.t1 - w.t0) / 6e4), e: (w.s === 'b' ? mid <= w.p * 1.001 : mid >= w.p * 0.999) ? 1 : 0, t: now });
+    delete st[k];
+  }
+  GONE[key] = g;
+  return { med: Math.round(med), walls: Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) })).sort((a, b) => b.u - a.u).slice(0, 20), gone: g };
+}
+
 const WS = readJ(F('walls-state.json'), {}); // c -> { key -> { s, p, u, r, t0, t1 } }
 const WALLS = { t: 0, coins: {} };
 const VSTAT = {};
@@ -89,6 +122,12 @@ async function scanCoin(c) {
   let shSum = 0, shN = 0;
   for (const o of ok) { const m = (o.b[0][0] + o.a[0][0]) / 2, cov = Math.min(0.01, 1 - o.b[o.b.length - 1][0] / m, o.a[o.a.length - 1][0] / m - 1); if (!(cov > 0)) continue; let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - cov)) break; B += q; } for (const [p, q] of o.a) { if (p > m * (1 + cov)) break; A += q; } if (B + A > 0) { shSum += B / (B + A); shN++; } }
   WALLS.coins[c] = { mid: +mid.toPrecision(7), bs, med: Math.round(med), venues: ok.map(o => o.k), walls, sh1: shN ? +(shSum / shN).toFixed(4) : null, t: now };
+  // окремо спот і перп (для бальної картки «Сетап»): свої стіни, вік, частка бідів ±1% і журнал зниклих стін за годину
+  try {
+    const sp = ok.filter(o => /Spot/.test(o.k)), pp = ok.filter(o => /Perp/.test(o.k));
+    if (sp.length) Object.assign(WALLS.coins[c], { sw: mkt(c + '|S', sp, mid, bs, now), shS: share1(sp), vS: sp.map(o => o.k) });
+    if (pp.length) Object.assign(WALLS.coins[c], { pw: mkt(c + '|P', pp, mid, bs, now), shP: share1(pp), vP: pp.map(o => o.k) });
+  } catch (e) { log('mkt', c, e.message); }
   // історія для бектесту (файл на день UTC)
   try { fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: WALLS.coins[c].mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]) }) + '\n'); } catch {}
 }
@@ -97,7 +136,7 @@ async function scanLoop() {
   for (;;) {
     const t0 = Date.now();
     for (const c of LIST) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } await sleep(4000); }
-    WALLS.t = Date.now(); writeJ(F('walls.json'), WALLS); writeJ(F('walls-state.json'), WS);
+    WALLS.t = Date.now(); writeJ(F('walls.json'), WALLS); writeJ(F('walls-state.json'), WS); writeJ(F('walls-gone.json'), GONE);
     // історію тримаємо 60 днів
     try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
     log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
