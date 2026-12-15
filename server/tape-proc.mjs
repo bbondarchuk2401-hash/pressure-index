@@ -6,13 +6,15 @@
 // Кожна угода — у 10-секундний зріз: tape-YYYY-MM-DD.jsonl
 //   [t, монета, v, o, h, l, c, купили $, продали $, угод купівлі, угод продажу,
 //    [купівлі $ за розміром: <100, 100–1k, 1k–10k, 10k–100k, ≥100k], [те саме продажі]]
-// Купівля/продаж = сторона агресора (taker). Coinbase: поле side записується як є — знак перевіряю окремо на даних (cbRaw у стані).
+// Купівля/продаж = сторона агресора (taker). Coinbase: side — сторона мейкера, тож агресор протилежний (виправлено 15.12 ≈ 21:45 Київ;
+//   рядки cb у tape/big до цього часу мають купівлі й продажі навпаки).
 // big-YYYY-MM-DD.jsonl — угоди ≥ 25 000 $: [T, монета, v, 'b'|'s', ціна, $]
 // liq-YYYY-MM-DD.jsonl — ліквідації: [T, монета, v, 'L' (ліквідовано лонг) | 'S' (шорт), ціна, $]
 //   Binance шле не більше 1 ліквідації на символ за секунду — недооцінка; Bybit allLiquidation — повніший.
 // Живий стакан Binance ф'ючерсів BTC, ETH, SOL (diff-потік 500 мс + знімок):
 //   book-YYYY-MM-DD.jsonl кожні 10 с: [t, монета, mid, біди $ у ±0,25/0,5/1/2 %, аски $ у ±0,25/0,5/1/2 %, топ-5 бідів [ціна,$], топ-5 асків]
-//   wev-YYYY-MM-DD.jsonl — події стін (рівень ≥ ×5 медіани рівнів у ±2 % і ≥ 100 000 $): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
+//   (з 15.12 ≈ 21:45 останнє поле book — [біди, аски] стін, що жили < 2 с: «мерехтіння»)
+//   wev-YYYY-MM-DD.jsonl — події стін, що прожили ≥ 2 с або були з'їдені (рівень ≥ ×5 медіани рівнів у ±2 % і ≥ 100 000 $): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
 // Стан: tape-stat.json щохвилини. Зберігаємо 30 днів.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -130,7 +132,8 @@ async function coinbase() {
         for (const x of e.trades || []) {
           const c = x.product_id.split('-')[0], p = +x.price;
           stat.cbRaw[x.side] = (stat.cbRaw[x.side] || 0) + 1;
-          trade(c, 'cb', Date.parse(x.time), p, p * +x.size, x.side === 'SELL');
+          // 15.12 21:40: side у Coinbase market_trades — сторона мейкера (перевірено: при side=SELL ціна в 10-с зрізі росте). Агресор-продавець = side BUY.
+          trade(c, 'cb', Date.parse(x.time), p, p * +x.size, x.side === 'BUY');
         }
       }
     },
@@ -140,7 +143,7 @@ async function coinbase() {
 // ---------- живий стакан Binance ф'ючерсів (BTC, ETH, SOL) ----------
 function liveBook(c) {
   const sym = c + 'USDT';
-  const B = { bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map() };
+  const B = { bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0] };
   stat.books[c] = { ready: false, gaps: 0 };
   // Знімок — не частіше 1 разу на 10 хв на монету (15.12 21:20: часті знімки дали HTTP 429 від Binance).
   // Пропущене оновлення не страшне: diff-потік шле повну кількість на рівні, тож рівень виправиться при наступній зміні.
@@ -190,7 +193,10 @@ function liveBook(c) {
     for (const [k, w] of B.walls) if (!now.has(k)) {
       const crossed = w.s === 'b' ? bb < w.p : ba > w.p;           // ціна пройшла рівень — стіну з'їли
       const far = Math.abs(w.p / mid - 1) > 0.02;                    // вийшла за ±2 % — «away»
-      out.wev.push([t, c, w.s, w.p, Math.round(w.max), t - w.t0, crossed ? 'eaten' : far ? 'away' : 'pulled', +w.d0.toFixed(3)]);
+      // 15.12: ~2 000 подій/хв, половина живе ≈1 с (маркет-мейкери переставляють заявки) → у файл лише ті, що прожили ≥ 2 с;
+      // коротші — лічильник «мерехтіння» по боках у рядку book (останнє поле [біди, аски]).
+      if (t - w.t0 >= 2000 || crossed) out.wev.push([t, c, w.s, w.p, Math.round(w.max), t - w.t0, crossed ? 'eaten' : far ? 'away' : 'pulled', +w.d0.toFixed(3)]);
+      else B.flick[w.s === 'b' ? 0 : 1]++;
       B.walls.delete(k);
     }
   }
@@ -200,7 +206,7 @@ function liveBook(c) {
     const sumB = bands.map(b => { let s = 0; for (const [p, q] of B.bids) if (p >= mid * (1 - b)) s += p * q; return Math.round(s); });
     const sumA = bands.map(b => { let s = 0; for (const [p, q] of B.asks) if (p <= mid * (1 + b)) s += p * q; return Math.round(s); });
     const top = (m, side) => [...m].filter(([p]) => side === 'b' ? p >= mid * 0.98 : p <= mid * 1.02).map(([p, q]) => [p, Math.round(p * q)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
-    out.book.push([Date.now(), c, +mid.toFixed(6), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a')]);
+    out.book.push([Date.now(), c, +mid.toFixed(6), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0];
     // підрізати далекі рівні, щоб не росла пам'ять
     for (const p of B.bids.keys()) if (p < mid * 0.9) B.bids.delete(p);
     for (const p of B.asks.keys()) if (p > mid * 1.1) B.asks.delete(p);
