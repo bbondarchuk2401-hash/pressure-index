@@ -35,7 +35,7 @@ function calcR(s, part, tp1R, px, why) {
 
 let state = {};
 try { state = JSON.parse(fs.readFileSync(IN, 'utf8')); } catch { state = {}; }
-state.setups ||= []; state.shadow ||= []; state.wallets ||= null; state.wfill ||= {}; state.moves ||= []; state.log ||= [];
+state.setups ||= []; state.shadow ||= []; state.pb ||= []; state.wallets ||= null; state.wfill ||= {}; state.moves ||= []; state.log ||= [];
 const diag = {};
 // стіни зі стаканів (пише server/worker.mjs на сервері); на GitHub Actions файлу немає — чинник просто вимкнений
 let WALLS = null;
@@ -110,7 +110,7 @@ async function main() {
 
   // ---------- ETF (DefiLlama) ----------
   const etf = {};
-  try { const fl = await getJ('https://etfs.llama.fi/flows'); for (const g of ['bitcoin', 'ethereum']) { const s = fl.filter(x => x.gecko_id === g).sort((a, b) => a.day < b.day ? -1 : 1); const l = s[s.length - 1]; if (l) etf[g === 'bitcoin' ? 'BTC' : 'ETH'] = { day: l.day.slice(0, 10), v: +l.total_flow_usd || 0 }; } diag.etf = { ok: true, ...Object.fromEntries(Object.entries(etf).map(([k, v]) => [k, v.day])) }; } catch (e) { diag.etf = { ok: false, err: e.message }; }
+  try { const fl = await getJ('https://etfs.llama.fi/flows'); for (const g of ['bitcoin', 'ethereum']) { const s = fl.filter(x => x.gecko_id === g).sort((a, b) => a.day < b.day ? -1 : 1); const l = s[s.length - 1]; if (l) etf[g === 'bitcoin' ? 'BTC' : 'ETH'] = { day: l.day.slice(0, 10), v: +l.total_flow_usd || 0, v5: s.slice(-5).reduce((p, x) => p + (+x.total_flow_usd || 0), 0) }; } diag.etf = { ok: true, ...Object.fromEntries(Object.entries(etf).map(([k, v]) => [k, v.day])) }; } catch (e) { diag.etf = { ok: false, err: e.message }; }
 
   // ---------- кити і топ-30 ----------
   if (!state.wallets || NOW - state.wallets.t > 6 * H) {
@@ -156,11 +156,12 @@ async function main() {
   }
 
   // ---------- оновити старі сетапи (заповнення, стоп, тейки) ----------
-  const need = [...new Set([...state.setups, ...state.shadow].filter(s => s.st === 'pending' || s.st === 'open').map(s => s.c))];
+  const need = [...new Set([...state.setups, ...state.shadow, ...state.pb].filter(s => s.st === 'pending' || s.st === 'open').map(s => s.c))];
   const C15 = {};
   for (const c of need) { try { const k = await HL({ type: 'candleSnapshot', req: { coin: c, interval: '15m', startTime: NOW - 2 * D, endTime: NOW } }); C15[c] = k.map(x => ({ t: x.t, o: +x.o, h: +x.h, l: +x.l, c: +x.c })); } catch {} await sleep(800); }
   for (const s of state.setups) { if (s.st === 'pending' || s.st === 'open') { track(s, C15[s.c]); if (C15[s.c]) s.alt = simAlt(s, C15[s.c]); } }
   for (const s of state.shadow) { if (s.st === 'pending' || s.st === 'open') track(s, C15[s.c]); }
+  for (const s of state.pb) { if (s.st === 'pending' || s.st === 'open') track(s, C15[s.c]); }
 
   // перерахунок R закритих угод під комісії MEXC (одноразово, 14.12.2026; було 0,1% номіналу)
   if (state.feeV !== 2) {
@@ -223,6 +224,48 @@ async function main() {
   diag.walls = WALLS ? { t: WALLS.t, coins: Object.keys(WALLS.coins).length, reject: diag.wallReject || 0 } : 'немає (GitHub)';
   diag.scan = { cand: cand.length, best: cand.slice(0, 5).map(x => `${x.c} ${x.side} ${x.score}`), today: todayN + picked.length, added: picked.length };
 
+  // ---------- ВІДКАТ У ТРЕНДІ (тіньовий журнал PB, з 15.12.2026) ----------
+  // Ідея Богдана (4 шорти SUI 13–15.12): ринок падає, максимуми не оновлюються, полка / 1-й захист, золота лінія, ETF у мінусі, BTC падає.
+  // Бектест 15.12 (claude/backtest-2026-12-15-pullback-trend.md): ретест 1г ведмежого OB + нижчі максимуми — PF 1,39 проти 1,20 у «сліпого» шорту,
+  // але не пройшов правило (вер–жов 1,10 / 0,77). Тому лише тінь: без карток і сповіщень; записуємо всі чинники, щоб навчання показало, що працює.
+  diag.pb = { cand: 0, added: 0, gate: {} };
+  try {
+    const btc4 = C1.BTC ? to4h(C1.BTC.filter(x => x.t + H <= NOW)) : null;
+    let btcDir = 0;
+    if (btc4 && btc4.length >= 55) { const cl = btc4.map(x => x.c), a = ema(cl, 20), b = ema(cl, 50), L = cl.length - 1; btcDir = a[L] < b[L] ? -1 : a[L] > b[L] ? 1 : 0; }
+    diag.pb.btc = btcDir;
+    const gate = (k) => { diag.pb.gate[k] = (diag.pb.gate[k] || 0) + 1; return null; };
+    const pbCand = [];
+    for (const c of COINS) {
+      if (state.pb.some(s => s.c === c && (s.st === 'pending' || s.st === 'open' || NOW - s.t < 4 * H))) { gate('зайнято'); continue; }
+      const c1 = (C1[c] || []).filter(x => x.t + H <= NOW); if (c1.length < 200) { gate('мало свічок'); continue; }
+      const r = evalPB(c, c1, btcDir, gate); if (r) pbCand.push(r);
+    }
+    diag.pb.cand = pbCand.length;
+    for (const x of pbCand) {
+      // золота лінія «Дельти +++» на 15m Binance Perp (EMA9 дельти в разах середньої |дельти| за 20 свічок)
+      try {
+        const k = await getJ(`https://fapi.binance.com/fapi/v1/klines?symbol=${x.c}USDT&interval=15m&limit=120`, {}, 1);
+        const cl = k.filter(r => +r[6] < NOW);
+        const d = cl.map(r => 2 * +r[9] - +r[5]);
+        const nrm = d.map((v, i) => { if (i < 20) return 0; let s = 0; for (let j = i - 20; j < i; j++) s += Math.abs(d[j]); return s ? v / (s / 20) : 0; }).slice(20);
+        const gl = ema(nrm, 9), n = gl.length;
+        if (n > 12) { x.f.gl = +gl[n - 1].toFixed(3); x.f.glMax = +Math.max(...gl.slice(-12)).toFixed(3); x.f.glMin = +Math.min(...gl.slice(-12)).toFixed(3); x.f.glSlope = +(gl[n - 1] - gl[n - 3]).toFixed(3);
+          const g = x.f.gl * x.f.dir; // > 0 — потік у бік угоди
+          x.why.push(`золота лінія 15m ${x.f.gl} (за 3 год ${x.f.glMin}…${x.f.glMax}), нахил ${x.f.glSlope > 0 ? '+' : ''}${x.f.glSlope} — ${g > 0 ? 'потік у бік угоди' : 'потік проти угоди (відкат)'}`); }
+      } catch { x.f.gl = null; }
+      await sleep(300);
+      state.pb.push(x); diag.pb.added++;
+    }
+  } catch (e) { diag.pb.err = e.message; }
+  state.pb = state.pb.filter(s => NOW - s.t < 60 * D);
+  const pbClosed = state.pb.filter(s => s.st === 'closed');
+  const pbStat = (a) => { const w = a.filter(s => s.R > 0).reduce((p, s) => p + s.R, 0), l = -a.filter(s => s.R < 0).reduce((p, s) => p + s.R, 0); return { n: a.length, R: +(w - l).toFixed(2), pf: l ? +(w / l).toFixed(2) : null, win: a.filter(s => s.R > 0).length }; };
+  const pbStats = { all: pbStat(pbClosed), n: state.pb.length, pending: state.pb.filter(s => s.st === 'pending').length, open: state.pb.filter(s => s.st === 'open').length, expired: state.pb.filter(s => s.st === 'expired').length,
+    firstDef: pbStat(pbClosed.filter(s => s.f.firstDef)), retest: pbStat(pbClosed.filter(s => !s.f.firstDef)), shelf: pbStat(pbClosed.filter(s => s.f.shelfR)), noShelf: pbStat(pbClosed.filter(s => !s.f.shelfR)),
+    glWith: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir > 0)), glAgainst: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir <= 0)),
+    etfWith: pbStat(pbClosed.filter(s => s.f.etf5 != null && Math.sign(s.f.etf5) === s.f.dir)), etfAgainst: pbStat(pbClosed.filter(s => s.f.etf5 != null && Math.sign(s.f.etf5) !== s.f.dir)) };
+
   // ---------- статистика і депозит ----------
   state.setups = state.setups.filter(s => NOW - s.t < 45 * D);
   state.shadow = state.shadow.filter(s => NOW - s.t < 45 * D);
@@ -254,7 +297,7 @@ async function main() {
   archive(state, NOW);
   learnStep(state, NOW, CFG);
 
-  const out = { updated: NOW, feeV: state.feeV, arch: state.arch, learn: state.learn, added: picked.map(p => p.id), cfg: CFG, diag, stats, buckets, shadow: state.shadow.slice().sort((a, b) => b.t - a.t), cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
+  const out = { updated: NOW, feeV: state.feeV, arch: state.arch, learn: state.learn, added: picked.map(p => p.id), cfg: CFG, diag, stats, buckets, shadow: state.shadow.slice().sort((a, b) => b.t - a.t), pb: state.pb.slice().sort((a, b) => b.t - a.t), pbStats, cmp, regime, eq, setups: state.setups.slice().sort((a, b) => b.t - a.t), wallets: state.wallets, wfill: state.wfill, moves: state.moves };
   fs.writeFileSync(OUT, JSON.stringify(out));
   console.log(JSON.stringify({ diag, stats }, null, 1));
 
@@ -326,6 +369,67 @@ async function main() {
     return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net),
       // числові чинники для самонавчання (з 14.12.2026)
       f: { side: trend, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(trend > 0 ? bk : 1 - bk).toFixed(3) : null, etf: ef && NOW - Date.parse(ef.day) < 3 * D ? Math.round(ef.v) : null, fund: +fu.toFixed(5), wall: wc ? (wallTag || 'none') : null, stop: +(stopD * 100).toFixed(2), dist: +(Math.abs(entry - px) / px * 100).toFixed(2), atr: +(a1 / px * 100).toFixed(3), hr: new Date(NOW).getUTCHours(), reg: regime ? regime.k : null, tp2R: +(Dn * (tp2 - entry) / R).toFixed(2) } };
+  }
+
+  // ---------- відкат у тренді: ретест 1г OB (тінь) ----------
+  // Ворота (обов'язково): BTC 4г у той самий бік; монета 4г EMA20 vs EMA50; 1г нижчі максимуми (лонг — вищі мінімуми), останній не оновлено;
+  // незачеплений 1г OB 0,2–3% від ціни. Вхід лімітом на ближньому краї OB, стоп за дальнім (+0,1%, мін. 0,6%, макс. 3%). Виходи — як основні.
+  function evalPB(c, c1, btcDir, gate) {
+    const c4 = to4h(c1); if (c4.length < 55) return gate('мало 4г');
+    const cl4 = c4.map(x => x.c), e20 = ema(cl4, 20), e50 = ema(cl4, 50), L4 = cl4.length - 1;
+    const dir = e20[L4] < e50[L4] ? -1 : e20[L4] > e50[L4] ? 1 : 0;
+    if (!dir) return gate('немає 4г тренду');
+    if (c !== 'BTC' && dir !== btcDir) return gate('BTC 4г проти');
+    const n = c1.length, px = c1[n - 1].c, a1 = atr(c1, 14);
+    // 1г структура: свінги 2+2 за 120 год
+    const w = c1.slice(-120), sw = swings(w, 2);
+    if (dir < 0) { const h = sw.hi; if (h.length < 2) return gate('мало свінгів'); const a = h[h.length - 1], b = h[h.length - 2];
+      if (!(a.p < b.p)) return gate('немає нижчого максимуму'); if (w.slice(a.i + 1).some(x => x.h > a.p)) return gate('максимум оновлено'); }
+    else { const l = sw.lo; if (l.length < 2) return gate('мало свінгів'); const a = l[l.length - 1], b = l[l.length - 2];
+      if (!(a.p > b.p)) return gate('немає вищого мінімуму'); if (w.slice(a.i + 1).some(x => x.l < a.p)) return gate('мінімум оновлено'); }
+    // 1г OB: остання свічка проти руху (≤ 4 до), після якої закриття за нею далі ніж 0,5 ATR; не зламаний закриттям
+    const obs = [];
+    for (let k = n - 1; k >= n - 72 && k >= 5; k--) {
+      for (let j = k - 1; j >= k - 4; j--) {
+        const bull = c1[j].c > c1[j].o;
+        if (dir < 0 && bull) { if (c1[k].c < c1[j].l - 0.5 * a1) obs.push({ lo: c1[j].l, hi: c1[j].h, j, k }); break; }
+        if (dir > 0 && !bull && c1[j].c < c1[j].o) { if (c1[k].c > c1[j].h + 0.5 * a1) obs.push({ lo: c1[j].l, hi: c1[j].h, j, k }); break; }
+      }
+    }
+    const live = [];
+    for (const z of obs) {
+      if (live.some(y => y.j === z.j)) continue;
+      const aft = c1.slice(z.k + 1);
+      if (dir < 0 ? aft.some(x => x.c > z.hi) : aft.some(x => x.c < z.lo)) continue;       // зламаний
+      const d = dir < 0 ? (z.lo - px) / px : (px - z.hi) / px;
+      if (d < 0.002 || d > 0.03) continue;                                                     // надто близько / далеко
+      z.touch = aft.filter(x => dir < 0 ? x.h >= z.lo : x.l <= z.hi).length; z.d = d; live.push(z);
+    }
+    if (!live.length) return gate('немає OB у 0,2–3%');
+    const z = live.sort((a, b) => a.d - b.d)[0];
+    const entry = dir < 0 ? z.lo : z.hi;
+    let stop = dir < 0 ? Math.max(z.hi * 1.001, entry * 1.006) : Math.min(z.lo * 0.999, entry * 0.994);
+    const stopD = Math.abs(stop - entry) / entry; if (stopD > CFG.maxStop) return gate('стоп > 3%');
+    const R = Math.abs(entry - stop), tp1x = entry + dir * CFG.tp1R * R, tp2 = entry + dir * CFG.tp2R * R;
+    const why = [`ВІДКАТ У ТРЕНДІ (тінь): 4г ${dir < 0 ? 'вниз' : 'вгору'}, BTC 4г ${btcDir < 0 ? 'вниз' : btcDir > 0 ? 'вгору' : 'без тренду'}`,
+      `1г ${dir < 0 ? 'нижчі максимуми, останній не оновлено' : 'вищі мінімуми, останній не оновлено'}`,
+      `ліміт на ближньому краї 1г OB ${fmt(z.lo)}–${fmt(z.hi)} (${new Date(c1[z.j].t + 2 * H).toISOString().slice(5, 16).replace('T', ' ')} Київ), ${z.touch ? `дотиків уже ${z.touch}` : '1-й захист (зону ще не торкались)'}, стоп ${(stopD * 100).toFixed(2)}%`];
+    // полка (сильна стіна сервера) у зоні OB або до 0,4% за нею
+    const wc = WALLS && WALLS.coins && WALLS.coins[c];
+    let shelf = null;
+    if (wc) { shelf = wc.walls.filter(x => x.r >= STRONG.r && x.age >= STRONG.age && x.s === (dir < 0 ? 'a' : 'b') && x.p >= z.lo * 0.996 && x.p <= z.hi * 1.004).sort((a, b) => b.u - a.u)[0] || null;
+      why.push(shelf ? `полка ${dir < 0 ? 'продавця' : 'покупця'} у зоні: ${fmt(shelf.p)} ($${(shelf.u / 1e6).toFixed(2)}M, ×${shelf.r.toFixed(1)}, стоїть ${Math.round(shelf.age)} хв)` : 'сильної полки в зоні немає'); }
+    const eb = etf.BTC; const etf5 = eb && NOW - Date.parse(eb.day) < 4 * D ? Math.round(eb.v5) : null;
+    if (etf5 != null) why.push(`ETF BTC за 5 днів: ${etf5 > 0 ? 'приплив' : 'відтік'} $${(Math.abs(etf5) / 1e6).toFixed(0)}M — ${Math.sign(etf5) === dir ? 'у бік угоди' : 'проти угоди'}`);
+    const cr = crowd[c]; let net = 0; for (const m of state.moves) if (m.c === c && m.t > NOW - 4 * H) net += m.dir * m.v;
+    const bk = book[c], fu = +ctx[c].funding * 100;
+    if (cr && cr.p != null) why.push(`натовп: ${(cr.v * 100).toFixed(0)}% рахунків у лонгу (${(cr.p * 100).toFixed(0)}-й перцентиль)`);
+    if (Math.abs(net) >= 1e5) why.push(`кити/топ-30 за 4 год чисто ${net > 0 ? 'лонг' : 'шорт'} $${(Math.abs(net) / 1e6).toFixed(2)}M`);
+    return { id: 'PB-' + c + '-' + NOW, c, side: dir > 0 ? 'long' : 'short', t: NOW, score: null, pb: true, why, reg: regime ? regime.k : null,
+      px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1x), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending',
+      f: { dir, btc: btcDir, firstDef: !z.touch, touch: z.touch, obAgeH: n - 1 - z.k, dist: +(z.d * 100).toFixed(2), shelfR: shelf ? +shelf.r.toFixed(1) : 0, shelfU: shelf ? Math.round(shelf.u) : 0, walls: !!wc,
+        etf5, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(dir > 0 ? bk : 1 - bk).toFixed(3) : null, fund: +fu.toFixed(5),
+        stop: +(stopD * 100).toFixed(2), atr: +(a1 / px * 100).toFixed(3), hr: new Date(NOW).getUTCHours(), reg: regime ? regime.k : null, gl: null } };
   }
 
   // ---------- супровід сетапу за 15-хв свічками ----------
@@ -403,4 +507,4 @@ async function main() {
   }
 }
 
-main().catch(e => { console.error(e); state.err = String(e); fs.writeFileSync(OUT, JSON.stringify({ updated: NOW, err: String(e), diag, setups: state.setups, shadow: state.shadow, stats: {}, eq: [], wallets: state.wallets, wfill: state.wfill, moves: state.moves })); });
+main().catch(e => { console.error(e); state.err = String(e); fs.writeFileSync(OUT, JSON.stringify({ updated: NOW, err: String(e), diag, setups: state.setups, shadow: state.shadow, pb: state.pb, stats: {}, eq: [], wallets: state.wallets, wfill: state.wfill, moves: state.moves })); });

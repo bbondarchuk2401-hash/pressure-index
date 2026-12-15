@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 14.12 19:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 15.12 11:00</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -246,6 +246,7 @@ header h1{font-size:20px;margin:0}
 <div id="kst" class="sm mut" style="margin-top:10px"></div>
 <p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), шукає сетапи і про кожну нову картку надсилає сповіщення. Стіни — чинник картки: сильна протилежна стіна до TP1 скасовує сетап, TP2 ставиться перед нею, своя стіна між входом і стопом дає +10. Картки позначені «ТЕСТ», доки журнал не покаже результат на 30+ угодах.</p></section>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
+<section class="card" style="margin-top:12px"><h2>Відкат у тренді (тінь, з 15.12)</h2><div id="apb" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий журнал: результат за оцінкою сетапу</h2><div id="abk" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Тіньовий тест: короткий вихід проти поточного</h2><div id="acmp" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Самонавчання</h2><div id="alrn" class="sm mut">Завантаження…</div></section>
@@ -891,7 +892,7 @@ function anRender(){const d=AN.d;if(!d)return;const S=d.stats||{},cfg=d.cfg||{},
  const cl=(d.setups||[]).filter(s=>s.st==='closed'||s.st==='expired').sort((a,b)=>(b.tc||b.t)-(a.tc||a.t)).slice(0,60);
  $('acl').innerHTML=cl.length?cl.map(s=>{const d=new Date(s.t),p2=n=>String(n).padStart(2,'0'),ex=s.st==='expired',fr=v=>(v>0?'+':'')+String(v).replace('.',',');
   return`<tr><td>${p2(d.getDate())}.${p2(d.getMonth()+1)}<br><span class="mut">${p2(d.getHours())}:${p2(d.getMinutes())}</span></td><td><b>${esc(s.c)}</b> <span class="dir ${s.side==='long'?'L':'S'}">${s.side==='long'?'лонг':'шорт'}</span>${ex?'':`<br><button class="tochart" data-id="${esc(s.id)}">На графік</button>`}</td><td class="wr">${ex?'<span class="mut">ліміт не спрацював</span>':esc(s.res||'')+(s.mfe!=null?'<br><span class="mut sm">макс. '+fr(s.mfe)+'R · проти '+String(s.mae).replace('.',',')+'R</span>':'')}</td><td style="color:${col(s.R||0)}">${ex?'—':fr(s.R)}</td><td class="wr" style="color:${col(s.alt&&s.alt.R||0)}">${s.alt&&s.alt.st==='closed'?fr(s.alt.R)+'<br><span class="mut sm">'+esc(s.alt.res||'')+'</span>':'—'}</td><td>${s.score}</td></tr>`}).join(''):'<tr><td colspan="6" class="mut">Поки нічого не закрито.</td></tr>';
- anCmp(d);anBuckets(d);anLearn(d);
+ anCmp(d);anBuckets(d);anLearn(d);anPB(d);
  const g=d.diag||{};$('adg').innerHTML=`<p>Джерела останнього запуску: Hyperliquid — монет ${g.hl?.coins??'—'}${g.hl?.missing?.length?` (нема на Hyperliquid: ${g.hl.missing.join(', ')})`:''}; натовп — ${g.crowd?.src||'недоступний'} (${g.crowd?.ok??0} монет); ETF — ${g.etf?.ok?'так':'ні'}; гаманці китів/топ-30 — ${g.wallets?.ok??0} з ${g.wallets?.all??0}. Кандидатів: ${g.scan?.cand??'—'}, найкращі: ${(g.scan?.best||[]).join(', ')||'—'}.</p>`;
 }
 /* оновлення: кнопка і свайп вниз */
@@ -1032,6 +1033,15 @@ function anBuckets(d){const B=d.buckets;if(!B){$('abk').innerHTML='Тіньов�
   return`<tr><td><b>${k}</b></td><td>${b.n}</td><td>${b.closed}</td><td>${b.expired}</td><td>${wr}</td><td style="color:${col(b.totalR)}">${b.totalR>0?'+':''}${String(b.totalR).replace('.',',')}R</td><td>${b.pf==null?'—':String(b.pf).replace('.',',')}</td></tr>`}).join('');
  const act=(d.shadow||[]).filter(s=>s.st==='pending'||s.st==='open').length;
  $('abk').innerHTML=`Усі кандидати з оцінкою від 40 ведуться на папері за тими самими правилами (вхід, стоп, TP1, TP2), але сповіщення — лише для 65+. Мета — через 2 тижні побачити, чи поріг 65 відсікає збиткові сетапи. Висновки — лише на 30+ закритих угодах у діапазоні.<div class="scroll" style="margin-top:8px"><table class="tl"><thead><tr><th>Оцінка</th><th>Усього</th><th>Закрито</th><th>Ліміт не спрацював</th><th>Виграшних</th><th>Сума R</th><th>PF</th></tr></thead><tbody>${rows}</tbody></table></div><div class="mut" style="margin-top:6px">Зараз у тіньовому журналі активних: ${act}.</div>`}
+/* Аналіз: відкат у тренді — тіньовий журнал PB (з 15.12.2026) */
+function anPB(d){const el=$('apb'),S=d.pbStats,L=d.pb||[];if(!S){el.innerHTML='Запуститься з наступним аналізом на сервері.';return}
+ const n2=v=>(v>0?'+':'')+String(v).replace('.',','),row=(k,o)=>`<tr><td>${k}</td><td>${o.n}</td><td>${o.n?Math.round(o.win/o.n*100)+'%':'—'}</td><td style="color:${col(o.R)}">${n2(o.R)}R</td><td>${o.pf==null?'—':String(o.pf).replace('.',',')}</td></tr>`;
+ const ST={pending:'чекає входу',open:'відкрита',expired:'ліміт не спрацював',closed:'закрита'};
+ const g=d.diag&&d.diag.pb;const gate=g&&g.gate?Object.entries(g.gate).map(([k,v])=>esc(k)+' '+v).join(' · '):'';
+ el.innerHTML=`Друга модель: ринок і BTC у тренді, 1г нижчі максимуми (лонг — вищі мінімуми), ліміт на ближньому краї незачепленого 1г OB, стоп за ним. Без карток і сповіщень — лише журнал, щоб порівняти чинники: 1-й захист, полка, золота лінія, ETF.${g?`<br>Останній скан: кандидатів ${g.cand}, додано ${g.added}${gate?' · відсіяно: '+gate:''}`:''}
+ <div class="scroll" style="margin-top:8px"><table class="tl"><thead><tr><th>Закриті</th><th>n</th><th>Win</th><th>ΣR</th><th>PF</th></tr></thead><tbody>${row('усі',S.all)}${row('1-й захист',S.firstDef)}${row('повторний дотик',S.retest)}${row('є полка',S.shelf)}${row('без полки',S.noShelf)}${row('золота лінія за угодою',S.glWith)}${row('золота лінія проти (відкат)',S.glAgainst)}${row('ETF за угодою',S.etfWith)}${row('ETF проти',S.etfAgainst)}</tbody></table></div>
+ <div style="margin-top:8px">Чекають ${S.pending} · відкриті ${S.open} · не спрацювали ${S.expired} · усього ${S.n}</div>
+ ${L.slice(0,10).map(s=>`<details style="margin-top:6px"><summary><b>${esc(s.c)}</b> ${s.side==='short'?'шорт':'лонг'} · ${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · вхід ${s.entry} · стоп ${s.stop} · ${ST[s.st]||s.st}${s.st==='closed'?` <span style="color:${col(s.R)}">${n2(s.R)}R</span>`:''}</summary>${(s.why||[]).map(esc).join('<br>')}</details>`).join('')}`}
 /* Аналіз: порівняння короткого виходу */
 function anCmp(d){const c=d.cmp,a=c&&c.all;const RN={range:'боковик',up:'тренд вгору',down:'тренд вниз',mixed:'перехідний',none:'без мітки (до 13.12)'};
  const rg=d.regime?`Режим BTC на сервері: <b>${REGN[d.regime.k]||d.regime.k}</b> (ER20 ${(+d.regime.er).toFixed(2).replace('.',',')}). `:'';
