@@ -39,7 +39,7 @@ header h1{font-size:20px;margin:0}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 15.12 11:00</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 15.12 11:45</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -1039,7 +1039,7 @@ function anPB(d){const el=$('apb'),S=d.pbStats,L=d.pb||[];if(!S){el.innerHTML='�
  const ST={pending:'чекає входу',open:'відкрита',expired:'ліміт не спрацював',closed:'закрита'};
  const g=d.diag&&d.diag.pb;const gate=g&&g.gate?Object.entries(g.gate).map(([k,v])=>esc(k)+' '+v).join(' · '):'';
  el.innerHTML=`Друга модель: ринок і BTC у тренді, 1г нижчі максимуми (лонг — вищі мінімуми), ліміт на ближньому краї незачепленого 1г OB, стоп за ним. Без карток і сповіщень — лише журнал, щоб порівняти чинники: 1-й захист, полка, золота лінія, ETF.${g?`<br>Останній скан: кандидатів ${g.cand}, додано ${g.added}${gate?' · відсіяно: '+gate:''}`:''}
- <div class="scroll" style="margin-top:8px"><table class="tl"><thead><tr><th>Закриті</th><th>n</th><th>Win</th><th>ΣR</th><th>PF</th></tr></thead><tbody>${row('усі',S.all)}${row('1-й захист',S.firstDef)}${row('повторний дотик',S.retest)}${row('є полка',S.shelf)}${row('без полки',S.noShelf)}${row('золота лінія за угодою',S.glWith)}${row('золота лінія проти (відкат)',S.glAgainst)}${row('ETF за угодою',S.etfWith)}${row('ETF проти',S.etfAgainst)}</tbody></table></div>
+ <div class="scroll" style="margin-top:8px"><table class="tl"><thead><tr><th>Закриті</th><th>n</th><th>Win</th><th>ΣR</th><th>PF</th></tr></thead><tbody>${row('усі',S.all)}${row('1-й захист',S.firstDef)}${row('повторний дотик',S.retest)}${row('є полка',S.shelf)}${row('без полки',S.noShelf)}${row('золота лінія за угодою',S.glWith)}${row('золота лінія проти (відкат)',S.glAgainst)}${row('ETF за угодою (3 сесії)',S.etfWith)}${row('ETF проти',S.etfAgainst)}${S.spotWith?row('спот підтверджує',S.spotWith)+row('спот не підтверджує',S.spotAgainst)+row('клас за угодою (Б для шорту)',S.clsWith)+row('клас: баланс',S.clsBal)+row('клас проти угоди',S.clsAgainst):''}</tbody></table></div>
  <div style="margin-top:8px">Чекають ${S.pending} · відкриті ${S.open} · не спрацювали ${S.expired} · усього ${S.n}</div>
  ${L.slice(0,10).map(s=>`<details style="margin-top:6px"><summary><b>${esc(s.c)}</b> ${s.side==='short'?'шорт':'лонг'} · ${new Date(s.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · вхід ${s.entry} · стоп ${s.stop} · ${ST[s.st]||s.st}${s.st==='closed'?` <span style="color:${col(s.R)}">${n2(s.R)}R</span>`:''}</summary>${(s.why||[]).map(esc).join('<br>')}</details>`).join('')}`}
 /* Аналіз: порівняння короткого виходу */

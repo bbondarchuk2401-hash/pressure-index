@@ -254,6 +254,24 @@ async function main() {
           const g = x.f.gl * x.f.dir; // > 0 — потік у бік угоди
           x.why.push(`золота лінія 15m ${x.f.gl} (за 3 год ${x.f.glMin}…${x.f.glMax}), нахил ${x.f.glSlope > 0 ? '+' : ''}${x.f.glSlope} — ${g > 0 ? 'потік у бік угоди' : 'потік проти угоди (відкат)'}`); }
       } catch { x.f.gl = null; }
+      // клас А / Б / баланс і підтвердження спотом (з відео Mr. Trader Pro / Liquidar 15.12): біди ±1% по 5 біржах (сервер),
+      // дельта угод за останню закриту 1г: спот Binance і перп Binance; спрощений індекс без OI і ліквідацій
+      try {
+        const share = async (u) => { const k = await getJ(u, {}, 1); const r = k.filter(z => +z[6] < NOW).pop(); return r && +r[5] ? +r[9] / +r[5] : null; };
+        const sp = await share(`https://api.binance.com/api/v3/klines?symbol=${x.c}USDT&interval=1h&limit=3`).catch(() => null);
+        const pp = await share(`https://fapi.binance.com/fapi/v1/klines?symbol=${x.c}USDT&interval=1h&limit=3`).catch(() => null);
+        const wcx = WALLS && WALLS.coins && WALLS.coins[x.c], sh1 = wcx && wcx.sh1 != null ? wcx.sh1 : null;
+        const clip = v => Math.max(-1, Math.min(1, v)), f8 = +ctx[x.c].funding * 8 * 100;
+        let idx = 50, parts = 0;
+        if (sh1 != null) { idx += 0.5 * 30 * clip((2 * sh1 - 1) * 5); parts++; }
+        if (sp != null) { idx += 0.5 * 12.5 * clip((2 * sp - 1) * 9); parts++; }
+        if (pp != null) { idx += 0.5 * 12.5 * clip((2 * pp - 1) * 9); parts++; }
+        idx += 0.5 * 20 * clip(-f8 / 0.0175);
+        const cls = sh1 == null ? null : sh1 >= 0.65 && idx >= 55 ? 'A' : sh1 <= 0.35 && idx <= 45 ? 'B' : 'bal';
+        Object.assign(x.f, { sh1: sh1 != null ? +sh1.toFixed(3) : null, spot1h: sp != null ? +sp.toFixed(3) : null, perp1h: pp != null ? +pp.toFixed(3) : null, idx: parts ? +idx.toFixed(1) : null, cls,
+          spotWith: sp != null ? (x.f.dir < 0 ? sp < 0.5 : sp > 0.5) : null });
+        if (parts) x.why.push(`тиск: біди ±1% ${sh1 != null ? (sh1 * 100).toFixed(1) + '%' : '—'}, спот 1г ${sp != null ? (sp * 100).toFixed(1) + '% покупок' : '—'}, перп 1г ${pp != null ? (pp * 100).toFixed(1) + '% покупок' : '—'} → індекс ≈${idx.toFixed(1)} (без OI і ліквідацій), клас ${cls === 'A' ? 'А (суперлонг)' : cls === 'B' ? 'Б (супершорт)' : cls === 'bal' ? 'баланс' : '—'}; спот ${x.f.spotWith == null ? 'невідомо' : x.f.spotWith ? 'підтверджує угоду' : 'не підтверджує'}`);
+      } catch {}
       await sleep(300);
       state.pb.push(x); diag.pb.added++;
     }
@@ -264,6 +282,7 @@ async function main() {
   const pbStats = { all: pbStat(pbClosed), n: state.pb.length, pending: state.pb.filter(s => s.st === 'pending').length, open: state.pb.filter(s => s.st === 'open').length, expired: state.pb.filter(s => s.st === 'expired').length,
     firstDef: pbStat(pbClosed.filter(s => s.f.firstDef)), retest: pbStat(pbClosed.filter(s => !s.f.firstDef)), shelf: pbStat(pbClosed.filter(s => s.f.shelfR)), noShelf: pbStat(pbClosed.filter(s => !s.f.shelfR)),
     glWith: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir > 0)), glAgainst: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir <= 0)),
+    spotWith: pbStat(pbClosed.filter(s => s.f.spotWith === true)), spotAgainst: pbStat(pbClosed.filter(s => s.f.spotWith === false)), clsWith: pbStat(pbClosed.filter(s => s.f.cls && s.f.cls === (s.f.dir < 0 ? 'B' : 'A'))), clsBal: pbStat(pbClosed.filter(s => s.f.cls === 'bal')), clsAgainst: pbStat(pbClosed.filter(s => s.f.cls && s.f.cls === (s.f.dir < 0 ? 'A' : 'B'))),
     etfWith: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) === s.f.dir)), etfAgainst: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) !== s.f.dir)) };
 
   // ---------- статистика і депозит ----------
