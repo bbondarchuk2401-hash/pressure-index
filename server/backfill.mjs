@@ -1,0 +1,42 @@
+// Півроку історії для бектесту «розворот після руху» (15.12.2026, рішення Богдана).
+// Один раз: по кожній монеті 5m свічки Binance спот і ф'ючерсів за 180 днів з обсягом агресивних купівель (taker buy),
+// і OI ф'ючерсів 5m за доступні Binance 30 днів. Файл на монету: bf6-МОНЕТА.jsonl, рядок = свічка:
+// [t, so,sh,sl,sc,sv$,sb$ | null…, po,ph,pl,pc,pv$,pb$ | null…, oi$ | null]. Готова монета — bf6-МОНЕТА.done.
+// Повільно (≈1 запит/с, після 429/418 — пауза з J()), щоб не зачепити ліміти Binance. Можна перезапускати: готові пропускає.
+export function startBackfill({ LIST, F, log, J, sleep, fs }) {
+  const DAYS = 180, STEP = 1000 * 5 * 60e3;
+  async function series(url) {
+    const end = Date.now(), m = new Map();
+    for (let t = end - DAYS * 864e5; t < end; t += STEP) {
+      let a = null;
+      for (let k = 0; k < 8 && !a; k++) { try { a = await J(`${url}&startTime=${t}&limit=1000`); } catch (e) { if (/нема|HTTP 400/.test(e.message)) return m; await sleep(30e3); } }
+      for (const x of a || []) m.set(x[0], [+x[1], +x[2], +x[3], +x[4], Math.round(+x[7]), Math.round(+x[10])]);
+      await sleep(1100);
+    }
+    return m;
+  }
+  async function oiSeries(c) {
+    const m = new Map(), end = Date.now();
+    for (let t = end - 29.5 * 864e5; t < end; t += 500 * 5 * 60e3) {
+      try { const a = await J(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${c}USDT&period=5m&startTime=${t}&limit=500`); for (const x of a || []) m.set(+x.timestamp, Math.round(+x.sumOpenInterestValue)); } catch {}
+      await sleep(1100);
+    }
+    return m;
+  }
+  (async () => {
+    await sleep(120e3);
+    for (const c of LIST) {
+      if (fs.existsSync(F(`bf6-${c}.done`))) continue;
+      try {
+        const S = await series(`https://api.binance.com/api/v3/klines?symbol=${c}USDT&interval=5m`);
+        const P = await series(`https://fapi.binance.com/fapi/v1/klines?symbol=${c}USDT&interval=5m`);
+        const O = await oiSeries(c);
+        const ts = [...new Set([...S.keys(), ...P.keys()])].sort((a, b) => a - b).slice(0, -1);
+        fs.writeFileSync(F(`bf6-${c}.jsonl`), ts.map(t => JSON.stringify([t, ...(S.get(t) || [null, null, null, null, null, null]), ...(P.get(t) || [null, null, null, null, null, null]), O.get(t + 3e5) ?? O.get(t) ?? null])).join('\n') + '\n');
+        fs.writeFileSync(F(`bf6-${c}.done`), String(ts.length));
+        log('півроку історії:', c, ts.length, 'свічок (спот', S.size, ', перп', P.size, ', OI', O.size, ')');
+      } catch (e) { log('півроку історії', c, e.message); }
+    }
+    log('півроку історії: готово');
+  })();
+}

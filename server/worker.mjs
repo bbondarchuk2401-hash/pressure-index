@@ -16,6 +16,7 @@ import { startIcebergs } from './iceberg.mjs';
 import { startScenarios } from './scenario.mjs';
 import { startEtfFunds } from './etf-funds.mjs';
 import { startFlow } from './flow.mjs';
+import { startBackfill } from './backfill.mjs';
 import zlib from 'node:zlib';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
@@ -278,8 +279,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow)-[\d-]+\.jsonl$|^flow-bf\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; return res.end(zlib.gzipSync(fs.readFileSync(F(f))));
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -301,5 +302,6 @@ let SCN = null, ETFF = null;
 try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } catch (e) { log('сценарії не стартували', e.message); }
 try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { log('ETF по фондах не стартували', e.message); }
 try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
+try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни
