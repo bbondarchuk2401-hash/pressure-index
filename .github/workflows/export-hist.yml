@@ -1,0 +1,27 @@
+name: export-hist
+# 15.12.2026: копія сирої історії сервера (стіни hist-*, потік flow-*) у гілку hist — для дослідження «що передує руху».
+# Запуск вручну (workflow_dispatch). Сервер віддає файли лише для читання: /hist, /hist?f=…
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: download
+        run: |
+          S=https://165-22-69-27.sslip.io
+          mkdir pub && cd pub
+          curl -sf "$S/hist" -o list.json
+          for f in $(python3 -c "import json;print(' '.join(x['f'] for x in json.load(open('list.json'))))"); do
+            curl -sf "$S/hist?f=$f" -o "$f.gz" && echo "$f $(stat -c%s $f.gz)"
+          done
+      - name: publish
+        run: |
+          cd pub
+          git init -q && git checkout -q -b hist
+          git add .
+          git -c user.name="hist-bot" -c user.email="hist-bot@users.noreply.github.com" commit -qm "hist $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" hist

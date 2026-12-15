@@ -5,7 +5,8 @@
 // 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
 // 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
-// HTTP за Caddy (HTTPS): /status, /analysis, /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// 6) Потік спот/перп і OI щохвилини-5 (flow.mjs) + сирі файли історії для дослідження (/hist).
+// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -14,6 +15,8 @@ import { createRequire } from 'node:module';
 import { startIcebergs } from './iceberg.mjs';
 import { startScenarios } from './scenario.mjs';
 import { startEtfFunds } from './etf-funds.mjs';
+import { startFlow } from './flow.mjs';
+import zlib from 'node:zlib';
 const require = createRequire(import.meta.url);
 const webpush = require('./vendor/web-push.cjs');
 
@@ -129,7 +132,12 @@ async function scanCoin(c) {
     if (pp.length) Object.assign(WALLS.coins[c], { pw: mkt(c + '|P', pp, mid, bs, now), shP: share1(pp), vP: pp.map(o => o.k) });
   } catch (e) { log('mkt', c, e.message); }
   // історія для бектесту (файл на день UTC)
-  try { fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: WALLS.coins[c].mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]) }) + '\n'); } catch {}
+  // з 15.12.2026 — ще й стіни окремо спот (sw) і перп (pw), частка бідів ±1% (sh спільна, shS, shP) і зниклі сильні стіни (gS, gP)
+  try {
+    const X = WALLS.coins[c], ww = m => m ? m.walls.map(w => [w.s, w.p, w.u, w.r, w.age]) : null, gg = m => m ? m.gone.filter(g => g.t === now).map(g => [g.s, g.p, g.u, g.r, g.age, g.e]) : null;
+    fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: X.mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]),
+      sh: X.sh1, shS: X.shS ?? null, shP: X.shP ?? null, sw: ww(X.sw), pw: ww(X.pw), gS: gg(X.sw), gP: gg(X.pw) }) + '\n');
+  } catch {}
 }
 
 async function scanLoop() {
@@ -267,6 +275,13 @@ http.createServer(async (req, res) => {
       const t = +b.t || Date.now(); if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
       DRAW[c] = { t, items: b.items }; writeJ(F('drawings.json'), DRAW); return send(res, 200, { ok: true, t });
     }
+    // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
+    if (u === '/hist') {
+      const f = new URL(req.url, 'http://x').searchParams.get('f');
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow)-[\d-]+\.jsonl$|^flow-bf\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; return res.end(zlib.gzipSync(fs.readFileSync(F(f))));
+    }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
       if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
@@ -285,5 +300,6 @@ try { ICE = startIcebergs({ LIST, DIR, F, log, readJ, writeJ }); } catch (e) { l
 let SCN = null, ETFF = null;
 try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } catch (e) { log('сценарії не стартували', e.message); }
 try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { log('ETF по фондах не стартували', e.message); }
+try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
 scanLoop();
 setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни
