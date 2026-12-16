@@ -14,12 +14,13 @@
 // Живий стакан Binance ф'ючерсів BTC, ETH, SOL (diff-потік 500 мс + знімок):
 //   book-YYYY-MM-DD.jsonl кожні 10 с: [t, монета, mid, біди $ у ±0,25/0,5/1/2 %, аски $ у ±0,25/0,5/1/2 %, топ-5 бідів [ціна,$], топ-5 асків]
 //   (з 15.12 ≈ 21:45 останнє поле book — [біди, аски] стін, що жили < 2 с: «мерехтіння»)
-//   wev-YYYY-MM-DD.jsonl — події стін, що прожили ≥ 2 с або були з'їдені (рівень ≥ ×5 медіани рівнів у ±2 % і ≥ 100 000 $): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
+//   wev-YYYY-MM-DD.jsonl — події стін, що прожили ≥ 2 с або були з'їдені (рівень ≥ ×5 медіани рівнів у ±0,25 % [до 16.12 — у ±2 %] і ≥ 100 000 $, у межах ±2 %): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
 // Стан: tape-stat.json щохвилини. Зберігаємо 30 днів; події стін wev — 14 днів (≈2 000/хв ≈ 170 МБ/добу).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const WS = require('./vendor/ws.cjs');
+import { startCapit } from './capit.mjs';
 
 const DIR = process.env.DATA_DIR || '/var/lib/pi';
 const F = n => `${DIR}/${n}`;
@@ -34,6 +35,7 @@ async function J(u) { const r = await fetch(u, { signal: AbortSignal.timeout(20e
 const stat = { pid: process.pid, since: Date.now(), msg: {}, perMin: {}, reconnect: {}, last: {}, err: [], cbRaw: {}, books: {}, rssMB: 0, cpuPct: 0 };
 const errLog = (where, e) => { const m = `${new Date().toISOString().slice(11, 19)} ${where}: ${e && e.message || e}`; stat.err.unshift(m); stat.err.length = Math.min(stat.err.length, 20); log(m); };
 const out = { tape: [], big: [], liq: [], book: [], wev: [] };
+const CAP = startCapit({ F, LIST, log }); // тіньова модель «капітуляція → відскок» (16.12.2026)
 
 // ---------- угоди → 10-секундні зрізи ----------
 const EDGES = [100, 1e3, 1e4, 1e5];
@@ -49,8 +51,9 @@ function trade(c, v, T, price, usd, sell) {
   const q = bucket(usd);
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
+  try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); }
 }
-function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); }
+function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
 
 // ---------- websocket з автоперепідключенням ----------
 function socket(name, url, { onOpen, onMsg, ping, pingMs = 20e3 }) {
@@ -183,7 +186,10 @@ function liveBook(c) {
     for (const [p, q] of B.bids) if (p >= mid * 0.98) lvl.push(['b', p, p * q]);
     for (const [p, q] of B.asks) if (p <= mid * 1.02) lvl.push(['a', p, p * q]);
     if (lvl.length < 20) return;
-    const med = lvl.map(x => x[2]).sort((x, y) => x - y)[lvl.length >> 1], thr = Math.max(5 * med, 1e5);
+    // 16.12.2026: медіана — лише по рівнях у ±0,25% (там стакан повний для всіх монет). Раніше бралась у ±2%, а в BTC/ETH далекі рівні
+    // приходять лише з diff-потоку (знімок 1000 рівнів ≈ ±0,27%), тож медіана була заниженою → «стін» у BTC/ETH у сотні разів більше, ніж у SOL.
+    const near = lvl.filter(x => Math.abs(x[1] / mid - 1) <= 0.0025), src = near.length >= 10 ? near : lvl;
+    const med = src.map(x => x[2]).sort((x, y) => x - y)[src.length >> 1], thr = Math.max(5 * med, 1e5);
     const now = new Set();
     for (const [s, p, u] of lvl) {
       if (u < thr) continue; const k = s + p; now.add(k);
@@ -234,7 +240,7 @@ setInterval(() => {
   stat.perMin = { t: new Date().toISOString().slice(0, 16), ...stat.msg }; stat.msg = {};
   stat.rssMB = Math.round(process.memoryUsage().rss / 1048576);
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
-  stat.at = Date.now();
+  stat.at = Date.now(); stat.capit = CAP.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
   try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);

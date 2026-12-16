@@ -11,6 +11,9 @@ const CFG = {
   maxDay: 10,          // не більше 10 сетапів на добу (київська доба)
   maxPerRun: 3,        // не більше 3 нових за один запуск
   minScore: 65,        // поріг оцінки (картка + сповіщення)
+  // 16.12.2026 (Богдан: «Роби»): живих карток і сповіщень немає, поки модель не пройде бектест (ядро на 180 днях PF 1,04;
+  // журнал 65+ PF 0,71 — оцінка працювала навпаки). Усі кандидати йдуть лише в тіньовий журнал.
+  live: false,
   shadowMin: 40,       // тіньовий журнал: від цієї оцінки, без сповіщень (з 13.12.2026)
   riskPct: 0.005,      // ризик 0,5% депозиту
   dep0: 945,
@@ -208,7 +211,7 @@ async function main() {
   for (const x of cand) { if (LA) { x.lpA = pred(LA, x); x.lpAV = LA.v; } if (LC) { x.lpC = pred(LC, x); x.lpCV = LC.v; } }
   const room = Math.max(0, Math.min(CFG.maxPerRun, CFG.maxDay - todayN));
   const ACT = state.learn && state.learn.active;
-  const picked = ACT
+  const picked = !CFG.live ? [] : ACT
     ? cand.filter(x => x.lpA >= ACT.thr).sort((a, b) => b.lpA - a.lpA).slice(0, room).map(x => (x.why.push(`обрано моделлю самонавчання v${ACT.v}: прогноз ${x.lpA > 0 ? '+' : ''}${x.lpA}R (поріг ${ACT.thr}R)`), x))
     : cand.filter(x => x.score >= CFG.minScore).slice(0, room);
   for (const p of picked) state.setups.push(p);
@@ -353,7 +356,7 @@ async function main() {
       if (beyond) { const ns = Dn > 0 ? beyond.p * 0.999 : beyond.p * 1.001, nd = Math.abs(entry - ns) / entry; if (nd <= CFG.maxStop) { stop = ns; stopD = nd; why.push(`стоп перенесено за стіну ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(beyond.p)} ($${(beyond.u / 1e6).toFixed(2)}M, ×${beyond.r.toFixed(1)}, стоїть ${Math.round(beyond.age)} хв) → ${(stopD * 100).toFixed(2)}%`); } }
       // своя стіна між стопом і входом — вхід «перед полкою»
       const guard = strong.filter(w => w.s === own && (Dn > 0 ? w.p > stop && w.p < entry : w.p < stop && w.p > entry)).sort((a, b) => b.u - a.u)[0];
-      if (guard) { score += 10; wallTag = 'own'; why.push(`вхід перед стіною ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(guard.p)} ($${(guard.u / 1e6).toFixed(2)}M, ×${guard.r.toFixed(1)}, стоїть ${Math.round(guard.age)} хв) — вона між входом і стопом (+10)`); }
+      if (guard) { wallTag = 'own'; why.push(`вхід перед стіною ${own === 'b' ? 'покупця' : 'продавця'} ${fmt(guard.p)} ($${(guard.u / 1e6).toFixed(2)}M, ×${guard.r.toFixed(1)}, стоїть ${Math.round(guard.age)} хв) — вона між входом і стопом (бал не додається з 16.12)`); }
     }
     const R = Math.abs(entry - stop);
     const tp1 = entry + Dn * CFG.tp1R * R; let tp2 = entry + Dn * ((state.learn && state.learn.active && state.learn.active.tp2R) || CFG.tp2R) * R;
@@ -367,25 +370,26 @@ async function main() {
     }
     // натовп (бектест 12.12: шорт при натовпі ≥90% своєї історії PF 1,62; натовп у шорті як лонг-сигнал не працює)
     const cr = crowd[c];
+    let xs = 0; // 16.12.2026: натовп, кити, стакан, ETF, фандинг — лише записуються (xs), в оцінку не входять
     if (cr && cr.p != null) {
-      if (trend < 0 && cr.p >= 0.9) { score += 20; why.push(`натовп у лонгу: ${(cr.v * 100).toFixed(0)}% рахунків, вище ${(cr.p * 100).toFixed(0)}% своєї історії (+20)`); }
-      else if (trend < 0 && cr.p >= 0.8) { score += 10; why.push(`натовп переважно в лонгу (${(cr.p * 100).toFixed(0)}-й перцентиль) (+10)`); }
-      else if (trend > 0 && cr.p >= 0.9) { score -= 20; why.push(`натовп перегрітий у лонг (${(cr.p * 100).toFixed(0)}-й перцентиль) — проти лонгу (−20)`); }
-      else if (trend > 0 && cr.p >= 0.8) { score -= 10; why.push(`натовп переважно в лонгу — проти лонгу (−10)`); }
+      if (trend < 0 && cr.p >= 0.9) { xs += 20; why.push(`натовп у лонгу: ${(cr.v * 100).toFixed(0)}% рахунків, вище ${(cr.p * 100).toFixed(0)}% своєї історії (+20)`); }
+      else if (trend < 0 && cr.p >= 0.8) { xs += 10; why.push(`натовп переважно в лонгу (${(cr.p * 100).toFixed(0)}-й перцентиль) (+10)`); }
+      else if (trend > 0 && cr.p >= 0.9) { xs -= 20; why.push(`натовп перегрітий у лонг (${(cr.p * 100).toFixed(0)}-й перцентиль) — проти лонгу (−20)`); }
+      else if (trend > 0 && cr.p >= 0.8) { xs -= 10; why.push(`натовп переважно в лонгу — проти лонгу (−10)`); }
     }
     // кити і топ-30: чисті входи за 4 год (бектест: входи працюють, закриття — ні)
     let net = 0; for (const m of state.moves) if (m.c === c && m.t > NOW - 4 * H) net += m.dir * m.v;
-    if (Math.abs(net) >= 3e5) { const s = Math.sign(net) === trend ? 1 : -1; score += 15 * s; why.push(`кити/топ-30 за 4 год чисто ${net > 0 ? 'набирали лонг' : 'набирали шорт'} на $${(Math.abs(net) / 1e6).toFixed(2)}M (${s > 0 ? '+15' : '−15'})`); }
+    if (Math.abs(net) >= 3e5) { const s = Math.sign(net) === trend ? 1 : -1; xs += 15 * s; why.push(`кити/топ-30 за 4 год чисто ${net > 0 ? 'набирали лонг' : 'набирали шорт'} на $${(Math.abs(net) / 1e6).toFixed(2)}M (${s > 0 ? '+15' : '−15'})`); }
     // стакан ±0,5% (Hyperliquid)
     const bk = book[c];
-    if (bk != null) { const sh = trend > 0 ? bk : 1 - bk; if (sh >= 0.58) { score += 5; why.push(`стакан ±0,5% на боці входу ${(sh * 100).toFixed(0)}% (+5)`); } else if (sh <= 0.42) { score -= 5; why.push(`стакан ±0,5% проти входу ${(100 - sh * 100).toFixed(0)}% (−5)`); } }
+    if (bk != null) { const sh = trend > 0 ? bk : 1 - bk; if (sh >= 0.58) { xs += 5; why.push(`стакан ±0,5% на боці входу ${(sh * 100).toFixed(0)}% (+5)`); } else if (sh <= 0.42) { xs -= 5; why.push(`стакан ±0,5% проти входу ${(100 - sh * 100).toFixed(0)}% (−5)`); } }
     // ETF > $500M (BTC, ETH)
-    const ef = etf[c]; if (ef && Math.abs(ef.v) >= 5e8 && NOW - Date.parse(ef.day) < 3 * D) { const s = Math.sign(ef.v) === trend ? 1 : -1; score += 5 * s; why.push(`ETF ${ef.day}: ${ef.v > 0 ? 'приплив' : 'відтік'} $${(Math.abs(ef.v) / 1e6).toFixed(0)}M (${s > 0 ? '+5' : '−5'})`); }
+    const ef = etf[c]; if (ef && Math.abs(ef.v) >= 5e8 && NOW - Date.parse(ef.day) < 3 * D) { const s = Math.sign(ef.v) === trend ? 1 : -1; xs += 5 * s; why.push(`ETF ${ef.day}: ${ef.v > 0 ? 'приплив' : 'відтік'} $${(Math.abs(ef.v) / 1e6).toFixed(0)}M (${s > 0 ? '+5' : '−5'})`); }
     // фандинг (контр)
     const fu = +ctx[c].funding * 100; // % за годину
-    if (trend < 0 && fu > 0.0025) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — лонги платять (+5)`); }
-    if (trend > 0 && fu < -0.001) { score += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — шорти платять (+5)`); }
-    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net),
+    if (trend < 0 && fu > 0.0025) { xs += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — лонги платять (+5)`); }
+    if (trend > 0 && fu < -0.001) { xs += 5; why.push(`фандинг ${fu.toFixed(4)}%/год — шорти платять (+5)`); }
+    return { id: c + '-' + NOW, c, side: trend > 0 ? 'long' : 'short', t: NOW, score, xs, why, reg: regime ? regime.k : null, wall: wc ? (wallTag || 'checked') : null, px: fmt(px), entry: fmt(entry), stop: fmt(stop), tp1: fmt(tp1), tp2: fmt(tp2), stopPct: +(stopD * 100).toFixed(2), st: 'pending', crowd: cr || null, net: Math.round(net),
       // числові чинники для самонавчання (з 14.12.2026)
       f: { side: trend, crowdP: cr && cr.p != null ? +cr.p.toFixed(3) : null, net: Math.round(net), book: bk != null ? +(trend > 0 ? bk : 1 - bk).toFixed(3) : null, etf: ef && NOW - Date.parse(ef.day) < 3 * D ? Math.round(ef.v) : null, fund: +fu.toFixed(5), wall: wc ? (wallTag || 'none') : null, stop: +(stopD * 100).toFixed(2), dist: +(Math.abs(entry - px) / px * 100).toFixed(2), atr: +(a1 / px * 100).toFixed(3), hr: new Date(NOW).getUTCHours(), reg: regime ? regime.k : null, tp2R: +(Dn * (tp2 - entry) / R).toFixed(2) } };
   }

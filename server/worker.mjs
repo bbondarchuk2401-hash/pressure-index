@@ -7,7 +7,7 @@
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
-// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -53,11 +53,42 @@ async function J(url, ms = 15000) {
   return r.json();
 }
 const num = a => a.map(x => [+x[0], +x[1]]);
-// глибокі стакани: Binance Spot 5000 рівнів, Binance Perp 1000, OKX Spot 5000, Bybit Perp 500, Coinbase (повний)
+// глибокі стакани: Binance Spot 5000 рівнів, Binance Perp 1000, OKX Spot 5000, OKX Perp 400 (з 16.12), Bybit Perp 500 (максимум API), Coinbase (повний)
+let OKXCT = null, OKXCT_T = 0;
+async function okxCt(c) {
+  if (!OKXCT || Date.now() - OKXCT_T > 864e5) { try { const r = await J('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); const m = {}; for (const x of r.data || []) if (x.settleCcy === 'USDT') m[x.instId] = +x.ctVal; OKXCT = m; OKXCT_T = Date.now(); } catch (e) { if (!OKXCT) return 0; } }
+  return OKXCT[`${c}-USDT-SWAP`] || 0;
+}
+// 16.12.2026 — стіни відносно «звичайного» рівня саме тих бірж, чий стакан покриває ціну кошика.
+// Раніше: одна медіана на всі кошики ±5%, а біля ціни сумувались 5 бірж, далі — лише спот → далекі стіни занижувались,
+// і список обрізався до 30 (20) найбільших на ОБИДВА боки — на BTC аски далі +0,75% не потрапляли.
+function bookWalls(set, mid, bs, lo, hi) {
+  const B = new Map(), A = new Map(), cov = [];
+  for (const o of set) {
+    const vb = new Map(), va = new Map();
+    for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = vb.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; vb.set(k, x); }
+    for (const [p, q] of o.a) { if (p > hi) break; if (p < mid) continue; const k = Math.ceil(p / bs), x = va.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; va.set(k, x); }
+    const vals = [...vb.values(), ...va.values()].map(x => x[0]).sort((a, b) => a - b);
+    if (!vals.length) continue;
+    const lowP = Math.max(lo, o.b[o.b.length - 1][0]), highP = Math.min(hi, o.a[o.a.length - 1][0]);
+    cov.push({ m: vals[vals.length >> 1], lowP, highP });
+    for (const [k, x] of vb) { const y = B.get(k) || [0, 0]; y[0] += x[0]; y[1] += x[1]; B.set(k, y); }
+    for (const [k, x] of va) { const y = A.get(k) || [0, 0]; y[0] += x[0]; y[1] += x[1]; A.set(k, y); }
+  }
+  const base = (s, p) => { let b = 0; for (const v of cov) if (s === 'b' ? p >= v.lowP : p <= v.highP) b += v.m; return b || 1; };
+  const med = Math.round(cov.reduce((a, v) => a + v.m, 0)) || 1; // «звичайний» кошик біля ціни (сума медіан усіх бірж)
+  const cur = [];
+  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const p = x[1] / x[0], r = x[0] / base(s, p); if (r >= MIN_R) cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); }
+  return { med, cur };
+}
+// найбільші стіни окремо на кожен бік
+const perSide = (arr, n) => ['b', 'a'].flatMap(s => arr.filter(w => w.s === s).sort((x, y) => y.u - x.u).slice(0, n)).sort((x, y) => y.u - x.u);
 const VEN = [
   { k: 'Binance Spot', f: async c => { const j = await J(`https://api.binance.com/api/v3/depth?symbol=${c}USDT&limit=5000`); return { b: num(j.bids), a: num(j.asks) }; } },
   { k: 'Binance Perp', f: async c => { const j = await J(`https://fapi.binance.com/fapi/v1/depth?symbol=${c}USDT&limit=1000`); return { b: num(j.bids), a: num(j.asks) }; } },
   { k: 'OKX Spot', f: async c => { const j = await J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT&sz=5000`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); return { b: num(d.bids), a: num(d.asks) }; } },
+  // 16.12.2026: OKX Perp (своп), 400 рівнів, розмір у контрактах × ctVal
+  { k: 'OKX Perp', f: async c => { const cv = await okxCt(c); if (!cv) throw new Error('нема лістингу'); const j = await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT-SWAP&sz=400`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); const m = a => a.map(x => [+x[0], +x[1] * cv]); return { b: m(d.bids), a: m(d.asks) }; } },
   { k: 'Bybit Perp', f: async c => { const j = await J(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${c}USDT&limit=500`); if (!j.result || !j.result.b || !j.result.b.length) throw new Error('нема лістингу'); return { b: num(j.result.b), a: num(j.result.a) }; } },
   { k: 'Coinbase Spot', f: async c => { const j = await J(`https://api.exchange.coinbase.com/products/${c}-USD/book?level=2`, 20000); if (!j.bids) throw new Error('нема лістингу'); return { b: num(j.bids), a: num(j.asks) }; } },
 ];
@@ -73,14 +104,8 @@ function share1(set) {
 // зникла сильна стіна (≥ ×5, стояла ≥ 20 хв) іде в журнал gone на 60 хв: e=1 — ціна дійшла до неї (з'їли), e=0 — зняли
 const GONE = readJ(F('walls-gone.json'), {});
 function mkt(key, set, mid, bs, now) {
-  const lo = mid * 0.97, hi = mid * 1.03, B = new Map(), A = new Map();
-  for (const o of set) {
-    for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = B.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; B.set(k, x); }
-    for (const [p, q] of o.a) { if (p > hi) break; if (p < mid) continue; const k = Math.ceil(p / bs), x = A.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; A.set(k, x); }
-  }
-  const all = [...B.values(), ...A.values()].map(x => x[0]).sort((a, b) => a - b), med = all[Math.floor(all.length / 2)] || 1;
-  const st = WS[key] || (WS[key] = {}), cur = [], seen = new Set();
-  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const r = x[0] / med; if (r >= MIN_R) { const p = x[1] / x[0]; cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); } }
+  const { med, cur } = bookWalls(set, mid, bs, mid * 0.97, mid * 1.03);
+  const st = WS[key] || (WS[key] = {}), seen = new Set();
   for (const w of cur) {
     let k2 = w.s + w.n;
     for (const d of [0, -1, 1]) { const kk = w.s + (w.n + d); if (st[kk] && !seen.has(kk)) { k2 = kk; break; } }
@@ -93,7 +118,7 @@ function mkt(key, set, mid, bs, now) {
     delete st[k];
   }
   GONE[key] = g;
-  return { med: Math.round(med), walls: Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) })).sort((a, b) => b.u - a.u).slice(0, 20), gone: g };
+  return { med: Math.round(med), walls: perSide(Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) })), 15), gone: g };
 }
 
 const WS = readJ(F('walls-state.json'), {}); // c -> { key -> { s, p, u, r, t0, t1 } }
@@ -107,14 +132,8 @@ async function scanCoin(c) {
   if (!ok.length) return;
   const ref = ok.find(o => o.k === 'Binance Perp') || ok[0], mid = (ref.b[0][0] + ref.a[0][0]) / 2;
   const bs = nice(mid * 0.001), lo = mid * (1 - WIN), hi = mid * (1 + WIN);
-  const B = new Map(), A = new Map();
-  for (const o of ok) {
-    for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = B.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; B.set(k, x); }
-    for (const [p, q] of o.a) { if (p > hi) break; if (p < mid) continue; const k = Math.ceil(p / bs), x = A.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; A.set(k, x); }
-  }
-  const all = [...B.values(), ...A.values()].map(x => x[0]).sort((a, b) => a - b), med = all[Math.floor(all.length / 2)] || 1;
-  const now = Date.now(), st = WS[c] || (WS[c] = {}), cur = [];
-  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const r = x[0] / med; if (r >= MIN_R) { const p = x[1] / x[0]; cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); } }
+  const { med, cur } = bookWalls(ok, mid, bs, lo, hi);
+  const now = Date.now(), st = WS[c] || (WS[c] = {});
   const seen = new Set();
   for (const w of cur) {
     // та сама стіна, якщо той самий бік і ±1 кошик
@@ -124,8 +143,7 @@ async function scanCoin(c) {
     const o = st[key]; st[key] = { s: w.s, p: w.p, u: w.u, r: w.r, t0: o ? o.t0 : now, t1: now };
   }
   for (const k of Object.keys(st)) if (!seen.has(k)) delete st[k]; // зникла або пішла за ±5%
-  const walls = Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) }))
-    .sort((a, b) => b.u - a.u).slice(0, 30);
+  const walls = perSide(Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) })), 25);
   // частка бідів у стакані ±1% (середнє по майданчиках; якщо стакан біржі вужчий — у симетричному вікні, яке він покриває) — для індексу й сценаріїв
   let shSum = 0, shN = 0;
   for (const o of ok) { const m = (o.b[0][0] + o.a[0][0]) / 2, cov = Math.min(0.01, 1 - o.b[o.b.length - 1][0] / m, o.a[o.a.length - 1][0] / m - 1); if (!(cov > 0)) continue; let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - cov)) break; B += q; } for (const [p, q] of o.a) { if (p > m * (1 + cov)) break; A += q; } if (B + A > 0) { shSum += B / (B + A); shN++; } }
@@ -259,6 +277,7 @@ http.createServer(async (req, res) => {
   const u = req.url.split('?')[0];
   try {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, sys: SYS() });
+    if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
