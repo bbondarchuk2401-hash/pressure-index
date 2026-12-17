@@ -37,9 +37,10 @@ header h1{font-size:20px;margin:0}
 #chips{display:flex;gap:4px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:thin}
 #chips button{flex:none;padding:8px 10px;border-radius:8px;color:var(--mut);font-size:13px;min-height:36px}
 #chips button.on{background:#232c3a;color:var(--ink);font-weight:700}
+#chips button.fB{color:rgba(46,194,126,var(--fa,1));font-weight:700}#chips button.fS{color:rgba(229,83,75,var(--fa,1));font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 17.12 10:00</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 17.12 14:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -1088,6 +1089,12 @@ function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
 
 /* сервер (DigitalOcean): аналіз раз на 5 хв, стіни, сповіщення в програму */
 const SRV='https://165-22-69-27.sslip.io';
+
+// 17.12.2026: назви монет угорі підсвічуються кольором того, хто домінує за останню годину (сума угод 6 бірж: Binance спот/перп,
+// OKX спот/перп, Bybit, Coinbase; сервер /flow1h). Купівлі > 52 % — зелений (покупець), < 48 % — червоний (продавець), між — сірий.
+// Яскравість — сила переваги: 52 % ледь видно, від 65 % — повний колір. Утримай/наведи на монету — частка купівель.
+async function chipFlow(){if(document.hidden)return;try{const d=await J(SRV+'/flow1h');const part=Date.now()-d.since<3600e3;for(const b of $('chips').children){const x=d.coins[b.dataset.c];b.classList.remove('fB','fS');b.style.removeProperty('--fa');if(!x||x[0]+x[1]<=0){b.title='';continue}const sh=x[0]/(x[0]+x[1]),dv=Math.abs(sh-.5);b.title=`${b.dataset.c}: купівлі ${(sh*100).toFixed(1).replace('.',',')} % за ${part?'неповну ':''}годину`;if(dv<.02)continue;b.classList.add(sh>.5?'fB':'fS');b.style.setProperty('--fa',Math.min(1,.45+(dv-.02)/.13*.55).toFixed(2))}}catch(e){}}
+chipFlow();setInterval(chipFlow,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chipFlow()});
 
 // ---------- Радар (17.12.2026): картка на монету з сервера /radar ----------
 const RD={f:'all',d:null,tm:null};
