@@ -20,6 +20,7 @@ import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
 import { startTape } from './tape.mjs';
 import { startScores } from './scores.mjs';
+import { startDeriv } from './deriv.mjs';
 import zlib from 'node:zlib';
 import os from 'node:os';
 const require = createRequire(import.meta.url);
@@ -28,7 +29,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null, SCO = null; // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
+let TAPE = null, SCO = null, DERIV = null; // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SEED = 'https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
@@ -152,6 +153,9 @@ async function scanCoin(c) {
   let shSum = 0, shN = 0;
   for (const o of ok) { const m = (o.b[0][0] + o.a[0][0]) / 2, cov = Math.min(0.01, 1 - o.b[o.b.length - 1][0] / m, o.a[o.a.length - 1][0] / m - 1); if (!(cov > 0)) continue; let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - cov)) break; B += q; } for (const [p, q] of o.a) { if (p > m * (1 + cov)) break; A += q; } if (B + A > 0) { shSum += B / (B + A); shN++; } }
   WALLS.coins[c] = { mid: +mid.toPrecision(7), bs, med: Math.round(med), venues: ok.map(o => o.k), walls, sh1: shN ? +(shSum / shN).toFixed(4) : null, t: now };
+  // 17.12.2026: стіни живого стакану Binance Perp (tape-proc → livewalls.json): REST-знімок ф'ючерсів бачить лише ±0,3 % у BTC,
+  // тож далекі ф'ючерсні полиці беремо звідси. lw: [бік, ціна, $, вік с, ×медіани] — стоять ≥ 60 с. Чинником «Аналізу» поки не є.
+  try { const L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; if (x && now - x.t < 120e3) WALLS.coins[c].lw = x.w; } catch {}
   // окремо спот і перп (для бальної картки «Сетап»): свої стіни, вік, частка бідів ±1% і журнал зниклих стін за годину
   try {
     const sp = ok.filter(o => /Spot/.test(o.k)), pp = ok.filter(o => /Perp/.test(o.k));
@@ -163,7 +167,7 @@ async function scanCoin(c) {
   try {
     const X = WALLS.coins[c], ww = m => m ? m.walls.map(w => [w.s, w.p, w.u, w.r, w.age, w.v]) : null, gg = m => m ? m.gone.filter(g => g.t === now).map(g => [g.s, g.p, g.u, g.r, g.age, g.e]) : null;
     fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: X.mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]),
-      sh: X.sh1, shS: X.shS ?? null, shP: X.shP ?? null, sw: ww(X.sw), pw: ww(X.pw), gS: gg(X.sw), gP: gg(X.pw) }) + '\n');
+      sh: X.sh1, shS: X.shS ?? null, shP: X.shP ?? null, sw: ww(X.sw), pw: ww(X.pw), gS: gg(X.sw), gP: gg(X.pw), lw: X.lw || null }) + '\n');
   } catch {}
 }
 
@@ -280,7 +284,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, sys: SYS() });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
@@ -307,8 +311,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow|tape|big|liq|book|wev)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow|tape|big|liq|book|wev|deriv)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -333,6 +337,7 @@ try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік �
 try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
+try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
 // пам'ять, диск. Пік за добу — sysPeak (скидається о 00:00 UTC).

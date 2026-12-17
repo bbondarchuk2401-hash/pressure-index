@@ -17,7 +17,7 @@ export function startTape({ F, log, fs }) {
     status() {
       try {
         const s = JSON.parse(fs.readFileSync(F('tape-stat.json'), 'utf8'));
-        return { starts, at: s.at, perMin: s.perMin, reconnect: s.reconnect, cpuPct: s.cpuPct, rssMB: s.rssMB, books: s.books, capit: s.capit, cbRaw: s.cbRaw, cbCoins: s.cbCoins, err: (s.err || []).slice(0, 8) };
+        return { starts, at: s.at, perMin: s.perMin, reconnect: s.reconnect, cpuPct: s.cpuPct, rssMB: s.rssMB, books: s.books, gaps: s.gaps, capit: s.capit, cbRaw: s.cbRaw, cbCoins: s.cbCoins, err: (s.err || []).slice(0, 8) };
       } catch { return { starts, note: 'ще немає tape-stat.json (перший запис через 1 хв після старту)' }; }
     },
   };

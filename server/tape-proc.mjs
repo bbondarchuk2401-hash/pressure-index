@@ -15,6 +15,14 @@
 //   book-YYYY-MM-DD.jsonl кожні 10 с: [t, монета, mid, біди $ у ±0,25/0,5/1/2 %, аски $ у ±0,25/0,5/1/2 %, топ-5 бідів [ціна,$], топ-5 асків]
 //   (з 15.12 ≈ 21:45 останнє поле book — [біди, аски] стін, що жили < 2 с: «мерехтіння»)
 //   wev-YYYY-MM-DD.jsonl — події стін, що прожили ≥ 2 с або були з'їдені (рівень ≥ ×5 медіани рівнів у ±0,25 % [до 16.12 — у ±2 %] і ≥ 100 000 $, у межах ±2 %): [t зникнення, монета, 'b'|'a', ціна, макс $, жила мс, 'eaten'|'pulled'|'away', відстань від ціни % при появі]
+// 17.12.2026 (перевірка «великого збору»): 16.12 о 09:18 UTC ф'ючерси Binance мовчали 140 с, OKX 210 с — у найбільшу свічку доби.
+//   Тепер: сторож 20 с замість 120; пропущені угоди Binance дозавантажуються за номером угоди (aggTrades fromId),
+//   OKX — після перепідключення (history-trades). Дозавантажені угоди дописуються окремими рядками tape з тим самим t —
+//   зрізи з однаковим [t, монета, v] треба СУМУВАТИ (o/h/l/c у такому рядку — лише його угод). Лічильники — /status → tape.gaps.
+//   Живий стакан Binance ф'ючерсів — на всі 30 монет (±5 %), при пропуску оновлень знімок перезапитується (не частіше 1/хв на монету),
+//   далекі рівні при цьому не стираються. Події стін wev: BTC/ETH/SOL — що прожили ≥ 2 с (як раніше), решта — ≥ 30 с або з'їдені.
+//   livewalls.json (раз на 30 с) — стіни живого стакану, що стоять ≥ 60 с: worker додає їх у /walls (поле lw) та в hist.
+//   Ліквідації OKX (канал liquidation-orders, v='op').
 // Стан: tape-stat.json щохвилини. Зберігаємо 30 днів; події стін wev — 14 днів (≈2 000/хв ≈ 170 МБ/добу).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -25,14 +33,17 @@ import { startCapit } from './capit.mjs';
 const DIR = process.env.DATA_DIR || '/var/lib/pi';
 const F = n => `${DIR}/${n}`;
 const LIST = (process.env.WALL_COINS || 'BTC,ETH,SOL,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,XRP,NEAR,BNB,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',');
-const BOOK_COINS = ['BTC', 'ETH', 'SOL'];
+const BOOK_COINS = LIST.slice(); // з 17.12 — усі монети (було BTC, ETH, SOL)
+const OLD3 = new Set(['BTC', 'ETH', 'SOL']);
 const SL = 10e3, BIG = 25000, KEEP_DAYS = 30;
 const log = (...a) => console.log(new Date().toISOString(), '[стрічка]', ...a);
 const day = t => new Date(t).toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function J(u) { const r = await fetch(u, { signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + u); return r.json(); }
 
-const stat = { pid: process.pid, since: Date.now(), msg: {}, perMin: {}, reconnect: {}, last: {}, err: [], cbRaw: {}, books: {}, rssMB: 0, cpuPct: 0 };
+const stat = { pid: process.pid, since: Date.now(), msg: {}, perMin: {}, reconnect: {}, last: {}, err: [], cbRaw: {}, books: {}, rssMB: 0, cpuPct: 0, gaps: {} };
+// gaps[v] = { n: пропусків, miss: угод пропущено, got: дозавантажено, fail: не вдалось, last: 'ГГ:ХХ:СС монета скільки' }
+const gapStat = v => stat.gaps[v] || (stat.gaps[v] = { n: 0, miss: 0, got: 0, fail: 0, last: '' });
 const errLog = (where, e) => { const m = `${new Date().toISOString().slice(11, 19)} ${where}: ${e && e.message || e}`; stat.err.unshift(m); stat.err.length = Math.min(stat.err.length, 20); log(m); };
 const out = { tape: [], big: [], liq: [], book: [], wev: [] };
 const CAP = startCapit({ F, LIST, log }); // тіньова модель «капітуляція → відскок» (16.12.2026)
@@ -41,9 +52,9 @@ const CAP = startCapit({ F, LIST, log }); // тіньова модель «ка�
 const EDGES = [100, 1e3, 1e4, 1e5];
 const bucket = u => (u < EDGES[0] ? 0 : u < EDGES[1] ? 1 : u < EDGES[2] ? 2 : u < EDGES[3] ? 3 : 4);
 const acc = new Map();
-function trade(c, v, T, price, usd, sell) {
+function trade(c, v, T, price, usd, sell, bf) {
   if (!(price > 0) || !(usd > 0)) return;
-  stat.msg[v] = (stat.msg[v] || 0) + 1; stat.last[v] = Date.now();
+  if (!bf) { stat.msg[v] = (stat.msg[v] || 0) + 1; stat.last[v] = Date.now(); }
   const s = Math.floor(T / SL) * SL, k = `${s}|${c}|${v}`;
   let a = acc.get(k);
   if (!a) { a = { t: s, c, v, o: price, h: price, l: price, cl: price, b: 0, s: 0, nb: 0, ns: 0, bb: [0, 0, 0, 0, 0], sb: [0, 0, 0, 0, 0] }; acc.set(k, a); }
@@ -51,30 +62,72 @@ function trade(c, v, T, price, usd, sell) {
   const q = bucket(usd);
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
-  try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); }
+  if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
 function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
 
 // ---------- websocket з автоперепідключенням ----------
-function socket(name, url, { onOpen, onMsg, ping, pingMs = 20e3 }) {
+function socket(name, url, { onOpen, onMsg, onClose, ping, pingMs = 10e3, staleMs = 20e3 }) {
   let ws, alive = 0, pinger;
   const open = () => {
     try { ws = new WS(url); } catch (e) { errLog(name, e); setTimeout(open, 10e3); return; }
     ws.on('open', () => { log(name, 'підключено'); alive = Date.now(); try { onOpen && onOpen(ws); } catch (e) { errLog(name + ' open', e); } if (ping) pinger = setInterval(() => { try { ws.send(ping); } catch {} }, pingMs); });
     ws.on('message', buf => { alive = Date.now(); try { onMsg(buf.toString()); } catch (e) { errLog(name + ' msg', e); } });
-    ws.on('close', () => { clearInterval(pinger); stat.reconnect[name] = (stat.reconnect[name] || 0) + 1; setTimeout(open, 5e3); });
+    ws.on('close', () => { clearInterval(pinger); stat.reconnect[name] = (stat.reconnect[name] || 0) + 1; try { onClose && onClose(); } catch (e) { errLog(name + ' close', e); } setTimeout(open, 3e3); });
     ws.on('error', e => errLog(name, e));
   };
   open();
-  setInterval(() => { if (alive && Date.now() - alive > 120e3) { alive = 0; try { ws.terminate(); } catch {} } }, 30e3);
+  // 17.12: 120 → 20 с (тиша в найактивнішу хвилину 16.12 тривала 140–210 с, поки сторож не спрацював)
+  setInterval(() => { if (alive && Date.now() - alive > staleMs) { log(name, 'мовчить', Math.round((Date.now() - alive) / 1000), 'с — перепідключаю'); alive = 0; try { ws.terminate(); } catch {} } }, 5e3);
 }
 
-// Binance спот і ф'ючерси (+ ліквідації)
+// ---------- дозавантаження пропущених угод (17.12.2026) ----------
+// Черга по одній задачі; Binance спот aggTrades — вага 4, ф'ючерси — 20 (пауза 1 с між сторінками ≈ 1 200 ваги/хв), OKX — 10 запитів/с max.
+const GQ = []; let gBusy = false;
+function gapJob(job) { GQ.push(job); if (!gBusy) gRun(); }
+async function gRun() {
+  gBusy = true;
+  while (GQ.length) {
+    const j = GQ.shift(), gs = gapStat(j.v);
+    try { const n = await j.run(); gs.got += n; log('дозавантажено', j.v, j.c, n, 'угод'); }
+    catch (e) { gs.fail++; errLog('дозавантаження ' + j.v + ' ' + j.c, e); if (/429|418/.test(e.message)) await sleep(120e3); }
+  }
+  gBusy = false;
+}
+const hhmmss = () => new Date().toISOString().slice(11, 19);
+function noteGap(v, c, miss) { const gs = gapStat(v); gs.n++; gs.miss += miss; gs.last = `${hhmmss()} ${c} ${miss}`; }
+
+// Binance спот і ф'ючерси (+ ліквідації). aggTrade має наскрізний номер a — пропуск видно одразу.
+const BLAST = {}; // v|SYM -> останній номер угоди
+function binanceFill(v, sym, from, to) {
+  const c = sym.slice(0, -4), base = v === 'bp' ? 'https://fapi.binance.com/fapi/v1/aggTrades' : 'https://api.binance.com/api/v3/aggTrades';
+  const MAXP = v === 'bp' ? 40 : 80, gapMs = v === 'bp' ? 1000 : 300;
+  return { v, c, run: async () => {
+    let id = from, n = 0;
+    for (let pg = 0; pg < MAXP && id <= to; pg++) {
+      const a = await J(`${base}?symbol=${sym}&fromId=${id}&limit=1000`);
+      if (!a.length) break;
+      for (const x of a) { if (x.a > to) break; const p = +x.p; trade(c, v, x.T, p, p * +x.q, x.m, true); n++; id = x.a + 1; }
+      if (a[a.length - 1].a < id - 1) break;
+      await sleep(gapMs);
+    }
+    if (id <= to) gapStat(v).fail++;
+    return n;
+  } };
+}
 function binance() {
   const st = m => LIST.map(c => `${c.toLowerCase()}usdt@aggTrade`).concat(m === 'bp' ? ['!forceOrder@arr'] : []).join('/');
   const handler = v => raw => {
     const d = JSON.parse(raw).data; if (!d) return;
-    if (d.e === 'aggTrade') { const p = +d.p; trade(d.s.slice(0, -4), v, d.T, p, p * +d.q, d.m); }
+    if (d.e === 'aggTrade') {
+      const k = v + '|' + d.s, last = BLAST[k];
+      if (last != null) {
+        if (d.a <= last) return; // уже є (повтор після перепідключення)
+        if (d.a > last + 1) { const miss = d.a - last - 1; noteGap(v, d.s.slice(0, -4), miss); gapJob(binanceFill(v, d.s, last + 1, d.a - 1)); }
+      }
+      BLAST[k] = d.a;
+      const p = +d.p; trade(d.s.slice(0, -4), v, d.T, p, p * +d.q, d.m);
+    }
     else if (d.e === 'forceOrder' && d.o && d.o.s.endsWith('USDT')) {
       const o = d.o, c = o.s.slice(0, -4); if (!LIST.includes(c)) return;
       const p = +o.ap || +o.p; liq(c, 'bp', o.T, o.S === 'SELL' ? 'L' : 'S', p, p * (+o.z || +o.q));
@@ -99,20 +152,54 @@ function bybit() {
   });
 }
 
-// OKX спот і своп (розмір свопу — у контрактах, множимо на ctVal)
+// OKX спот і своп (розмір свопу — у контрактах, множимо на ctVal) + ліквідації свопів (з 17.12).
+// Після обриву: для кожного інструмента пам'ятаємо останній tradeId і перший tradeId після перепідключення,
+// проміжок дозавантажуємо з history-trades (type=1 — пагінація за tradeId, 100 угод на сторінку, до 50 сторінок).
 async function okx() {
   const ct = {};
   try { const r = await J('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const x of r.data || []) if (x.settleCcy === 'USDT') ct[x.instId] = +x.ctVal; } catch (e) { errLog('OKX ctVal', e); }
   const args = LIST.flatMap(c => [{ channel: 'trades', instId: `${c}-USDT` }].concat(ct[`${c}-USDT-SWAP`] ? [{ channel: 'trades', instId: `${c}-USDT-SWAP` }] : []));
+  args.push({ channel: 'liquidation-orders', instType: 'SWAP' });
+  const LAST = {}, CUT = {}; // instId -> останній tradeId; CUT — останній tradeId перед обривом
+  const emit = (x, bf) => { const id = x.instId, sw = id.endsWith('-SWAP'), c = id.split('-')[0], p = +x.px, q = +x.sz * (sw ? (ct[id] || 0) : 1); trade(c, sw ? 'op' : 'os', +x.ts, p, p * q, x.side === 'sell', bf); };
+  const fill = (id, from, to) => ({ v: id.endsWith('-SWAP') ? 'op' : 'os', c: id.split('-')[0], run: async () => {
+    let after = to, n = 0;
+    for (let pg = 0; pg < 50; pg++) {
+      const r = await J(`https://www.okx.com/api/v5/market/history-trades?instId=${id}&type=1&after=${after}&limit=100`);
+      const a = r.data || []; if (!a.length) break;
+      let stop = false;
+      for (const x of a) { const t = +x.tradeId; if (t <= from) { stop = true; break; } emit(x, true); n++; after = t; }
+      if (stop) return n;
+      await sleep(250);
+    }
+    gapStat(id.endsWith('-SWAP') ? 'op' : 'os').fail++;
+    return n;
+  } });
   socket('OKX', 'wss://ws.okx.com:8443/ws/v5/public', {
-    ping: 'ping', pingMs: 25e3,
+    ping: 'ping', pingMs: 10e3,
     onOpen: ws => { for (let i = 0; i < args.length; i += 20) ws.send(JSON.stringify({ op: 'subscribe', args: args.slice(i, i + 20) })); },
+    onClose: () => { for (const k in LAST) CUT[k] = LAST[k]; },
     onMsg: raw => {
       if (raw === 'pong') return;
-      const j = JSON.parse(raw); if (!j.data || !j.arg || j.arg.channel !== 'trades') return;
+      const j = JSON.parse(raw); if (!j.data || !j.arg) return;
+      if (j.arg.channel === 'liquidation-orders') {
+        for (const o of j.data) {
+          const id = o.instId || ''; if (!id.endsWith('-USDT-SWAP')) continue;
+          const c = id.split('-')[0]; if (!LIST.includes(c) || !ct[id]) continue;
+          for (const d of o.details || []) {
+            const p = +d.bkPx, long = d.posSide === 'long' || (d.posSide !== 'short' && d.side === 'sell');
+            liq(c, 'op', +d.ts, long ? 'L' : 'S', p, p * +d.sz * ct[id]);
+          }
+        }
+        return;
+      }
+      if (j.arg.channel !== 'trades') return;
       for (const x of j.data) {
-        const id = x.instId, sw = id.endsWith('-SWAP'), c = id.split('-')[0], p = +x.px, q = +x.sz * (sw ? (ct[id] || 0) : 1);
-        trade(c, sw ? 'op' : 'os', +x.ts, p, p * q, x.side === 'sell');
+        const id = x.instId, t = +x.tradeId;
+        if (LAST[id] != null && t <= LAST[id]) continue; // повтор
+        if (CUT[id] != null) { const from = CUT[id]; delete CUT[id]; if (t > from + 1) { noteGap(id.endsWith('-SWAP') ? 'op' : 'os', id.split('-')[0], t - from - 1); gapJob(fill(id, from, t)); } }
+        LAST[id] = t;
+        emit(x, false);
       }
     },
   });
@@ -143,80 +230,112 @@ async function coinbase() {
   });
 }
 
-// ---------- живий стакан Binance ф'ючерсів (BTC, ETH, SOL) ----------
+// ---------- живий стакан Binance ф'ючерсів (з 17.12 — усі 30 монет) ----------
+// diff-потік 500 мс; знімок REST (1000 рівнів, вага 20) — при старті і при пропуску оновлень, не частіше 1/хв на монету,
+// загальна черга знімків — 1 на 2,5 с. Знімок замінює лише рівні в межах свого діапазону; далекі рівні, що прийшли з diff-потоку,
+// лишаються (саме там далекі полиці — як у TradeFuck). Рівні далі ±5 % від ціни прибираються.
+const BOOK_WIN = 0.05, SNAP_MIN_MS = 60e3;
+const minUsd = c => (OLD3.has(c) ? 1e5 : 2e4);
+const LW = {}; // c -> поточні стіни (для livewalls.json)
+const SQ = []; let sBusy = false;
+function snapReq(B) { if (B.snapQ) return; B.snapQ = true; SQ.push(B); if (!sBusy) sRun(); }
+async function sRun() {
+  sBusy = true;
+  while (SQ.length) {
+    const B = SQ[0], wait = B.lastSnap + SNAP_MIN_MS - Date.now();
+    if (wait > 0) { SQ.push(SQ.shift()); await sleep(Math.min(wait, 2500)); continue; }
+    SQ.shift(); B.snapQ = false; B.lastSnap = Date.now();
+    try { await B.snapshot(); } catch (e) { errLog('стакан ' + B.c, e); if (/429|418/.test(e.message)) await sleep(120e3); }
+    await sleep(2500);
+  }
+  sBusy = false;
+}
 function liveBook(c) {
   const sym = c + 'USDT';
-  const B = { bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0] };
-  stat.books[c] = { ready: false, gaps: 0 };
-  // Знімок — не частіше 1 разу на 10 хв на монету (15.12 21:20: часті знімки дали HTTP 429 від Binance).
-  // Пропущене оновлення не страшне: diff-потік шле повну кількість на рівні, тож рівень виправиться при наступній зміні.
-  let lastSnap = 0;
-  async function snapshot() {
-    if (Date.now() - lastSnap < 600e3) { B.ready = true; stat.books[c].ready = true; return; }
-    lastSnap = Date.now();
-    B.ready = false; B.bids.clear(); B.asks.clear(); B.walls.clear();
+  const B = { c, bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0], lastSnap: 0, snapQ: false, inSnap: false };
+  const S = stat.books[c] = { ready: false, gaps: 0, snaps: 0, lv: 0 };
+  B.snapshot = async () => {
+    B.inSnap = true; B.buf = [];
     try {
       const s = await J(`https://fapi.binance.com/fapi/v1/depth?symbol=${sym}&limit=1000`);
-      for (const [p, q] of s.bids) B.bids.set(+p, +q);
-      for (const [p, q] of s.asks) B.asks.set(+p, +q);
-      B.last = s.lastUpdateId;
-      const pend = B.buf.filter(e => e.u > B.last); B.buf = [];
-      for (const e of pend) apply(e);
-      B.ready = true; stat.books[c].ready = true;
-    } catch (e) { errLog('стакан ' + c, e); B.ready = true; stat.books[c].ready = true; } // без знімка — далі на diff-потоці
-  }
+      const lo = s.bids.length ? +s.bids[s.bids.length - 1][0] : Infinity, hi = s.asks.length ? +s.asks[s.asks.length - 1][0] : -Infinity;
+      for (const p of [...B.bids.keys()]) if (p >= lo) B.bids.delete(p);
+      for (const p of [...B.asks.keys()]) if (p <= hi) B.asks.delete(p);
+      for (const [p, q] of s.bids) if (+q > 0) B.bids.set(+p, +q);
+      for (const [p, q] of s.asks) if (+q > 0) B.asks.set(+p, +q);
+      // diff-повідомлення несуть абсолютну кількість на рівні — повторно застосувати ті, що новіші за знімок
+      for (const e of B.buf) if (e.u > s.lastUpdateId) apply(e);
+      B.last = B.buf.length ? Math.max(s.lastUpdateId, B.buf[B.buf.length - 1].u) : s.lastUpdateId;
+      B.ready = true; S.ready = true; S.snaps++;
+    } finally { B.inSnap = false; B.buf = []; }
+  };
   function apply(e) {
     for (const [p, q] of e.b) { const P = +p, Q = +q; if (Q === 0) B.bids.delete(P); else B.bids.set(P, Q); }
     for (const [p, q] of e.a) { const P = +p, Q = +q; if (Q === 0) B.asks.delete(P); else B.asks.set(P, Q); }
-    B.last = e.u;
   }
-  socket('стакан ' + c, `wss://fstream.binance.com/public/stream?streams=${sym.toLowerCase()}@depth@500ms`, {
-    onOpen: () => { B.buf = []; B.ready = false; lastSnap = 0; setTimeout(snapshot, 1500 + BOOK_COINS.indexOf(c) * 5000); },
-    onMsg: raw => {
-      const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return;
-      if (!B.ready) { B.buf.push(e); if (B.buf.length > 2000) B.buf.shift(); return; }
-      if (e.pu !== B.last) stat.books[c].gaps = (stat.books[c].gaps || 0) + 1; // пропуск — рахуємо, але не перезапитуємо знімок
-      apply(e); walls(e.E);
-    },
-  });
-  // стіни: рівень ≥ ×5 медіани рівнів у ±2 % і ≥ 100 000 $
-  function walls(t) {
-    const bb = Math.max(...B.bids.keys()), ba = Math.min(...B.asks.keys()); if (!isFinite(bb) || !isFinite(ba)) return;
-    const mid = (bb + ba) / 2, lvl = [];
-    for (const [p, q] of B.bids) if (p >= mid * 0.98) lvl.push(['b', p, p * q]);
-    for (const [p, q] of B.asks) if (p <= mid * 1.02) lvl.push(['a', p, p * q]);
+  B.onDiff = e => {
+    if (B.inSnap) B.buf.push(e);
+    if (B.last && e.pu !== B.last && !B.inSnap) { S.gaps++; snapReq(B); } // пропуск — перезапит знімка (не частіше 1/хв)
+    apply(e); B.last = e.u;
+  };
+  B.onOpen = () => { B.last = 0; snapReq(B); };
+  function bestMid() {
+    let bb = -Infinity, ba = Infinity;
+    for (const p of B.bids.keys()) if (p > bb) bb = p;
+    for (const p of B.asks.keys()) if (p < ba) ba = p;
+    return isFinite(bb) && isFinite(ba) && bb < ba ? { bb, ba, mid: (bb + ba) / 2 } : null;
+  }
+  // стіни: рівень ≥ ×5 медіани рівнів у ±0,25 % і ≥ minUsd, у межах ±5 %; раз на 2 с
+  function walls() {
+    if (!B.ready) return; const m = bestMid(); if (!m) return;
+    const { bb, ba, mid } = m, t = Date.now(), lvl = [], near = [];
+    for (const [p, q] of B.bids) if (p >= mid * (1 - BOOK_WIN)) { const u = p * q; lvl.push(['b', p, u]); if (p >= mid * 0.9975) near.push(u); }
+    for (const [p, q] of B.asks) if (p <= mid * (1 + BOOK_WIN)) { const u = p * q; lvl.push(['a', p, u]); if (p <= mid * 1.0025) near.push(u); }
     if (lvl.length < 20) return;
-    // 16.12.2026: медіана — лише по рівнях у ±0,25% (там стакан повний для всіх монет). Раніше бралась у ±2%, а в BTC/ETH далекі рівні
-    // приходять лише з diff-потоку (знімок 1000 рівнів ≈ ±0,27%), тож медіана була заниженою → «стін» у BTC/ETH у сотні разів більше, ніж у SOL.
-    const near = lvl.filter(x => Math.abs(x[1] / mid - 1) <= 0.0025), src = near.length >= 10 ? near : lvl;
-    const med = src.map(x => x[2]).sort((x, y) => x - y)[src.length >> 1], thr = Math.max(5 * med, 1e5);
-    const now = new Set();
+    const src = near.length >= 10 ? near : lvl.map(x => x[2]); src.sort((x, y) => x - y);
+    const med = src[src.length >> 1], thr = Math.max(5 * med, minUsd(c));
+    const now = new Set(), minLife = OLD3.has(c) ? 2000 : 30000;
     for (const [s, p, u] of lvl) {
       if (u < thr) continue; const k = s + p; now.add(k);
       const w = B.walls.get(k);
-      if (w) { if (u > w.max) w.max = u; } else B.walls.set(k, { s, p, t0: t, max: u, d0: (p / mid - 1) * 100 });
+      if (w) { if (u > w.max) w.max = u; w.u = u; } else B.walls.set(k, { s, p, t0: t, max: u, u, d0: (p / mid - 1) * 100 });
     }
     for (const [k, w] of B.walls) if (!now.has(k)) {
-      const crossed = w.s === 'b' ? bb < w.p : ba > w.p;           // ціна пройшла рівень — стіну з'їли
-      const far = Math.abs(w.p / mid - 1) > 0.02;                    // вийшла за ±2 % — «away»
-      // 15.12: ~2 000 подій/хв, половина живе ≈1 с (маркет-мейкери переставляють заявки) → у файл лише ті, що прожили ≥ 2 с;
-      // коротші — лічильник «мерехтіння» по боках у рядку book (останнє поле [біди, аски]).
-      if (t - w.t0 >= 2000 || crossed) out.wev.push([t, c, w.s, w.p, Math.round(w.max), t - w.t0, crossed ? 'eaten' : far ? 'away' : 'pulled', +w.d0.toFixed(3)]);
+      const crossed = w.s === 'b' ? bb < w.p : ba > w.p;
+      const far = Math.abs(w.p / mid - 1) > BOOK_WIN;
+      if (t - w.t0 >= minLife || crossed) out.wev.push([t, c, w.s, w.p, Math.round(w.max), t - w.t0, crossed ? 'eaten' : far ? 'away' : 'pulled', +w.d0.toFixed(3)]);
       else B.flick[w.s === 'b' ? 0 : 1]++;
       B.walls.delete(k);
     }
+    // для livewalls.json: стоять ≥ 60 с, по 15 найбільших на бік: [бік, ціна, $ зараз, вік с, ×медіани]
+    const cur = [...B.walls.values()].filter(w => t - w.t0 >= 60e3);
+    LW[c] = { t, mid: +mid.toPrecision(7), med: Math.round(med), w: ['b', 'a'].flatMap(s => cur.filter(w => w.s === s).sort((x, y) => y.u - x.u).slice(0, 15)).map(w => [w.s, w.p, Math.round(w.u), Math.round((t - w.t0) / 1000), +(w.u / med).toFixed(1)]) };
   }
+  setInterval(() => { try { walls(); } catch (e) { errLog('стіни ' + c, e); } }, 2000 + Math.floor(Math.random() * 300));
   setInterval(() => {
-    if (!B.ready) return;
-    const bb = Math.max(...B.bids.keys()), ba = Math.min(...B.asks.keys()), mid = (bb + ba) / 2, bands = [0.0025, 0.005, 0.01, 0.02];
+    if (!B.ready) return; const m = bestMid(); if (!m) return;
+    const { mid } = m, bands = [0.0025, 0.005, 0.01, 0.02];
     const sumB = bands.map(b => { let s = 0; for (const [p, q] of B.bids) if (p >= mid * (1 - b)) s += p * q; return Math.round(s); });
     const sumA = bands.map(b => { let s = 0; for (const [p, q] of B.asks) if (p <= mid * (1 + b)) s += p * q; return Math.round(s); });
-    const top = (m, side) => [...m].filter(([p]) => side === 'b' ? p >= mid * 0.98 : p <= mid * 1.02).map(([p, q]) => [p, Math.round(p * q)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
-    out.book.push([Date.now(), c, +mid.toFixed(6), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0];
-    // підрізати далекі рівні, щоб не росла пам'ять
-    for (const p of B.bids.keys()) if (p < mid * 0.9) B.bids.delete(p);
-    for (const p of B.asks.keys()) if (p > mid * 1.1) B.asks.delete(p);
+    const top = (mp, side) => [...mp].filter(([p]) => side === 'b' ? p >= mid * 0.98 : p <= mid * 1.02).map(([p, q]) => [p, Math.round(p * q)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
+    out.book.push([Date.now(), c, +mid.toPrecision(7), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0];
+    for (const p of B.bids.keys()) if (p < mid * (1 - BOOK_WIN)) B.bids.delete(p);
+    for (const p of B.asks.keys()) if (p > mid * (1 + BOOK_WIN)) B.asks.delete(p);
+    S.lv = B.bids.size + B.asks.size;
   }, SL);
+  return B;
+}
+function liveBooks() {
+  const BK = {}; for (const c of BOOK_COINS) BK[c + 'USDT'] = liveBook(c);
+  // 3 з'єднання по 10 монет
+  for (let i = 0; i < BOOK_COINS.length; i += 10) {
+    const grp = BOOK_COINS.slice(i, i + 10);
+    socket('стакан ' + grp[0] + '…', 'wss://fstream.binance.com/public/stream?streams=' + grp.map(c => c.toLowerCase() + 'usdt@depth@500ms').join('/'), {
+      onOpen: () => { for (const c of grp) BK[c + 'USDT'].onOpen(); },
+      onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = BK[e.s]; if (B) B.onDiff(e); },
+    });
+  }
+  setInterval(() => { try { fs.writeFileSync(F('livewalls.json') + '.tmp', JSON.stringify({ t: Date.now(), coins: LW })); fs.renameSync(F('livewalls.json') + '.tmp', F('livewalls.json')); } catch (e) { errLog('livewalls', e); } }, 30e3);
 }
 
 // ---------- запис ----------
@@ -242,6 +361,8 @@ setInterval(() => {
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
   stat.at = Date.now(); stat.capit = CAP.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
+  // 17.12: запобіжник диска — якщо вільно < 4 ГБ, видаляємо найстаріший wev (події стін найоб'ємніші)
+  try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
   try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);
 process.once('SIGTERM', () => { try { flush(true); } catch {} process.exit(0); });
@@ -250,4 +371,4 @@ process.on('unhandledRejection', e => errLog('rejection', e));
 
 log('старт, монет', LIST.length);
 binance(); bybit(); okx(); coinbase();
-for (const c of BOOK_COINS) liveBook(c);
+liveBooks();
