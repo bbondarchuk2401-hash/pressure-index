@@ -7,7 +7,7 @@
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
-// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -19,6 +19,7 @@ import { startEtfFunds } from './etf-funds.mjs';
 import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
 import { startTape } from './tape.mjs';
+import { startScores } from './scores.mjs';
 import zlib from 'node:zlib';
 import os from 'node:os';
 const require = createRequire(import.meta.url);
@@ -27,7 +28,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null; // стрічка угод і живий стакан (tape.mjs → tape-proc.mjs)
+let TAPE = null, SCO = null; // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SEED = 'https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
@@ -63,7 +64,7 @@ async function okxCt(c) {
 // Раніше: одна медіана на всі кошики ±5%, а біля ціни сумувались 5 бірж, далі — лише спот → далекі стіни занижувались,
 // і список обрізався до 30 (20) найбільших на ОБИДВА боки — на BTC аски далі +0,75% не потрапляли.
 function bookWalls(set, mid, bs, lo, hi) {
-  const B = new Map(), A = new Map(), cov = [];
+  const B = new Map(), A = new Map(), cov = [], NB = new Map(), NA = new Map(); // NB/NA: на скількох біржах кошик сам по собі ≥ ×3 медіани цієї біржі (з 17.12)
   for (const o of set) {
     const vb = new Map(), va = new Map();
     for (const [p, q] of o.b) { if (p < lo) break; if (p > mid) continue; const k = Math.floor(p / bs), x = vb.get(k) || [0, 0]; x[0] += p * q; x[1] += p * p * q; vb.set(k, x); }
@@ -72,13 +73,16 @@ function bookWalls(set, mid, bs, lo, hi) {
     if (!vals.length) continue;
     const lowP = Math.max(lo, o.b[o.b.length - 1][0]), highP = Math.min(hi, o.a[o.a.length - 1][0]);
     cov.push({ m: vals[vals.length >> 1], lowP, highP });
+    const vm = vals[vals.length >> 1] * MIN_R;
+    for (const [k, x] of vb) if (x[0] >= vm) NB.set(k, (NB.get(k) || 0) + 1);
+    for (const [k, x] of va) if (x[0] >= vm) NA.set(k, (NA.get(k) || 0) + 1);
     for (const [k, x] of vb) { const y = B.get(k) || [0, 0]; y[0] += x[0]; y[1] += x[1]; B.set(k, y); }
     for (const [k, x] of va) { const y = A.get(k) || [0, 0]; y[0] += x[0]; y[1] += x[1]; A.set(k, y); }
   }
   const base = (s, p) => { let b = 0; for (const v of cov) if (s === 'b' ? p >= v.lowP : p <= v.highP) b += v.m; return b || 1; };
   const med = Math.round(cov.reduce((a, v) => a + v.m, 0)) || 1; // «звичайний» кошик біля ціни (сума медіан усіх бірж)
   const cur = [];
-  for (const [M, s] of [[B, 'b'], [A, 'a']]) for (const x of M.values()) { const p = x[1] / x[0], r = x[0] / base(s, p); if (r >= MIN_R) cur.push({ n: Math.round(p / bs), s, p, u: x[0], r }); }
+  for (const [M, s, N] of [[B, 'b', NB], [A, 'a', NA]]) for (const [k, x] of M) { const p = x[1] / x[0], r = x[0] / base(s, p); if (r >= MIN_R) cur.push({ n: Math.round(p / bs), s, p, u: x[0], r, v: N.get(k) || 0 }); }
   return { med, cur };
 }
 // найбільші стіни окремо на кожен бік
@@ -109,7 +113,7 @@ function mkt(key, set, mid, bs, now) {
   for (const w of cur) {
     let k2 = w.s + w.n;
     for (const d of [0, -1, 1]) { const kk = w.s + (w.n + d); if (st[kk] && !seen.has(kk)) { k2 = kk; break; } }
-    seen.add(k2); const o = st[k2]; st[k2] = { s: w.s, p: w.p, u: w.u, r: w.r, t0: o ? o.t0 : now, t1: now, rm: Math.max(w.r, o && o.rm || 0) };
+    seen.add(k2); const o = st[k2]; st[k2] = { s: w.s, p: w.p, u: w.u, r: w.r, v: w.v, t0: o ? o.t0 : now, t1: now, rm: Math.max(w.r, o && o.rm || 0) };
   }
   const g = (GONE[key] || []).filter(x => now - x.t < 36e5);
   for (const k of Object.keys(st)) if (!seen.has(k)) {
@@ -118,7 +122,7 @@ function mkt(key, set, mid, bs, now) {
     delete st[k];
   }
   GONE[key] = g;
-  return { med: Math.round(med), walls: perSide(Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1) })), 15), gone: g };
+  return { med: Math.round(med), walls: perSide(Object.values(st).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: Math.round(w.u), r: +w.r.toFixed(2), age: +((now - w.t0) / 6e4).toFixed(1), v: w.v ?? 0 })), 15), gone: g };
 }
 
 const WS = readJ(F('walls-state.json'), {}); // c -> { key -> { s, p, u, r, t0, t1 } }
@@ -157,7 +161,7 @@ async function scanCoin(c) {
   // історія для бектесту (файл на день UTC)
   // з 15.12.2026 — ще й стіни окремо спот (sw) і перп (pw), частка бідів ±1% (sh спільна, shS, shP) і зниклі сильні стіни (gS, gP)
   try {
-    const X = WALLS.coins[c], ww = m => m ? m.walls.map(w => [w.s, w.p, w.u, w.r, w.age]) : null, gg = m => m ? m.gone.filter(g => g.t === now).map(g => [g.s, g.p, g.u, g.r, g.age, g.e]) : null;
+    const X = WALLS.coins[c], ww = m => m ? m.walls.map(w => [w.s, w.p, w.u, w.r, w.age, w.v]) : null, gg = m => m ? m.gone.filter(g => g.t === now).map(g => [g.s, g.p, g.u, g.r, g.age, g.e]) : null;
     fs.appendFileSync(F(`hist-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify({ t: now, c, mid: X.mid, med: Math.round(med), v: ok.length, w: walls.map(w => [w.s, w.p, w.u, w.r, w.age]),
       sh: X.sh1, shS: X.shS ?? null, shP: X.shP ?? null, sw: ww(X.sw), pw: ww(X.pw), gS: gg(X.sw), gP: gg(X.pw) }) + '\n');
   } catch {}
@@ -280,6 +284,7 @@ http.createServer(async (req, res) => {
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/scores') { if (!SCO) return send(res, 503, { ok: false, err: 'журнал балів не працює' }); const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); return send(res, 200, SCO.get(c || null)); }
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
     if (u === '/etf-funds') { if (!ETFF) return send(res, 503, { ok: false }); const a = new URL(req.url, 'http://x').searchParams.get('a') || 'bitcoin'; return send(res, 200, ETFF.get(a)); }
     if (u === '/icebergs') { if (!ICE) return send(res, 503, { ok: false, err: 'детектор айсбергів не працює' }); const q = new URL(req.url, 'http://x').searchParams; const c = (q.get('c') || '').toUpperCase(); if (q.get('near')) return send(res, 200, { status: ICE.status(), near: ICE.near() }); return send(res, 200, c ? ICE.get(c) : { status: ICE.status(), last24h: ICE.summary() }); }
@@ -327,6 +332,7 @@ try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { l
 try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
 try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
+try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
 // пам'ять, диск. Пік за добу — sysPeak (скидається о 00:00 UTC).
