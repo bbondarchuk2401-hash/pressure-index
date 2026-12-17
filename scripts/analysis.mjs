@@ -275,6 +275,23 @@ async function main() {
           spotWith: sp != null ? (x.f.dir < 0 ? sp < 0.5 : sp > 0.5) : null });
         if (parts) x.why.push(`тиск: біди ±1% ${sh1 != null ? (sh1 * 100).toFixed(1) + '%' : '—'}, спот 1г ${sp != null ? (sp * 100).toFixed(1) + '% покупок' : '—'}, перп 1г ${pp != null ? (pp * 100).toFixed(1) + '% покупок' : '—'} → індекс ≈${idx.toFixed(1)} (без OI і ліквідацій), клас ${cls === 'A' ? 'А (суперлонг)' : cls === 'B' ? 'Б (супершорт)' : cls === 'bal' ? 'баланс' : '—'}; спот ${x.f.spotWith == null ? 'невідомо' : x.f.spotWith ? 'підтверджує угоду' : 'не підтверджує'}`);
       } catch {}
+      // синхронізація таймфреймів (17.12.2026, ідея зі звіту P3; бектест 180 днів: «Синхр≥7» гірша за базу в усіх 3 періодах,
+      // а угоди PB з <7 з 9 — краща (1,05 / 1,26 / 1,27 проти 0,97 / 1,10 / 1,23), але це помічено після прогону → перевіряємо наперед у тіні).
+      // Стан ТФ (остання закрита свічка Binance Perp): +1 — close > EMA20 > EMA50, −1 — close < EMA20 < EMA50, інакше 0.
+      try {
+        const st = [];
+        for (const tf of ['5m', '15m', '30m', '1h', '2h', '4h', '6h', '12h', '1d']) {
+          const k = (await getJ(`https://fapi.binance.com/fapi/v1/klines?symbol=${x.c}USDT&interval=${tf}&limit=300`, {}, 1)).filter(r => +r[6] < NOW);
+          const cl = k.map(r => +r[4]); if (cl.length < 60) { st.push(null); continue; }
+          const a = ema(cl, 20), b = ema(cl, 50), L = cl.length - 1;
+          st.push(cl[L] > a[L] && a[L] > b[L] ? 1 : cl[L] < a[L] && a[L] < b[L] ? -1 : 0);
+          await sleep(120);
+        }
+        if (st.every(v => v != null)) {
+          x.f.syncW = st.filter(v => v === x.f.dir).length; x.f.syncA = st.filter(v => v === -x.f.dir).length; x.f.syncTF = st.join(',');
+          x.why.push(`синхронізація ТФ (5m…1D): ${x.f.syncW} з 9 у бік угоди, ${x.f.syncA} проти — ${x.f.syncW >= 7 ? 'майже все синхронно (у бектесті гірше)' : 'відкат ще триває на частині ТФ (у бектесті краще)'}`);
+        }
+      } catch { x.f.syncW = null; }
       await sleep(300);
       state.pb.push(x); diag.pb.added++;
     }
@@ -286,6 +303,7 @@ async function main() {
     firstDef: pbStat(pbClosed.filter(s => s.f.firstDef)), retest: pbStat(pbClosed.filter(s => !s.f.firstDef)), shelf: pbStat(pbClosed.filter(s => s.f.shelfR)), noShelf: pbStat(pbClosed.filter(s => !s.f.shelfR)),
     glWith: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir > 0)), glAgainst: pbStat(pbClosed.filter(s => s.f.gl != null && s.f.gl * s.f.dir <= 0)),
     spotWith: pbStat(pbClosed.filter(s => s.f.spotWith === true)), spotAgainst: pbStat(pbClosed.filter(s => s.f.spotWith === false)), clsWith: pbStat(pbClosed.filter(s => s.f.cls && s.f.cls === (s.f.dir < 0 ? 'B' : 'A'))), clsBal: pbStat(pbClosed.filter(s => s.f.cls === 'bal')), clsAgainst: pbStat(pbClosed.filter(s => s.f.cls && s.f.cls === (s.f.dir < 0 ? 'A' : 'B'))),
+    syncHi: pbStat(pbClosed.filter(s => s.f.syncW != null && s.f.syncW >= 7)), syncLo: pbStat(pbClosed.filter(s => s.f.syncW != null && s.f.syncW < 7)),
     etfWith: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) === s.f.dir)), etfAgainst: pbStat(pbClosed.filter(s => (s.f.etf3 ?? s.f.etf5) != null && Math.sign(s.f.etf3 ?? s.f.etf5) !== s.f.dir)) };
 
   // ---------- статистика і депозит ----------
