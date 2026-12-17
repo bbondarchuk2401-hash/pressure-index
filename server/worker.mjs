@@ -7,7 +7,7 @@
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
-// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /radar (картки по монетах і тіньовий журнал аномалій стакану, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /radar (картки по монетах, тіньовий журнал аномалій стакану і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
