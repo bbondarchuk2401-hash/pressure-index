@@ -265,7 +265,8 @@ function liveBook(c) {
       for (const [p, q] of s.asks) if (+q > 0) B.asks.set(+p, +q);
       // diff-повідомлення несуть абсолютну кількість на рівні — повторно застосувати ті, що новіші за знімок
       for (const e of B.buf) if (e.u > s.lastUpdateId) apply(e);
-      B.last = B.buf.length ? Math.max(s.lastUpdateId, B.buf[B.buf.length - 1].u) : s.lastUpdateId;
+      // B.last не чіпаємо: його веде onDiff (номер останнього застосованого повідомлення). Якщо ставити тут lastUpdateId знімка,
+      // наступне pu з ним не збігається → хибний «пропуск» і перезапит щохвилини (17.12, перші 7 хв: 5 знімків на монету).
       B.ready = true; S.ready = true; S.snaps++;
     } finally { B.inSnap = false; B.buf = []; }
   };
