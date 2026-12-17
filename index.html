@@ -244,6 +244,26 @@ header h1{font-size:20px;margin:0}
 <section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Завантажую історію угод…</div></section>
 <p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Великі гравці дроблять вхід на десятки дрібних ордерів, тому серія угод в одну сторону по одній монеті з перервами не більше 30 хв = один хід (сума, середня ціна, кількість угод), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
 </main>
+<main id="v-radar" hidden>
+<style>
+#rdf{display:flex;gap:4px;margin:0 0 10px;flex-wrap:wrap}#rdf button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#rdf button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
+#rdl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
+.rc{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;min-width:0}.rc.aL{border-color:#2e7d57}.rc.aS{border-color:#8a3b37}
+.rc .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rc .h b{font-size:18px}.rc .bd{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px}.bdL{background:#1f5c41}.bdS{background:#6b2a2a}.bdc{background:#2a3442;color:var(--ink)}.bdt{background:#4a3a1a;color:#f2c879}
+.rc .big{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px;flex-wrap:wrap}.rc .big b{font-size:30px;line-height:1}.rc .big span{color:var(--mut);font-size:12px}
+.rc .kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.rc .kv div{background:#10151c;border-radius:8px;padding:5px 7px;font-size:11px;color:var(--mut);min-width:0}.rc .kv b{display:block;font-size:13px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--r);margin:4px 0}.rbar i{background:var(--g)}
+.rv{display:grid;grid-template-columns:92px minmax(0,1fr) 54px;gap:6px;align-items:center;font-size:11px;color:var(--mut);margin:3px 0}.rv .rbar{height:6px;margin:0}.rv em{font-style:normal;text-align:end;color:var(--ink)}
+.rc .ln{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.5}.rc .ln b{color:var(--ink);font-weight:600}.gp{color:var(--g)}.rp{color:var(--r)}
+.rj{width:100%;border-collapse:collapse;font-size:12px}.rj th{text-align:start;color:var(--mut);font-weight:600;padding:5px;white-space:nowrap}.rj td{padding:6px 5px;border-top:1px solid var(--ln);white-space:nowrap}
+</style>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Радар стакану <span id="rdst" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Картка на кожну монету: частка заявок на покупку (бідів) у смузі ±1 % від ціни — сума по біржах і окремо по кожній, скільки бірж згодні, CVD за 1 год спот проти перпа, найближчі полиці. Аномалія — біди ≥ 65 % (лонг) або ≤ 35 % (шорт). Це картина стакану, не сигнал входу: працює це чи ні, покаже журнал унизу.</p>
+<div id="rdf"><button data-f="all">Усі</button><button data-f="an">Аномалії</button><button data-f="L">Лонг-перекіс</button><button data-f="S">Шорт-перекіс</button></div>
+<div id="rdl" class="sm mut">Завантаження…</div>
+<section class="card" style="margin-top:12px"><h2>Тіньовий журнал аномалій — що ціна зробила потім</h2><div id="rdj" class="sm mut">Завантаження…</div></section>
+<details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Правила (записані 17.12 до перевірки)</summary><p>Лонг — біди в ±1 % ≥ 65 %, шорт — ≤ 35 % (сума $ по біржах, чий стакан покриває смугу з обох боків). «Підтверджена» — CVD за 1 год і на споті (Binance, OKX, Coinbase), і на перпі (Binance, OKX, Bybit) у той самий бік, і згодні щонайменше 2/3 бірж. «Тонкий стакан» — у ±1 % разом менше 300 тис. $, окрема група. Запис — не частіше разу на годину для монети й боку. Результат — свічки 1m Binance Perp: зміна через 1 і 4 год, найкраще і найгірше за 4 год; плюс = ціна пішла в бік перекосу. Комісії не враховані. Стакан знімається раз на ~5 хв.</p></details>
+</main>
 <main id="v-an" hidden>
 <style>
 .ak{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.ak div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}.ak b{display:block;font-size:20px;margin-top:2px}
@@ -273,7 +293,7 @@ header h1{font-size:20px;margin:0}
 </main>
 </div></div>
 <style>
-#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 #nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;min-height:58px;color:var(--mut);font-size:12px}
 #nav button.on{color:var(--ink)}#nav button.on svg{stroke:var(--v)}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -284,6 +304,7 @@ header h1{font-size:20px;margin:0}
 <button data-v="etf"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>ETF</button>
 <button data-v="traders"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>Трейдери</button>
 <button data-v="moves"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Ходи</button>
+<button data-v="radar"><svg viewBox="0 0 24 24"><path d="M4 18h16"/><path d="M6 18V9M10 18V5M14 18v-8M18 18V7"/></svg>Радар</button>
 <button data-v="an"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Аналіз</button>
 </nav>
 
@@ -760,8 +781,8 @@ function anFind(id){const d=AN.d||{};return(d.setups||[]).concat(d.shadow||[]).f
 $('v-an').addEventListener('click',e=>{const b=e.target.closest('button.tochart');if(b)toChart(anFind(b.dataset.id))});
 
 /* вкладки */
-const VIEWS=['home','chart','etf','traders','moves','an'];
-function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);const nx=v==='etf'||v==='traders'||v==='moves'||v==='an';if(v==='an')anOpen();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
+const VIEWS=['home','chart','etf','traders','moves','radar','an'];
+function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);const nx=v==='etf'||v==='traders'||v==='moves'||v==='an'||v==='radar';if(v==='an')anOpen();if(v==='radar')rdOpen();else rdStop();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(location.hash.slice(1)===v||(v==='home'&&!location.hash))show(v);else location.hash=v==='home'?'':v});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* ETF */
@@ -1067,6 +1088,44 @@ function drawFar(){const on=$('fl').checked&&FAR.c===st.coin;
 
 /* сервер (DigitalOcean): аналіз раз на 5 хв, стіни, сповіщення в програму */
 const SRV='https://165-22-69-27.sslip.io';
+
+// ---------- Радар (17.12.2026): картка на монету з сервера /radar ----------
+const RD={f:'all',d:null,tm:null};
+const rdU=x=>{if(x==null)return'—';const a=Math.abs(x);return a>=1e9?(x/1e9).toFixed(2).replace('.',',')+' млрд $':a>=1e6?(x/1e6).toFixed(2).replace('.',',')+' млн $':a>=1e3?Math.round(x/1e3)+' тис. $':Math.round(x)+' $'};
+const rdP=x=>x==null?'—':(x*100).toFixed(1).replace('.',',')+' %';
+const rdS=x=>(x>0?'+':'')+String(x).replace('.',',');
+function rdPx(x){x=+x;const d=x>=1000?1:x>=10?2:x>=1?3:x>=0.01?4:6;return x.toLocaleString('uk-UA',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function rdCard(x){
+ const an=x.side,cl=an?' a'+an:'',bd=an?`<span class="bd bd${an}">${an==='L'?'ЛОНГ-ПЕРЕКІС':'ШОРТ-ПЕРЕКІС'}</span><span class="bd ${x.thin?'bdt':'bdc'}">${x.thin?'тонкий стакан':x.conf==='conf'?'✓ підтверджена':'часткова'}</span>`:'';
+ const sh=x.sh1==null?null:x.sh1, col=sh==null?'':sh>=0.5?'gp':'rp';
+ const ven=x.ven.map(v=>`<div class="rv"><span>${v.k}</span>${v.sh1==null?'<span>стакан вужчий за ±1 %</span>':`<div class="rbar"><i style="width:${(v.sh1*100).toFixed(1)}%"></i></div>`}<em>${v.sh1==null?'':Math.round(v.sh1*100)+' / '+Math.round(100-v.sh1*100)}</em></div>`).join('');
+ const cv=(f,nm)=>{if(!f||f.sh==null)return`${nm}: нема даних`;const net=f.b-f.s;return`${nm}: <b class="${net>=0?'gp':'rp'}">${net>=0?'+':'−'}${rdU(Math.abs(net))}</b> · купівель ${rdP(f.sh)}`};
+ const sf=(w,nm,cls)=>w?`${nm} <b class="${cls}">${rdPx(w.p)}</b> (${rdU(w.u)}, ${String(w.d).replace('.',',')} %, ×${String(w.r).replace('.',',')}, ${w.age} хв)`:`${nm} —`;
+ return`<div class="rc${cl}"><div class="h"><b>${x.c}</b>${bd}<span class="mut sm" style="margin-inline-start:auto">${rdPx(x.mid)}</span></div>
+ <div class="big"><b class="${col}">${rdP(sh)}</b><span>бідів у ±1 % · згодні ${x.n} з ${x.m} бірж</span></div>
+ <div class="rbar"><i style="width:${sh==null?50:(sh*100).toFixed(1)}%"></i></div>
+ <div class="kv"><div>Біди ±1 %<b class="gp">${rdU(x.B1)}</b></div><div>Аски ±1 %<b class="rp">${rdU(x.A1)}</b></div><div>Біди ±2 %<b>${rdP(x.sh2)}</b></div></div>
+ ${ven}
+ <div class="ln">CVD 1 год${RD.d&&!RD.d.flFull?' (неповна година)':''} · ${cv(x.cvdS,'спот')}<br>${cv(x.cvdP,'перп')}</div>
+ <div class="ln">${sf(x.shelf.a,'Полиця продавця','rp')}<br>${sf(x.shelf.b,'Полиця покупця','gp')}</div>
+ <div class="ln">Живі ф'ючерсні (Binance): ${x.live.a?`продавець <b class="rp">${rdPx(x.live.a.p)}</b> (${rdU(x.live.a.u)}, ${x.live.a.age} хв)`:'продавець —'} · ${x.live.b?`покупець <b class="gp">${rdPx(x.live.b.p)}</b> (${rdU(x.live.b.u)}, ${x.live.b.age} хв)`:'покупець —'}</div></div>`}
+function rdRender(){
+ const d=RD.d;if(!d)return;
+ for(const b of $('rdf').children)b.classList.toggle('on',b.dataset.f===RD.f);
+ let L=d.coins.slice().sort((a,b)=>(!!b.side-!!a.side)||Math.abs((b.sh1??.5)-.5)-Math.abs((a.sh1??.5)-.5));
+ if(RD.f==='an')L=L.filter(x=>x.side);else if(RD.f==='L')L=L.filter(x=>x.lean==='L');else if(RD.f==='S')L=L.filter(x=>x.lean==='S');
+ $('rdst').textContent=`· ${new Date(d.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${d.coins.length} монет · аномалій ${d.coins.filter(x=>x.side).length}`;
+ $('rdl').innerHTML=L.length?L.map(rdCard).join(''):'<div class="card sm mut">Зараз таких немає.</div>';
+ const j=d.journal,S=j.summary||[],G=S.filter(r=>r.side==='*');
+ const row=r=>`<tr><td>${r.name}${r.side==='*'?'':r.side==='L'?' · лонг':' · шорт'}</td><td>${r.n}</td><td>${r.r1==null?'—':rdS(r.r1)+' %'}</td><td>${r.r4==null?'—':rdS(r.r4)+' %'}</td><td>${r.win4==null?'—':Math.round(r.win4*100)+' %'}</td><td>${r.mfe==null?'—':rdS(r.mfe)+' / '+rdS(r.mae)+' %'}</td></tr>`;
+ const last=(j.last||[]).slice(0,30).map(e=>`<tr><td>${new Date(e.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${e.c}</b> ${e.side==='L'?'лонг':'шорт'}</td><td>${e.thin?'тонкий':e.conf==='conf'?'✓ підтв.':'часткова'}</td><td>${rdP(e.sh1)}</td><td>${e.done&&e.r1!=null?rdS(e.r1)+' %':'чекає'}</td><td>${e.done&&e.r4!=null?rdS(e.r4)+' %':'чекає'}</td></tr>`).join('');
+ $('rdj').innerHTML=`<p style="margin:0 0 8px">Записів ${j.total}, чекають результату ${j.open} (результат — через 4 год після запису). Плюс = ціна пішла в бік перекосу.</p>
+ <div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>N</th><th>1 год</th><th>4 год</th><th>У плюсі за 4 год</th><th>Найкраще / найгірше</th></tr></thead><tbody>${S.length?S.filter(r=>r.n).map(row).join(''):'<tr><td colspan="6">Ще немає закритих записів.</td></tr>'}</tbody></table></div>
+ <div class="scroll" style="margin-top:10px"><table class="rj"><thead><tr><th>Час</th><th>Монета</th><th>Група</th><th>Біди ±1 %</th><th>1 год</th><th>4 год</th></tr></thead><tbody>${last||'<tr><td colspan="6">Записів ще немає.</td></tr>'}</tbody></table></div>
+ <p style="margin:8px 0 0">Висновки — не раніше ніж буде ≥ 30 записів у групі. Порівнювати варто з тим, що монети роблять без аномалії.</p>`}
+async function rdLoad(){try{RD.d=await J(SRV+'/radar');rdRender()}catch(e){$('rdl').textContent='Радар: '+e.message+' (сервер оновлюється ~10 хв після змін)'}}
+function rdOpen(){if(!$('rdf').dataset.ok){$('rdf').dataset.ok=1;$('rdf').onclick=e=>{const b=e.target.closest('button');if(!b)return;RD.f=b.dataset.f;rdRender()}}rdLoad();if(!RD.tm)RD.tm=setInterval(()=>{if(!$('v-radar').hidden&&!document.hidden)rdLoad()},60000)}
+function rdStop(){if(RD.tm){clearInterval(RD.tm);RD.tm=null}}
 /* ключ власника: перший пристрій займає його на сервері, інші підключаються посиланням …#key=… */
 let KEY=lget('lpi_key','');
 function keyFromHash(){const m=location.hash.match(/^#key=([A-Za-z0-9_-]{20,})/);if(!m)return false;KEY=m[1];lset('lpi_key',KEY);history.replaceState(null,'',location.pathname+'#an');return true}

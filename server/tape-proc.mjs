@@ -52,6 +52,14 @@ const CAP = startCapit({ F, LIST, log }); // тіньова модель «ка�
 const EDGES = [100, 1e3, 1e4, 1e5];
 const bucket = u => (u < EDGES[0] ? 0 : u < EDGES[1] ? 1 : u < EDGES[2] ? 2 : u < EDGES[3] ? 3 : 4);
 const acc = new Map();
+// 17.12.2026 (Радар): купівлі/продажі $ за останні 60 хв по монеті й біржі — хвилинні кошики, flow1h.json раз на 30 с
+const FM = new Map(); // c|v -> Map(хвилина -> [купили, продали])
+function fm(c, v, T, usd, sell) { const k = c + '|' + v; let m = FM.get(k); if (!m) FM.set(k, m = new Map()); const mi = Math.floor(T / 60e3), x = m.get(mi) || [0, 0]; x[sell ? 1 : 0] += usd; m.set(mi, x); }
+setInterval(() => {
+  const cut = Math.floor(Date.now() / 60e3) - 60, o = {};
+  for (const [k, m] of FM) { let b = 0, s2 = 0; for (const [mi, x] of m) { if (mi <= cut) { m.delete(mi); continue; } b += x[0]; s2 += x[1]; } const [c, v] = k.split('|'); (o[c] ||= {})[v] = [Math.round(b), Math.round(s2)]; }
+  try { fs.writeFileSync(F('flow1h.json') + '.tmp', JSON.stringify({ t: Date.now(), since: stat.since, coins: o })); fs.renameSync(F('flow1h.json') + '.tmp', F('flow1h.json')); } catch (e) { errLog('flow1h', e); }
+}, 30e3);
 function trade(c, v, T, price, usd, sell, bf) {
   if (!(price > 0) || !(usd > 0)) return;
   if (!bf) { stat.msg[v] = (stat.msg[v] || 0) + 1; stat.last[v] = Date.now(); }
@@ -62,6 +70,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   const q = bucket(usd);
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
+  fm(c, v, T, usd, sell);
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
 function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
