@@ -39,9 +39,9 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
 
   function card(c, X, FL, flFull) {
     const vb = X.vb || [];
-    let B1 = 0, A1 = 0, B2 = 0, A2 = 0;
-    const ven = vb.map(([k, b1, a1, b2, a2]) => { if (b1 != null) { B1 += b1; A1 += a1; } if (b2 != null) { B2 += b2; A2 += a2; } return { k: VN[k] || k, b1, a1, sh1: b1 != null ? r4(shr(b1, a1)) : null, sh2: b2 != null ? r4(shr(b2, a2)) : null }; });
-    const sh1 = r4(shr(B1, A1)), sh2 = r4(shr(B2, A2));
+    let B1 = 0, A1 = 0, B2 = 0, A2 = 0, B3 = 0, A3 = 0, B5 = 0, A5 = 0;
+    const ven = vb.map(([k, b1, a1, b2, a2, b3, a3, b5, a5]) => { if (b1 != null) { B1 += b1; A1 += a1; } if (b2 != null) { B2 += b2; A2 += a2; } if (b3 != null) { B3 += b3; A3 += a3; } if (b5 != null) { B5 += b5; A5 += a5; } return { k: VN[k] || k, b1, a1, sh1: b1 != null ? r4(shr(b1, a1)) : null, sh2: b2 != null ? r4(shr(b2, a2)) : null }; });
+    const sh1 = r4(shr(B1, A1)), sh2 = r4(shr(B2, A2)), sh3 = r4(shr(B3, A3)), sh5 = r4(shr(B5, A5));
     const side = sh1 == null ? null : sh1 >= R.hi ? 'L' : sh1 <= R.lo ? 'S' : null;
     const lean = sh1 == null ? null : sh1 >= 0.5 ? 'L' : 'S';
     const withB = ven.filter(v => v.sh1 != null), m = withB.length, n = withB.filter(v => (lean === 'L' ? v.sh1 > 0.5 : v.sh1 < 0.5)).length;
@@ -55,7 +55,7 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
     const mid = X.mid, W = X.walls || [];
     const near = (s) => { const L = W.filter(w => w.s === s && (s === 'a' ? w.p > mid : w.p < mid)); const strong = L.filter(w => w.r >= 5), P = strong.length ? strong : L; P.sort((x, y) => Math.abs(x.p - mid) - Math.abs(y.p - mid)); const w = P[0]; return w ? { p: w.p, u: w.u, r: w.r, age: w.age, d: +((w.p / mid - 1) * 100).toFixed(2) } : null; };
     const lnear = (s) => { const L = (X.lw || []).filter(w => w[0] === s && (s === 'a' ? w[1] > mid : w[1] < mid)).sort((x, y) => Math.abs(x[1] - mid) - Math.abs(y[1] - mid)); const w = L[0]; return w ? { p: w[1], u: w[2], age: Math.round(w[3] / 60), r: w[4], d: +((w[1] / mid - 1) * 100).toFixed(2) } : null; };
-    return { c, mid, sh1, sh2, B1: Math.round(B1), A1: Math.round(A1), B2: Math.round(B2), A2: Math.round(A2), ven, n, m, lean, side, conf, thin,
+    return { c, mid, sh1, sh2, sh3, sh5, B1: Math.round(B1), A1: Math.round(A1), B2: Math.round(B2), A2: Math.round(A2), ven, n, m, lean, side, conf, thin,
       cvdS: { b: Math.round(cs.b), s: Math.round(cs.s), sh: cs.sh }, cvdP: { b: Math.round(cp.b), s: Math.round(cp.s), sh: cp.sh }, flFull,
       shelf: { a: near('a'), b: near('b') }, live: { a: lnear('a'), b: lnear('b') }, wt: X.t };
   }
@@ -169,7 +169,7 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
         log('радар P3: сигнал', x.c, sd, x.sh1);
       }
       writeJ(F('radar-p3.json'), P3);
-      try { fs.appendFileSync(F(`radar-${day(t)}.jsonl`), cards.map(x => JSON.stringify([t, x.c, x.mid, x.sh1, x.sh2, x.B1, x.A1, x.n, x.m, x.cvdS.sh, x.cvdP.sh, x.cvdS.b - x.cvdS.s, x.cvdP.b - x.cvdP.s, x.side, x.conf, x.thin ? 1 : 0])).join('\n') + '\n'); } catch (e) { log('радар запис', e.message); }
+      try { fs.appendFileSync(F(`radar-${day(t)}.jsonl`), cards.map(x => JSON.stringify([t, x.c, x.mid, x.sh1, x.sh2, x.B1, x.A1, x.n, x.m, x.cvdS.sh, x.cvdP.sh, x.cvdS.b - x.cvdS.s, x.cvdP.b - x.cvdP.s, x.side, x.conf, x.thin ? 1 : 0, x.sh3, x.sh5])).join('\n') + '\n'); } catch (e) { log('радар запис', e.message); }
       try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const mm = f.match(/^radar-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && t - Date.parse(mm[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
       if (!evBusy) { evBusy = true; evaluate().then(evalP3).catch(e => log('радар оцінка', e.message)).finally(() => { evBusy = false; }); }
     },

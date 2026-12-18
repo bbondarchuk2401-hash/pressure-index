@@ -157,7 +157,7 @@ async function scanCoin(c) {
   // 17.12.2026 (Радар): по кожній біржі біди/аски $ у ±1 % і ±2 % від ціни; null — стакан біржі не покриває смугу з обох боків
   WALLS.coins[c].vb = ok.map(o => {
     const m = (o.b[0][0] + o.a[0][0]) / 2, lo = o.b[o.b.length - 1][0], hi = o.a[o.a.length - 1][0], r = [];
-    for (const w of [0.01, 0.02]) {
+    for (const w of [0.01, 0.02, 0.03, 0.05]) { // ±3/±5 % з 18.12 (Богдан: «а якщо смуга більша за ±1 %… це теж треба дослідити»)
       if (lo > m * (1 - w) || hi < m * (1 + w)) { r.push(null, null); continue; }
       let B = 0, A = 0; for (const [p, q] of o.b) { if (p < m * (1 - w)) break; B += p * q; } for (const [p, q] of o.a) { if (p > m * (1 + w)) break; A += p * q; }
       r.push(Math.round(B), Math.round(A));
