@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Тиск">
 <title>Індекс тиску</title>
 <link rel="manifest" href="manifest.json">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0c1016;--card:#141a23;--ln:#222b37;--ink:#e6edf3;--mut:#8592a3;--g:#2ec27e;--r:#e5534b;--a:#f2a93b;--v:#a78bfa}
 *{box-sizing:border-box;min-width:0}
@@ -26,6 +26,33 @@ h2{font-size:12px;color:var(--mut);margin:0 0 10px;font-weight:600}
 .mut{color:var(--mut)}.g{color:var(--g)}.r{color:var(--r)}.sm{font-size:12px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible{outline:2px solid var(--v);outline-offset:2px}
+
+/* ===== тема «Термінал трейдера» (18.12.2026, Богдан: «дизайн скучний… термінал трейдера») — лише вигляд ===== */
+:root{--bg:#05080c;--card:#0a0f15;--ln:#18222e;--ink:#e8f1f8;--mut:#7d8ea3;--g:#00e08a;--r:#ff4d5e;--a:#ffb020;--v:#22d3ee;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+body{background:var(--bg) linear-gradient(rgba(34,211,238,.035) 1px,transparent 1px) 0 0/100% 28px,var(--bg) linear-gradient(90deg,rgba(34,211,238,.035) 1px,transparent 1px) 0 0/28px 100%;font-variant-numeric:tabular-nums}
+#scr{background:transparent}
+.card,.rc{background:linear-gradient(180deg,rgba(14,21,30,.96),rgba(9,13,19,.96));border:1px solid var(--ln)!important;border-radius:6px!important;box-shadow:inset 0 1px 0 rgba(34,211,238,.08),0 0 0 1px rgba(0,0,0,.4)}
+.card:hover,.rc:hover{border-color:#24384a!important}
+h1{font-family:var(--mono);letter-spacing:.02em;text-shadow:0 0 18px rgba(34,211,238,.25)}
+h2{font-family:var(--mono);text-transform:uppercase;letter-spacing:.09em;font-size:11px!important;color:#5fd4e8!important}
+h2::before{content:'▍';color:var(--v);margin-inline-end:2px;text-shadow:0 0 8px var(--v)}
+b,strong,td,th,.big b,.kv b,input,select{font-family:var(--mono)}
+.rj th,table th{text-transform:uppercase;letter-spacing:.06em;font-size:10px!important;color:#5d7186!important;border-bottom:1px solid var(--ln)}
+.rj td,table td{border-top-color:#121b25!important}
+.rj tbody tr:hover td{background:rgba(34,211,238,.04)}
+.gp,.g{color:var(--g)!important;text-shadow:0 0 10px rgba(0,224,138,.25)}
+.rp{color:var(--r)!important;text-shadow:0 0 10px rgba(255,77,94,.25)}
+.rbar{background:rgba(255,77,94,.75)!important;border-radius:2px!important}.rbar i{background:var(--g)!important;box-shadow:0 0 8px rgba(0,224,138,.5)}
+#nav{background:rgba(4,7,10,.97)!important;border-top:1px solid #16212c!important;backdrop-filter:blur(8px)}
+#nav button{font-family:var(--mono);letter-spacing:.02em}
+#nav button.on{color:var(--v)!important;box-shadow:inset 0 2px 0 var(--v);text-shadow:0 0 10px rgba(34,211,238,.5)}
+#nav button.on svg{filter:drop-shadow(0 0 6px rgba(34,211,238,.6))}
+button{transition:border-color .15s,color .15s,background .15s}
+#rdf button.on,#tfs button.on,#chips button.on{border-color:var(--v)!important;color:var(--v)!important;background:rgba(34,211,238,.08)!important}
+.rc.aL{border-color:#0b6b46!important;box-shadow:inset 3px 0 0 var(--g),0 0 18px rgba(0,224,138,.08)}.rc.aS{border-color:#7a2430!important;box-shadow:inset 3px 0 0 var(--r),0 0 18px rgba(255,77,94,.08)}
+.bdL{background:rgba(0,224,138,.15)!important;color:var(--g)!important;border:1px solid rgba(0,224,138,.4)}.bdS{background:rgba(255,77,94,.15)!important;color:var(--r)!important;border:1px solid rgba(255,77,94,.4)}
+::selection{background:rgba(34,211,238,.3)}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#1e2b38;border-radius:3px}
 </style></head><body><div id="ptr"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div id="scr"><div class="wrap">
 
 <style>
