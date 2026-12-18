@@ -28,6 +28,8 @@ export const SWEEP_RULES = { win: { '6г': 72, 'доба': 288, '3 дні': 864,
 //  «Розворот від лою» (DL): зняття лою доби / 3 днів / тижня з поверненням ≤ 15 хв (з журналу зняттів) → лонг; стоп за екстремум −0,2 % (1–3 %);
 //    тейк — найближчий незнятий хай, якщо він ≥ 1R, інакше 2R; 8 год. Шортів від зняття хаю не відкриває (дані: хай частіше пробивають далі).
 //  Ризик 0,5 % від 945 $ (1R = 4,725 $). Висновки — від ≥ 30 закритих на тип.
+//  18.12 10:10 (Богдан: «поєднай до цього аномалію»): кожен запис позначається аномалією стакану (біди ±1 % ≥ 65 % / ≤ 35 %, як у Радарі);
+//  правила входу НЕ змінюються, у підсумку окремі групи «+ аномалія в бік угоди» (+A) і «без неї» (−A).
 export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60 };
 
 export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }) {
@@ -174,6 +176,10 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     const up = out.filter(x => x.s === 'H' && x.p > p * 1.0005).sort((a, b) => a.p - b.p), dn = out.filter(x => x.s === 'L' && x.p < p * 0.9995).sort((a, b) => b.p - a.p);
     return { p, up: up[0] || null, dn: dn[0] || null };
   }
+
+  // аномалія стакану (як у Радарі): частка бідів у ±1 % по біржах, що покривають смугу; ≥ 65 % — лонг-аномалія, ≤ 35 % — шорт-аномалія (18.12: «поєднай аномалію»)
+  function anomaly(c) { const vb = (WALLS.coins[c] || {}).vb || []; let B = 0, A = 0; for (const x of vb) if (x[1] != null) { B += x[1]; A += x[2]; } if (!(B + A > 0)) return null; const sh = B / (B + A); return { sh: +sh.toFixed(4), side: sh >= 0.65 ? 'L' : sh <= 0.35 ? 'S' : null }; }
+  const anTxt = (a, side) => a == null ? 'аномалії стакану: даних немає' : a.side === side ? `аномалія стакану в бік угоди: біди ${Math.round(a.sh * 100)} %` : a.side ? `аномалія стакану ПРОТИ угоди: біди ${Math.round(a.sh * 100)} %` : `аномалії стакану немає (біди ${Math.round(a.sh * 100)} %)`;
   const mOpen = () => M.list.filter(e => e.st === 'open');
   async function magnet(c, now) {
     const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
@@ -197,7 +203,8 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     if (dist < Rr.minT || dist > Rr.maxT) return;
     const tpPct = dist - Rr.tpPad, stopPct = Math.max(Rr.minStop, dist / 2);
     why.push(`ціль ${tgt.typ} ${fmtP(tgt.p)}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`);
-    M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), why: why.join('; '), st: 'open' });
+    const an = anomaly(c); why.push(anTxt(an, side));
+    M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, why: why.join('; '), st: 'open' });
     log('ліквідність: МАГНІТ', c, side, tgt.typ, dist.toFixed(2));
   }
   function dayLow(e, now) { // з журналу зняттів
@@ -210,7 +217,8 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     const why = `Знято ${LN[e.win]} ${fmtP(e.lev)} (прокол до ${fmtP(e.ext)}) і ціна повернулась вище за ≤ 15 хв (на 16–18.12 після зняття лою доби з поверненням: розворот ≥ 2 % — 35 %, продовження ≥ 2 % — 18 %); ` +
       (e.I ? 'на рівні був айсберг на купівлю; ' : '') + (e.W ? `на рівні стіна покупця (${e.wS ? 'спот' : ''}${e.wS && e.wP ? '+' : ''}${e.wP ? 'перп' : ''}); ` : '') + (e.F ? 'потік за 15 хв у плюс; ' : e.F === false ? 'потік за 15 хв ще в мінус; ' : '') +
       `ціль ${du != null && du - LIQ_RULES.tpPad >= stopPct ? LV.up.typ + ' ' + fmtP(LV.up.p) : '2R'}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`;
-    M.list.push({ id: `DL-${e.c}-${now}`, kind: 'DL', t: now, c: e.c, side: 'L', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), why, st: 'open' });
+    const an = anomaly(e.c);
+    M.list.push({ id: `DL-${e.c}-${now}`, kind: 'DL', t: now, c: e.c, side: 'L', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === 'L' : null, why: why + '; ' + anTxt(an, 'L'), st: 'open' });
     log('ліквідність: РОЗВОРОТ ВІД ЛОЮ', e.c, e.win);
   }
   async function evalModel(now) {
@@ -233,10 +241,12 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   }
   function mSummary() {
     const out = [], posR = R.dep * R.riskPct / 100;
-    for (const kd of ['MG', 'DL', '*']) for (const sd of ['*', 'L', 'S']) {
-      const L = M.list.filter(e => e.st === 'done' && (kd === '*' || e.kind === kd) && (sd === '*' || e.side === sd));
+    for (const kd of ['MG', 'DL', '*', 'MG+A', 'DL+A', '*+A', '*-A']) for (const sd of ['*', 'L', 'S']) {
+      const base = kd.replace(/[+-]A$/, ''), aF = kd.endsWith('+A') ? true : kd.endsWith('-A') ? false : null;
+      const f = e => (base === '*' || e.kind === base) && (sd === '*' || e.side === sd) && (aF == null || (aF ? e.anOk === true : e.anOk !== true));
+      const L = M.list.filter(e => e.st === 'done' && f(e));
       const gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
-      out.push({ kind: kd, side: sd, n: L.length, open: M.list.filter(e => e.st === 'open' && (kd === '*' || e.kind === kd) && (sd === '*' || e.side === sd)).length,
+      out.push({ kind: kd, side: sd, n: L.length, open: M.list.filter(e => e.st === 'open' && f(e)).length,
         win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * posR).toFixed(2) });
     }
     return out;
