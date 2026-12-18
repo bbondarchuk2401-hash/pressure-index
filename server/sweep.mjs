@@ -14,6 +14,7 @@
 //  Угода (тіньова): вхід — open 1m свічки Binance Perp у хвилину запису; стоп за екстремум ∓0,2 %, не ближче 1 %, далі 3 % — запис без угоди;
 //  TP 2R / SL 1R, 4 год, стоп і тейк в одній свічці → стоп; комісія 0,1 %. Контроль «понад ринок» — монета мінус середнє 30 монет за 4 год.
 //  Висновки — від ≥ 30 закритих у групі.
+// 18.12 08:40: у кожен запис — стан «Дельта +++» на 15m (dp: золота лінія, розворот, поглинання) — окремі рядки підсумку, групи не змінює.
 // Файл: sweeps.json (60 днів). HTTP: /sweeps.
 export const SWEEP_RULES = { win: { '6г': 72, 'доба': 288, '3 дні': 864, 'тиждень': 2016 }, excl: 12, recl: 3, iceTol: 0.003, wallTol: 0.005, wallR: 5, wallAge: 5,
   minRisk: 1, maxRisk: 3, tpR: 2, hzMin: 240, fee: 0.1, dep: 945, riskPct: 0.5 };
@@ -77,10 +78,36 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
         seen.add(key);
         S.list.push({ key, t: now, tSw: t0, c, side, win: top, lev, ext, grp: g, I, W, wS: wS.length, wP: wP.length, F: Fl, nS: Math.round(nS), nP: Math.round(nP),
           ice: ice.slice(-3).map(e => [e.p, e.usd, e.score]), walls: [...wS.map(w => ['S', w.p, w.u, w.r, w.age]), ...wP.map(w => ['P', w.p, w.u, w.r, w.age])].slice(0, 4),
-          m0: mids, st: 'open' });
+          m0: mids, st: 'open', dpNeed: 1 });
         log('свіп:', c, side, top, g, I ? 'айсберг' : '', W ? 'стіна' : '', Fl ? 'потік' : '');
       }
     }
+  }
+
+
+  // «Дельта +++» на 15m з 1m свічок Binance Perp — формули індикатора (код v13, 18.12): дельта = Σ обсяг 1m зі знаком кольору свічки (доджі 0),
+  // avgAbs = SMA20(|дельта|); nd = дельта / avgAbs; золота = EMA9(nd) / stdev100(EMA9) (strongK 2, amp 1); розворот ↑: золота росте після локального мінімуму < −1;
+  // поглинання «покупець поглинув продажі»: |дельта| ≥ 2·avgAbs, |дельта| / обсяг ≥ 35 %, дельта < 0, (open − close) ≤ 0,3·ATR14 (дзеркально для продавця).
+  const ema = (a, n) => { const o = new Array(a.length).fill(null), k = 2 / (n + 1); let s = 0, c = 0, prev = null; for (let i = 0; i < a.length; i++) { const v = a[i]; if (v == null) continue; if (prev == null) { s += v; c++; if (c === n) { prev = s / n; o[i] = prev; } } else { prev = v * k + prev * (1 - k); o[i] = prev; } } return o; };
+  async function deltaPP(c, now) {
+    const m1 = new Map();
+    for (const st of [now - 3000 * 60e3, now - 1500 * 60e3]) { const a = await J(`https://fapi.binance.com/fapi/v1/klines?symbol=${c}USDT&interval=1m&startTime=${st}&limit=1500`); for (const x of a || []) m1.set(+x[0], x); await sleep(300); }
+    const B = new Map(); // 15m
+    for (const x of m1.values()) { const t = +x[0], o = +x[1], cl = +x[4], v = +x[5]; if (t + 60e3 > now) continue; const k = Math.floor(t / 900e3) * 900e3; const b = B.get(k) || { t: k, o: null, h: -Infinity, l: Infinity, c: 0, v: 0, d: 0, n: 0, first: Infinity };
+      if (t < b.first) { b.first = t; b.o = o; } b.h = Math.max(b.h, +x[2]); b.l = Math.min(b.l, +x[3]); b.lastT = Math.max(b.lastT || 0, t); if (t >= (b.lastT || 0)) b.c = cl; b.v += v; b.d += cl > o ? v : cl < o ? -v : 0; b.n++; B.set(k, b); }
+    const bars = [...B.values()].filter(b => b.n === 15 && b.t + 900e3 <= now).sort((a, b) => a.t - b.t);
+    if (bars.length < 130) return null;
+    const N = bars.length, absd = bars.map(b => Math.abs(b.d)), avg = bars.map((_, i) => i < 19 ? null : absd.slice(i - 19, i + 1).reduce((a, x) => a + x, 0) / 20);
+    const nd = bars.map((b, i) => avg[i] > 0 ? b.d / avg[i] : 0), gold = ema(nd, 9);
+    const gA = gold.map((g, i) => { if (g == null || i < 99) return null; const w = gold.slice(i - 99, i + 1); if (w.some(x => x == null)) return null; const mu = w.reduce((a, x) => a + x, 0) / 100, sd = Math.sqrt(w.reduce((a, x) => a + (x - mu) ** 2, 0) / 100); return sd > 0 ? g / sd : 0; });
+    const tr = bars.map((b, i) => i ? Math.max(b.h - b.l, Math.abs(b.h - bars[i - 1].c), Math.abs(b.l - bars[i - 1].c)) : b.h - b.l);
+    const atr = []; let r = null; for (let i = 0; i < N; i++) { if (i < 13) { atr.push(null); continue; } r = r == null ? tr.slice(0, 14).reduce((a, x) => a + x, 0) / 14 : (r * 13 + tr[i]) / 14; atr.push(r); }
+    const fl = i => { const b = bars[i], st = avg[i] != null && Math.abs(b.d) >= 2 * avg[i], sh = b.v > 0 ? Math.abs(b.d) / b.v : 0, mv = (b.c - b.o) * Math.sign(b.d);
+      return { absB: st && sh >= 0.35 && b.d < 0 && atr[i] != null && mv <= 0.3 * atr[i], absS: st && sh >= 0.35 && b.d > 0 && atr[i] != null && mv <= 0.3 * atr[i],
+        up: i >= 2 && gA[i] != null && gA[i - 1] != null && gA[i - 2] != null && gA[i] > gA[i - 1] && gA[i - 1] <= gA[i - 2] && gA[i - 1] < -1,
+        dn: i >= 2 && gA[i] != null && gA[i - 1] != null && gA[i - 2] != null && gA[i] < gA[i - 1] && gA[i - 1] >= gA[i - 2] && gA[i - 1] > 1 }; };
+    const L = [N - 3, N - 2, N - 1].map(fl);
+    return { t: bars[N - 1].t, gold: gA[N - 1] == null ? null : +gA[N - 1].toFixed(3), d: Math.round(bars[N - 1].d), absB: L.some(x => x.absB), absS: L.some(x => x.absS), up: L.some(x => x.up), dn: L.some(x => x.dn) };
   }
 
   async function evaluate(now, mids) {
@@ -120,6 +147,11 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
         win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null,
         usd: +((gp - gl) * posR).toFixed(2), edge: C.length ? +(C.reduce((a, e) => a + e.chg - e.ctl, 0) / C.length).toFixed(3) : null, nc: C.length });
     }
+    // «Дельта +++» в момент запису (будь-яка група): поглинання / розворот золотої / золота лінія на боці угоди
+    for (const [k, nm] of [['abs', 'Д+++: поглинання в бік'], ['turn', 'Д+++: розворот золотої'], ['side', 'Д+++: золота на боці угоди']]) for (const v of [true, false]) {
+      const L = S.list.filter(e => e.st === 'done' && e.dp && e.dp[k] === v), gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
+      out.push({ g: 'dp-' + k + (v ? '1' : '0'), name: nm + (v ? ' — так' : ' — ні'), side: '*', n: L.length, open: S.list.filter(e => e.st === 'open' && e.dp && e.dp[k] === v).length, win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * posR).toFixed(2), edge: null, nc: 0 });
+    }
     return out;
   }
 
@@ -129,6 +161,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       const now = Date.now(), mids = {}; for (const c of LIST) { const x = WALLS.coins[c]; if (x && x.mid) mids[c] = x.mid; }
       try {
         for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
+        for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
         await evaluate(now, mids);
         writeJ(F('sweeps.json'), S);
       } finally { busy = false; }
