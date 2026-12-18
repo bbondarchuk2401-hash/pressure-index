@@ -30,14 +30,60 @@ export const SWEEP_RULES = { win: { '6г': 72, 'доба': 288, '3 дні': 864,
 //  Ризик 0,5 % від 945 $ (1R = 4,725 $). Висновки — від ≥ 30 закритих на тип.
 //  18.12 10:10 (Богдан: «поєднай до цього аномалію»): кожен запис позначається аномалією стакану (біди ±1 % ≥ 65 % / ≤ 35 %, як у Радарі);
 //  правила входу НЕ змінюються, у підсумку окремі групи «+ аномалія в бік угоди» (+A) і «без неї» (−A).
-export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60 };
+//  18.12 21:22 (Богдан: «ринок росте — шукаємо лонги, падає — шорти… не поруш роботу самої системи, тільки допоможи їй визначати, куди йде ринок
+//  і хто повинен працювати»). Записано ДО перевірки:
+//   ПЕРЕМИКАЧ РЕЖИМУ (rg): BTC 4h з 5m Binance Perp (лише закриті 4h). Свінги — фрактал 3+3. Злам угору = закриття 4h вище останнього незламаного
+//   свінг-хаю; захисний лой = мінімум від того свінгу до свічки зламу. Режим «лонг» — останній злам угору і ціна BTC вище захисного лою; «шорт» — дзеркально;
+//   інакше (злам ще не підтверджено або ціна за захисним рівнем) — «невизначено». 1h не використовується: злам 1h проти 4h — це і є відкат, на якому працює DL.
+//   Правила входу MG і DL НЕ змінюються: кожен сетап, як і раніше, записується, лише позначається rg / rgOk («в режимі» чи ні).
+//   «Розворот від хаю» (DH) — дзеркало DL: зняття хаю доби / 3 днів / тижня з поверненням ≤ 15 хв → шорт; стоп за екстремум +0,2 % (1–3 %);
+//   тейк — найближчий незнятий лой, якщо ≥ 1R, інакше 2R; 8 год. DH не займає місць MG/DL (окремий ліміт: одна відкрита DH на монету; монету з відкритою MG/DL пропускає).
+//   «Працює за перемикачем» (+R): MG у бік режиму, DL лише в режимі «лонг», DH лише в режимі «шорт». −R — те, що перемикач відсіяв (поза режимом / невизначено).
+//   Висновки — від ≥ 30 закритих у +R і з днями падіння ринку.
+export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60, rgFr: 3, rgTf: 240 };
+
+// структура: останній злам за закриттям (фрактал n+n). bars = [[t,o,h,l,c]] → { dir:'L'|'S', lev, prot, t } або null
+export function lastBreak(bars, n) {
+  let SH = null, SL = null, br = null;
+  for (let i = 0; i < bars.length; i++) {
+    const j = i - n; // свінг на j підтверджено на i
+    if (j >= n) {
+      let isH = true, isL = true;
+      for (let k = j - n; k <= j + n; k++) { if (k === j) continue; if (bars[k][2] >= bars[j][2]) isH = false; if (bars[k][3] <= bars[j][3]) isL = false; }
+      if (isH) SH = { j, p: bars[j][2] }; if (isL) SL = { j, p: bars[j][3] };
+    }
+    const c = bars[i][4];
+    if (SH && i > SH.j && c > SH.p) { let pr = Infinity; for (let k = SH.j; k <= i; k++) pr = Math.min(pr, bars[k][3]); br = { dir: 'L', lev: SH.p, prot: pr, t: bars[i][0] }; SH = null; }
+    else if (SL && i > SL.j && c < SL.p) { let pr = -Infinity; for (let k = SL.j; k <= i; k++) pr = Math.max(pr, bars[k][2]); br = { dir: 'S', lev: SL.p, prot: pr, t: bars[i][0] }; SL = null; }
+  }
+  return br;
+}
+// 5m → закриті бари таймфрейму tf (хв)
+export function aggr(L, tf, now) {
+  const P = tf * 60e3, need = tf / 5, m = new Map();
+  for (const x of L) { const k = Math.floor(x[0] / P) * P; const b = m.get(k); if (!b) m.set(k, [k, x[1], x[2], x[3], x[4], 1]); else { b[2] = Math.max(b[2], x[2]); b[3] = Math.min(b[3], x[3]); b[4] = x[4]; b[5]++; } }
+  return [...m.values()].filter(b => b[5] === need && b[0] + P <= now).sort((a, b) => a[0] - b[0]).map(b => b.slice(0, 5));
+}
+// режим ринку з 5m свічок BTC
+export function regimeOf(L, now, R = LIQ_RULES) {
+  if (!L || L.length < 600) return { dir: null, why: 'режим: свічок BTC ще немає' };
+  const p = L[L.length - 1][4], b = aggr(L, R.rgTf, now), br = lastBreak(b, R.rgFr);
+  const f = x => (+x).toFixed(1).replace('.', ','), tm = t => new Date(t).toISOString().slice(5, 16).replace('T', ' ').replace(/^(\d\d)-(\d\d)/, '$2.$1');
+  if (!br) return { dir: null, p, why: 'режим: зламу структури BTC 4h за 7 днів немає → невизначено' };
+  const ok = br.dir === 'L' ? p > br.prot : p < br.prot;
+  const txt = `BTC 4h: злам ${br.dir === 'L' ? 'угору' : 'вниз'} ${f(br.lev)} (${tm(br.t)} UTC), захисний ${br.dir === 'L' ? 'лой' : 'хай'} ${f(br.prot)}, ціна ${f(p)}`;
+  return { ...br, dir: ok ? br.dir : null, brDir: br.dir, p, why: ok ? `режим ${br.dir === 'L' ? 'ЛОНГ' : 'ШОРТ'} — ${txt}` : `режим НЕВИЗНАЧЕНО — ${txt}: ціна вже за захисним рівнем` };
+}
 
 export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }) {
   const R = SWEEP_RULES, K = {}; // c -> [[t,o,h,l,c]] закриті 5m
   const S = readJ(F('sweeps.json'), { since: Date.now(), rules: R, list: [] });
   const M = readJ(F('liq-model.json'), { since: Date.now(), rules: LIQ_RULES, list: [] }); // модель «Ліквідність» (з 18.12)
   const seen = new Set(S.list.map(e => e.key));
-  let ready = false, busy = false;
+  let ready = false, busy = false, RG = { dir: null, why: 'режим: ще не пораховано' };
+  // позначка перемикача режиму (правила входу не змінює): rgOk — сетап у бік режиму ринку
+  const rgTag = side => ({ rg: RG.dir, rgOk: RG.dir === side, rgWhy: RG.why });
+  const rgTxt = side => RG.dir === side ? `перемикач: ${RG.why} → В РЕЖИМІ` : `перемикач: ${RG.why} → ПОЗА РЕЖИМОМ (відсіяв би)`;
   const names = Object.keys(R.win);
 
   async function load(c) {
@@ -97,6 +143,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
             [I ? `айсберг ${ice.length} шт.` : 'айсберга немає', W ? `стіна ${wS.length ? 'спот' : ''}${wS.length && wP.length ? '+' : ''}${wP.length ? 'перп' : ''}` : 'стіни немає',
              Fl == null ? 'потоку ще немає' : `потік 15 хв ${Fl ? 'за розворот' : 'проти'} (спот ${Math.round(nS / 1e3)} тис. $, перп ${Math.round(nP / 1e3)} тис. $)`].join(', ') });
         try { dayLow(S.list[S.list.length - 1], now); } catch (er) { log('DL', er.message); }
+        try { dayHigh(S.list[S.list.length - 1], now); } catch (er) { log('DH', er.message); }
         log('свіп:', c, side, top, g, I ? 'айсберг' : '', W ? 'стіна' : '', Fl ? 'потік' : '');
       }
     }
@@ -180,10 +227,10 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   // аномалія стакану (як у Радарі): частка бідів у ±1 % по біржах, що покривають смугу; ≥ 65 % — лонг-аномалія, ≤ 35 % — шорт-аномалія (18.12: «поєднай аномалію»)
   function anomaly(c) { const vb = (WALLS.coins[c] || {}).vb || []; let B = 0, A = 0; for (const x of vb) if (x[1] != null) { B += x[1]; A += x[2]; } if (!(B + A > 0)) return null; const sh = B / (B + A); return { sh: +sh.toFixed(4), side: sh >= 0.65 ? 'L' : sh <= 0.35 ? 'S' : null }; }
   const anTxt = (a, side) => a == null ? 'аномалії стакану: даних немає' : a.side === side ? `аномалія стакану в бік угоди: біди ${Math.round(a.sh * 100)} %` : a.side ? `аномалія стакану ПРОТИ угоди: біди ${Math.round(a.sh * 100)} %` : `аномалії стакану немає (біди ${Math.round(a.sh * 100)} %)`;
-  const mOpen = () => M.list.filter(e => e.st === 'open');
+  const mOpen = () => M.list.filter(e => e.st === 'open' && e.kind !== 'DH'); // DH не займає місць MG/DL
   async function magnet(c, now) {
     const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
-    if (M.list.some(e => e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3))) return;
+    if (M.list.some(e => e.kind !== 'DH' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3))) return;
     if (mOpen().length >= LIQ_RULES.maxOpen) return;
     const { p, up, dn } = LV, du = (up.p / p - 1) * 100, dd = (1 - dn.p / p) * 100, Rr = LIQ_RULES;
     let side = null, why = [];
@@ -203,13 +250,13 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     if (dist < Rr.minT || dist > Rr.maxT) return;
     const tpPct = dist - Rr.tpPad, stopPct = Math.max(Rr.minStop, dist / 2);
     why.push(`ціль ${tgt.typ} ${fmtP(tgt.p)}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`);
-    const an = anomaly(c); why.push(anTxt(an, side));
-    M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, why: why.join('; '), st: 'open' });
+    const an = anomaly(c); why.push(anTxt(an, side)); why.push(rgTxt(side));
+    M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, ...rgTag(side), why: why.join('; '), st: 'open' });
     log('ліквідність: МАГНІТ', c, side, tgt.typ, dist.toFixed(2));
   }
   function dayLow(e, now) { // з журналу зняттів
     if (e.side !== 'L' || !['доба', '3 дні', 'тиждень'].includes(e.win)) return;
-    if (M.list.some(x => x.c === e.c && x.st === 'open')) return;
+    if (M.list.some(x => x.kind !== 'DH' && x.c === e.c && x.st === 'open')) return;
     const LV = levels(e.c), p = LV ? LV.p : null; if (!p) return;
     const stopPct = Math.max(LIQ_RULES.minStop, (p - e.ext * 0.998) / p * 100); if (stopPct > 3) return;
     const du = LV.up ? (LV.up.p / p - 1) * 100 : null, tpPct = du != null && du - LIQ_RULES.tpPad >= stopPct ? du - LIQ_RULES.tpPad : 2 * stopPct;
@@ -218,8 +265,22 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       (e.I ? 'на рівні був айсберг на купівлю; ' : '') + (e.W ? `на рівні стіна покупця (${e.wS ? 'спот' : ''}${e.wS && e.wP ? '+' : ''}${e.wP ? 'перп' : ''}); ` : '') + (e.F ? 'потік за 15 хв у плюс; ' : e.F === false ? 'потік за 15 хв ще в мінус; ' : '') +
       `ціль ${du != null && du - LIQ_RULES.tpPad >= stopPct ? LV.up.typ + ' ' + fmtP(LV.up.p) : '2R'}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`;
     const an = anomaly(e.c);
-    M.list.push({ id: `DL-${e.c}-${now}`, kind: 'DL', t: now, c: e.c, side: 'L', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === 'L' : null, why: why + '; ' + anTxt(an, 'L'), st: 'open' });
+    M.list.push({ id: `DL-${e.c}-${now}`, kind: 'DL', t: now, c: e.c, side: 'L', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === 'L' : null, ...rgTag('L'), why: why + '; ' + anTxt(an, 'L') + '; ' + rgTxt('L'), st: 'open' });
     log('ліквідність: РОЗВОРОТ ВІД ЛОЮ', e.c, e.win);
+  }
+  function dayHigh(e, now) { // DH — дзеркало DL (з 18.12 21:30)
+    if (e.side !== 'S' || !['доба', '3 дні', 'тиждень'].includes(e.win)) return;
+    if (M.list.some(x => x.c === e.c && x.st === 'open')) return; // одна відкрита на монету: DH не відкривається поверх MG/DL і другої DH
+    const LV = levels(e.c), p = LV ? LV.p : null; if (!p) return;
+    const stopPct = Math.max(LIQ_RULES.minStop, (e.ext * 1.002 - p) / p * 100); if (stopPct > 3) return;
+    const dd = LV.dn ? (1 - LV.dn.p / p) * 100 : null, useLv = dd != null && dd - LIQ_RULES.tpPad >= stopPct, tpPct = useLv ? dd - LIQ_RULES.tpPad : 2 * stopPct;
+    const HN = { 'доба': 'хай доби', '3 дні': 'хай 3 днів', 'тиждень': 'хай тижня' };
+    const why = `Знято ${HN[e.win]} ${fmtP(e.lev)} (прокол до ${fmtP(e.ext)}) і ціна повернулась нижче за ≤ 15 хв; ` +
+      (e.I ? 'на рівні був айсберг на продаж; ' : '') + (e.W ? `на рівні стіна продавця (${e.wS ? 'спот' : ''}${e.wS && e.wP ? '+' : ''}${e.wP ? 'перп' : ''}); ` : '') + (e.F ? 'потік за 15 хв у мінус; ' : e.F === false ? 'потік за 15 хв ще в плюс; ' : '') +
+      `ціль ${useLv ? LV.dn.typ + ' ' + fmtP(LV.dn.p) : '2R'}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`;
+    const an = anomaly(e.c);
+    M.list.push({ id: `DH-${e.c}-${now}`, kind: 'DH', t: now, c: e.c, side: 'S', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === 'S' : null, ...rgTag('S'), why: why + '; ' + anTxt(an, 'S') + '; ' + rgTxt('S'), st: 'open' });
+    log('ліквідність: РОЗВОРОТ ВІД ХАЮ', e.c, e.win);
   }
   async function evalModel(now) {
     for (const e of M.list) {
@@ -241,9 +302,10 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   }
   function mSummary() {
     const out = [], posR = R.dep * R.riskPct / 100;
-    for (const kd of ['MG', 'DL', '*', 'MG+A', 'DL+A', '*+A', '*-A']) for (const sd of ['*', 'L', 'S']) {
-      const base = kd.replace(/[+-]A$/, ''), aF = kd.endsWith('+A') ? true : kd.endsWith('-A') ? false : null;
-      const f = e => (base === '*' || e.kind === base) && (sd === '*' || e.side === sd) && (aF == null || (aF ? e.anOk === true : e.anOk !== true));
+    for (const kd of ['MG', 'DL', 'DH', '*', 'MG+A', 'DL+A', '*+A', '*-A', 'MG+R', 'DL+R', 'DH+R', '*+R', '*-R']) for (const sd of ['*', 'L', 'S']) {
+      const base = kd.replace(/[+-][AR]$/, ''), aF = kd.endsWith('+A') ? true : kd.endsWith('-A') ? false : null, rF = kd.endsWith('+R') ? true : kd.endsWith('-R') ? false : null;
+      // +R / −R — лише записи з позначкою перемикача (з 18.12 21:30); старіші в ці рядки не входять
+      const f = e => (base === '*' || e.kind === base) && (sd === '*' || e.side === sd) && (aF == null || (aF ? e.anOk === true : e.anOk !== true)) && (rF == null || e.rgOk === rF);
       const L = M.list.filter(e => e.st === 'done' && f(e));
       const gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
       out.push({ kind: kd, side: sd, n: L.length, open: M.list.filter(e => e.st === 'open' && f(e)).length,
@@ -275,6 +337,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       if (!ready || busy) return; busy = true;
       const now = Date.now(), mids = {}; for (const c of LIST) { const x = WALLS.coins[c]; if (x && x.mid) mids[c] = x.mid; }
       try {
+        try { if (K.BTC) { await refresh('BTC'); RG = regimeOf(K.BTC, now); } } catch (e) { log('режим', e.message); }
         for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); await magnet(c, now); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
         await evalModel(now); writeJ(F('liq-model.json'), M);
         for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
@@ -283,6 +346,6 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       } finally { busy = false; }
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
-    model() { return { since: M.since, rules: LIQ_RULES, ready, total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
+    model() { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
   };
 }
