@@ -7,7 +7,7 @@
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
-// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /sweeps (знімання ліквідності + слід великого гравця, з 18.12), /radar (картки по монетах, тіньовий журнал аномалій стакану і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /sweeps (знімання ліквідності + слід великого гравця, з 18.12), /gdiv («ДИВ золота» по ширині ринку, з 18.12), /radar (картки по монетах, тіньовий журнал аномалій стакану і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -23,6 +23,7 @@ import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
 import { startSweeps } from './sweep.mjs';
+import { startGdiv } from './gdiv.mjs';
 import zlib from 'node:zlib';
 import os from 'node:os';
 const require = createRequire(import.meta.url);
@@ -31,7 +32,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null; // SWP — журнал «знімання ліквідності + слід великого гравця» (sweep.mjs, з 18.12)
+let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — журнал «знімання ліквідності + слід великого гравця» (sweep.mjs, з 18.12)
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
@@ -306,6 +307,7 @@ http.createServer(async (req, res) => {
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model()) : send(res, 503, { ok: false, err: 'модель не працює' });
+    if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
     if (u === '/sweeps') return SWP ? send(res, 200, SWP.get()) : send(res, 503, { ok: false, err: 'журнал знімань не працює' });
     if (u === '/radar') return RAD ? send(res, 200, RAD.get()) : send(res, 503, { ok: false, err: 'радар не працює' });
     if (u === '/scores') { if (!SCO) return send(res, 503, { ok: false, err: 'журнал балів не працює' }); const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); return send(res, 200, SCO.get(c || null)); }
@@ -359,6 +361,7 @@ try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка уго
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }); } catch (e) { log('свіпи не стартували', e.message); }
+try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
