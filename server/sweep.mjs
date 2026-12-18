@@ -19,9 +19,21 @@
 export const SWEEP_RULES = { win: { '6г': 72, 'доба': 288, '3 дні': 864, 'тиждень': 2016 }, excl: 12, recl: 3, iceTol: 0.003, wallTol: 0.005, wallR: 5, wallAge: 5,
   minRisk: 1, maxRisk: 3, tpR: 2, hzMin: 240, fee: 0.1, dep: 945, riskPct: 0.5 };
 
+// МОДЕЛЬ «ЛІКВІДНІСТЬ» (18.12.2026, Богдан: «підкоригуй програму пошуку сетапів… подивимось на журналі»; основа — study-2026-12-18-liquidity-targets-big-collection).
+// Записано ДО перевірки:
+//  Рівні: незняті свінги 15m (фрактал 5+5, за 7 днів), хай/лой останніх 24 год, хай/лой Азії сьогодні (00–06 UTC, після 06 UTC). Незнятий = ціна після нього за нього не заходила.
+//  «Магніт» (MG): ціль — найближчий незнятий рівень. Верх у ≥ 3 рази ближче за низ → лонг (і дзеркально). Якщо відстані різняться < 1,5 раза:
+//    стіни (≥ ×5) між ціною і нижнім рівнем ≥ 2× стін між ціною і верхнім → лонг (дзеркально); інакше золота лінія Дельта +++ ≥ +0,5 → лонг, ≤ −0,5 → шорт.
+//    Ціль 0,8–4 % від ціни; тейк — за 0,05 % до рівня; стоп = max(1 %, ½ відстані до цілі) з протилежного боку; 8 год; комісія 0,1 %; ≤ 10 відкритих; монета — одна відкрита, наступна ≥ 1 год після закриття.
+//  «Розворот від лою» (DL): зняття лою доби / 3 днів / тижня з поверненням ≤ 15 хв (з журналу зняттів) → лонг; стоп за екстремум −0,2 % (1–3 %);
+//    тейк — найближчий незнятий хай, якщо він ≥ 1R, інакше 2R; 8 год. Шортів від зняття хаю не відкриває (дані: хай частіше пробивають далі).
+//  Ризик 0,5 % від 945 $ (1R = 4,725 $). Висновки — від ≥ 30 закритих на тип.
+export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60 };
+
 export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }) {
   const R = SWEEP_RULES, K = {}; // c -> [[t,o,h,l,c]] закриті 5m
   const S = readJ(F('sweeps.json'), { since: Date.now(), rules: R, list: [] });
+  const M = readJ(F('liq-model.json'), { since: Date.now(), rules: LIQ_RULES, list: [] }); // модель «Ліквідність» (з 18.12)
   const seen = new Set(S.list.map(e => e.key));
   let ready = false, busy = false;
   const names = Object.keys(R.win);
@@ -78,7 +90,11 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
         seen.add(key);
         S.list.push({ key, t: now, tSw: t0, c, side, win: top, lev, ext, grp: g, I, W, wS: wS.length, wP: wP.length, F: Fl, nS: Math.round(nS), nP: Math.round(nP),
           ice: ice.slice(-3).map(e => [e.p, e.usd, e.score]), walls: [...wS.map(w => ['S', w.p, w.u, w.r, w.age]), ...wP.map(w => ['P', w.p, w.u, w.r, w.age])].slice(0, 4),
-          m0: mids, st: 'open', dpNeed: 1 });
+          m0: mids, st: 'open', dpNeed: 1,
+          why: `Знято ${side === 'L' ? 'лой' : 'хай'} (${top}) ${(+lev).toPrecision(6)}, прокол до ${(+ext).toPrecision(6)}, ціна повернулась за рівень. Слід: ` +
+            [I ? `айсберг ${ice.length} шт.` : 'айсберга немає', W ? `стіна ${wS.length ? 'спот' : ''}${wS.length && wP.length ? '+' : ''}${wP.length ? 'перп' : ''}` : 'стіни немає',
+             Fl == null ? 'потоку ще немає' : `потік 15 хв ${Fl ? 'за розворот' : 'проти'} (спот ${Math.round(nS / 1e3)} тис. $, перп ${Math.round(nP / 1e3)} тис. $)`].join(', ') });
+        try { dayLow(S.list[S.list.length - 1], now); } catch (er) { log('DL', er.message); }
         log('свіп:', c, side, top, g, I ? 'айсберг' : '', W ? 'стіна' : '', Fl ? 'потік' : '');
       }
     }
@@ -137,6 +153,95 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     const cut = now - 60 * 864e5; S.list = S.list.filter(e => e.t >= cut);
   }
 
+
+  // ---- модель «Ліквідність» ----
+  const fmtP = x => (+x).toPrecision(6).replace(/\.?0+$/, '').replace('.', ',');
+  const fmtU = u => u >= 1e6 ? (u / 1e6).toFixed(2).replace('.', ',') + ' млн $' : Math.round(u / 1e3) + ' тис. $';
+  function levels(c) {
+    const L = K[c]; if (!L || L.length < 600) return null;
+    const last = L[L.length - 1], p = last[4], now = last[0] + 300e3;
+    const b15 = []; for (const x of L) { const k = Math.floor(x[0] / 900e3) * 900e3; const y = b15[b15.length - 1]; if (y && y[0] === k) { y[2] = Math.max(y[2], x[2]); y[3] = Math.min(y[3], x[3]); y[4] = x[4]; } else b15.push([k, x[1], x[2], x[3], x[4]]); }
+    const out = [];
+    for (let i = 5; i < b15.length - 6; i++) {
+      let isH = true, isL = true; for (let j = i - 5; j <= i + 5; j++) { if (j === i) continue; if (b15[j][2] > b15[i][2]) isH = false; if (b15[j][3] < b15[i][3]) isL = false; }
+      if (isH) { let ok = true; for (let j = i + 1; j < b15.length; j++) if (b15[j][2] > b15[i][2]) { ok = false; break; } if (ok) out.push({ s: 'H', p: b15[i][2], typ: 'свінг 15m', t: b15[i][0] }); }
+      if (isL) { let ok = true; for (let j = i + 1; j < b15.length; j++) if (b15[j][3] < b15[i][3]) { ok = false; break; } if (ok) out.push({ s: 'L', p: b15[i][3], typ: 'свінг 15m', t: b15[i][0] }); }
+    }
+    const d24 = L.slice(-288); out.push({ s: 'H', p: Math.max(...d24.map(x => x[2])), typ: 'хай доби' }, { s: 'L', p: Math.min(...d24.map(x => x[3])), typ: 'лой доби' });
+    const day = Math.floor(now / 864e5) * 864e5;
+    if (now >= day + 6 * 3600e3) { const a = L.filter(x => x[0] >= day && x[0] < day + 6 * 3600e3), aft = L.filter(x => x[0] >= day + 6 * 3600e3);
+      if (a.length >= 60) { const ah = Math.max(...a.map(x => x[2])), al = Math.min(...a.map(x => x[3])); if (!aft.some(x => x[2] > ah)) out.push({ s: 'H', p: ah, typ: 'хай Азії' }); if (!aft.some(x => x[3] < al)) out.push({ s: 'L', p: al, typ: 'лой Азії' }); } }
+    const up = out.filter(x => x.s === 'H' && x.p > p * 1.0005).sort((a, b) => a.p - b.p), dn = out.filter(x => x.s === 'L' && x.p < p * 0.9995).sort((a, b) => b.p - a.p);
+    return { p, up: up[0] || null, dn: dn[0] || null };
+  }
+  const mOpen = () => M.list.filter(e => e.st === 'open');
+  async function magnet(c, now) {
+    const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
+    if (M.list.some(e => e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3))) return;
+    if (mOpen().length >= LIQ_RULES.maxOpen) return;
+    const { p, up, dn } = LV, du = (up.p / p - 1) * 100, dd = (1 - dn.p / p) * 100, Rr = LIQ_RULES;
+    let side = null, why = [];
+    why.push(`Над ціною: ${up.typ} ${fmtP(up.p)} (+${du.toFixed(2).replace('.', ',')} %), під ціною: ${dn.typ} ${fmtP(dn.p)} (−${dd.toFixed(2).replace('.', ',')} %)`);
+    if (du * Rr.ratioStrong <= dd) { side = 'L'; why.push(`верх у ${(dd / du).toFixed(1).replace('.', ',')} раза ближче → ціна частіше йде до ближчої ліквідності`); }
+    else if (dd * Rr.ratioStrong <= du) { side = 'S'; why.push(`низ у ${(du / dd).toFixed(1).replace('.', ',')} раза ближче → ціна частіше йде до ближчої ліквідності`); }
+    else if (Math.max(du, dd) / Math.min(du, dd) < Rr.ratioTie) {
+      const W = ((WALLS.coins[c] || {}).walls || []).filter(w => w.r >= 5);
+      const B = W.filter(w => w.s === 'b' && w.p < p && w.p >= dn.p * 0.998).reduce((a, w) => a + w.u, 0), A = W.filter(w => w.s === 'a' && w.p > p && w.p <= up.p * 1.002).reduce((a, w) => a + w.u, 0);
+      why.push(`рівні майже однаково далеко; стіни під ціною ${fmtU(B)}, над ціною ${fmtU(A)}`);
+      if (B >= Rr.wallK * Math.max(A, 1)) { side = 'L'; why.push('стіни під ціною вдвічі більші → штовхають угору'); }
+      else if (A >= Rr.wallK * Math.max(B, 1)) { side = 'S'; why.push('стіни над ціною вдвічі більші → тиснуть униз'); }
+      else { let g = null; try { const x = await deltaPP(c, now); g = x && x.gold; } catch {} if (g != null) { why.push(`золота лінія Дельта +++ ${g.toFixed(2).replace('.', ',')}`); if (g >= Rr.goldTh) side = 'L'; else if (g <= -Rr.goldTh) side = 'S'; } }
+    }
+    if (!side) return;
+    const tgt = side === 'L' ? up : dn, dist = side === 'L' ? du : dd;
+    if (dist < Rr.minT || dist > Rr.maxT) return;
+    const tpPct = dist - Rr.tpPad, stopPct = Math.max(Rr.minStop, dist / 2);
+    why.push(`ціль ${tgt.typ} ${fmtP(tgt.p)}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`);
+    M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), why: why.join('; '), st: 'open' });
+    log('ліквідність: МАГНІТ', c, side, tgt.typ, dist.toFixed(2));
+  }
+  function dayLow(e, now) { // з журналу зняттів
+    if (e.side !== 'L' || !['доба', '3 дні', 'тиждень'].includes(e.win)) return;
+    if (M.list.some(x => x.c === e.c && x.st === 'open')) return;
+    const LV = levels(e.c), p = LV ? LV.p : null; if (!p) return;
+    const stopPct = Math.max(LIQ_RULES.minStop, (p - e.ext * 0.998) / p * 100); if (stopPct > 3) return;
+    const du = LV.up ? (LV.up.p / p - 1) * 100 : null, tpPct = du != null && du - LIQ_RULES.tpPad >= stopPct ? du - LIQ_RULES.tpPad : 2 * stopPct;
+    const LN = { 'доба': 'лой доби', '3 дні': 'лой 3 днів', 'тиждень': 'лой тижня' };
+    const why = `Знято ${LN[e.win]} ${fmtP(e.lev)} (прокол до ${fmtP(e.ext)}) і ціна повернулась вище за ≤ 15 хв (на 16–18.12 після зняття лою доби з поверненням: розворот ≥ 2 % — 35 %, продовження ≥ 2 % — 18 %); ` +
+      (e.I ? 'на рівні був айсберг на купівлю; ' : '') + (e.W ? `на рівні стіна покупця (${e.wS ? 'спот' : ''}${e.wS && e.wP ? '+' : ''}${e.wP ? 'перп' : ''}); ` : '') + (e.F ? 'потік за 15 хв у плюс; ' : e.F === false ? 'потік за 15 хв ще в мінус; ' : '') +
+      `ціль ${du != null && du - LIQ_RULES.tpPad >= stopPct ? LV.up.typ + ' ' + fmtP(LV.up.p) : '2R'}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`;
+    M.list.push({ id: `DL-${e.c}-${now}`, kind: 'DL', t: now, c: e.c, side: 'L', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), why, st: 'open' });
+    log('ліквідність: РОЗВОРОТ ВІД ЛОЮ', e.c, e.win);
+  }
+  async function evalModel(now) {
+    for (const e of M.list) {
+      if (e.st !== 'open' || now < e.t + 3 * 60e3) continue;
+      try {
+        const n = Math.min(LIQ_RULES.hz + 1, Math.floor((now - e.t) / 60e3));
+        const k = await J(`https://fapi.binance.com/fapi/v1/klines?symbol=${e.c}USDT&interval=1m&startTime=${Math.floor(e.t / 60e3) * 60e3}&limit=${n}`);
+        if (!k || k.length < 2) continue;
+        const sg = e.side === 'L' ? 1 : -1, p0 = +k[0][1], sp = p0 * (1 - sg * e.stopPct / 100), tp = p0 * (1 + sg * e.tpPct / 100);
+        e.p0 = p0; let res = null, how = null, end = null;
+        for (let m = 1; m < k.length; m++) { const h = +k[m][2], l = +k[m][3];
+          if (sg > 0 ? l <= sp : h >= sp) { res = -e.stopPct; how = 'стоп'; end = +k[m][0]; break; }
+          if (sg > 0 ? h >= tp : l <= tp) { res = e.tpPct; how = 'тейк'; end = +k[m][0]; break; } }
+        if (res == null && k.length >= LIQ_RULES.hz + 1) { res = (+k[LIQ_RULES.hz][4] / p0 - 1) * 100 * sg; how = 'час (8 год)'; end = +k[LIQ_RULES.hz][0]; }
+        if (res != null) { e.pct = +(res - LIQ_RULES.fee).toFixed(3); e.R = +(e.pct / e.stopPct).toFixed(3); e.how = how; e.tEnd = end; e.st = 'done'; }
+      } catch (er) { e.err = er.message; }
+    }
+    const cut = now - 60 * 864e5; M.list = M.list.filter(e => e.t >= cut);
+  }
+  function mSummary() {
+    const out = [], posR = R.dep * R.riskPct / 100;
+    for (const kd of ['MG', 'DL', '*']) for (const sd of ['*', 'L', 'S']) {
+      const L = M.list.filter(e => e.st === 'done' && (kd === '*' || e.kind === kd) && (sd === '*' || e.side === sd));
+      const gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
+      out.push({ kind: kd, side: sd, n: L.length, open: M.list.filter(e => e.st === 'open' && (kd === '*' || e.kind === kd) && (sd === '*' || e.side === sd)).length,
+        win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * posR).toFixed(2) });
+    }
+    return out;
+  }
+
   function summary() {
     const G = { trace: 'слід (айсберг/стіна + потік)', part: 'частково', none: 'без сліду (контроль)' }, out = [], posR = R.dep * R.riskPct / 100;
     for (const g of Object.keys(G)) for (const sd of ['*', 'L', 'S']) {
@@ -160,12 +265,14 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       if (!ready || busy) return; busy = true;
       const now = Date.now(), mids = {}; for (const c of LIST) { const x = WALLS.coins[c]; if (x && x.mid) mids[c] = x.mid; }
       try {
-        for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
+        for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); await magnet(c, now); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
+        await evalModel(now); writeJ(F('liq-model.json'), M);
         for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
         await evaluate(now, mids);
         writeJ(F('sweeps.json'), S);
       } finally { busy = false; }
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
+    model() { return { since: M.since, rules: LIQ_RULES, ready, total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
   };
 }

@@ -151,7 +151,8 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
       for (const x of cards) {
         if (!x.side) continue;
         if (JR.list.some(e => e.c === x.c && e.side === x.side && t - e.t < R.gapMin * 60e3)) continue;
-        JR.list.push({ id: `${x.c}-${x.side}-${t}`, t, c: x.c, side: x.side, conf: x.conf, thin: x.thin, sh1: x.sh1, sh2: x.sh2, usd1: x.B1 + x.A1, n: x.n, m: x.m, cS: x.cvdS.sh, cP: x.cvdP.sh, flFull: x.flFull, mid: x.mid });
+        JR.list.push({ id: `${x.c}-${x.side}-${t}`, t, c: x.c, side: x.side, conf: x.conf, thin: x.thin, sh1: x.sh1, sh2: x.sh2, usd1: x.B1 + x.A1, n: x.n, m: x.m, cS: x.cvdS.sh, cP: x.cvdP.sh, flFull: x.flFull, mid: x.mid,
+          why: `Біди в ±1 % ${Math.round(x.sh1 * 100)} % (поріг ${x.side === 'L' ? '≥ 65' : '≤ 35'} %), згодні ${x.n} з ${x.m} бірж; купівлі за 1 год: спот ${x.cvdS.sh == null ? '—' : Math.round(x.cvdS.sh * 100) + ' %'}, перп ${x.cvdP.sh == null ? '—' : Math.round(x.cvdP.sh * 100) + ' %'}${x.thin ? '; стакан тонкий' : ''}` });
         log('радар: аномалія', x.c, x.side, x.conf, x.thin ? 'тонкий' : '', x.sh1);
       }
       writeJ(F('radar-journal.json'), JR);
@@ -165,7 +166,8 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
         const vA = !busy('A') && !full('A'), vB = !busy('B') && !full('B');
         if (!vA && !vB) continue;
         P3.list.push({ id: `p3-${x.c}-${sd}-${t}`, t, c: x.c, side: sd, sh1: x.sh1, cS: x.cvdS.sh, netS: Math.round(net), mid: x.mid, m0,
-          A: vA ? { st: 'open' } : { st: 'skip' }, B: vB ? { st: 'open' } : { st: 'skip' } });
+          A: vA ? { st: 'open' } : { st: 'skip' }, B: vB ? { st: 'open' } : { st: 'skip' },
+          why: `Як у Liga P3: біди в ±1 % ${Math.round(x.sh1 * 100)} % (${sd === 'L' ? '≥ 70' : '≤ 30'} %) і спот за годину ${net > 0 ? 'купував' : 'продавав'} (нетто ${Math.round(net / 1e3)} тис. $)` });
         log('радар P3: сигнал', x.c, sd, x.sh1);
       }
       writeJ(F('radar-p3.json'), P3);
