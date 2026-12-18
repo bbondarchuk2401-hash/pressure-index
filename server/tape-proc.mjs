@@ -57,8 +57,9 @@ const FM = new Map(); // c|v -> Map(хвилина -> [купили, прода�
 function fm(c, v, T, usd, sell) { const k = c + '|' + v; let m = FM.get(k); if (!m) FM.set(k, m = new Map()); const mi = Math.floor(T / 60e3), x = m.get(mi) || [0, 0]; x[sell ? 1 : 0] += usd; m.set(mi, x); }
 setInterval(() => {
   const cut = Math.floor(Date.now() / 60e3) - 60, o = {};
-  for (const [k, m] of FM) { let b = 0, s2 = 0; for (const [mi, x] of m) { if (mi <= cut) { m.delete(mi); continue; } b += x[0]; s2 += x[1]; } const [c, v] = k.split('|'); (o[c] ||= {})[v] = [Math.round(b), Math.round(s2)]; }
-  try { fs.writeFileSync(F('flow1h.json') + '.tmp', JSON.stringify({ t: Date.now(), since: stat.since, coins: o })); fs.renameSync(F('flow1h.json') + '.tmp', F('flow1h.json')); } catch (e) { errLog('flow1h', e); }
+  const c15 = {}, cut15 = Math.floor(Date.now() / 60e3) - 15; // 18.12: те саме за 15 хв (журнал «знімання + слід», sweep.mjs)
+  for (const [k, m] of FM) { let b = 0, s2 = 0, b15 = 0, s15 = 0; for (const [mi, x] of m) { if (mi <= cut) { m.delete(mi); continue; } b += x[0]; s2 += x[1]; if (mi > cut15) { b15 += x[0]; s15 += x[1]; } } const [c, v] = k.split('|'); (o[c] ||= {})[v] = [Math.round(b), Math.round(s2)]; (c15[c] ||= {})[v] = [Math.round(b15), Math.round(s15)]; }
+  try { fs.writeFileSync(F('flow1h.json') + '.tmp', JSON.stringify({ t: Date.now(), since: stat.since, coins: o, c15 })); fs.renameSync(F('flow1h.json') + '.tmp', F('flow1h.json')); } catch (e) { errLog('flow1h', e); }
 }, 30e3);
 function trade(c, v, T, price, usd, sell, bf) {
   if (!(price > 0) || !(usd > 0)) return;
