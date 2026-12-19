@@ -82,7 +82,52 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   const seen = new Set(S.list.map(e => e.key));
   let ready = false, busy = false, RG = { dir: null, why: 'режим: ще не пораховано' };
   // позначка перемикача режиму (правила входу не змінює): rgOk — сетап у бік режиму ринку
-  const rgTag = side => ({ rg: RG.dir, rgOk: RG.dir === side, rgWhy: RG.why });
+  // 19.12 13:33 (Богдан: «Да запусти… треба враховувати все, чим більше аналітики, тим краще»). ВАРІАНТИ ПЕРЕМИКАЧА — лише позначки, входи не змінюють.
+  // Записано ДО перевірки:
+  //  h4   — BTC 4h структура (поточний перемикач, rg).
+  //  h1   — те саме на BTC 1h (фрактал 3+3, захисний рівень).
+  //  sw   — останнє зняття BTC лою / хаю доби, 3 днів чи тижня з поверненням ≤ 15 хв (журнал зняттів): лой → «лонг», хай → «шорт»;
+  //         скасовується (невизначено), якщо після зняття ціна пішла за його екстремум.
+  //  br   — ширина ринку: у скількох монетах списку останній злам 1h угору / вниз (і ціна не за захисним рівнем); ≥ 60 % монет з даними → цей бік.
+  //  vote — голосування: ≥ 3 з 4 (h4, h1, sw, br) в один бік.
+  //  Кожен запис MG/DL/DH отримує rv (стан усіх варіантів у момент входу); записи до 19.12 13:40 дораховано з тих самих 5m свічок (на момент входу, без майбутнього).
+  //  Історія перемикань — rgHist (кожна зміна будь-якого варіанту; при першому запуску дораховано за 7 днів кроком 15 хв).
+  const RV_NAMES = { h4: 'BTC 4h структура (поточний)', h1: 'BTC 1h структура', sw: 'Зняття лою / хаю доби BTC', br: 'Ширина ринку 1h (≥ 60 % монет)', vote: 'Голосування ≥ 3 з 4' };
+  let RV = null;
+  const cutK = (L, t) => { if (!L) return null; let n = L.length; while (n > 0 && L[n - 1][0] + 300e3 > t) n--; return L.slice(0, n); };
+  function variantsAt(t) {
+    const B = cutK(K.BTC, t); if (!B || B.length < 600) return null;
+    const p = B[B.length - 1][4];
+    const h4 = regimeOf(B, t).dir, h1 = regimeOf(B, t, { ...LIQ_RULES, rgTf: 60 }).dir;
+    let sw = null; const ev = S.list.filter(e => e.c === 'BTC' && e.t <= t && ['доба', '3 дні', 'тиждень'].includes(e.win)).sort((a, b) => a.t - b.t).pop();
+    if (ev) { const after = B.filter(x => x[0] >= ev.t); const broke = ev.side === 'L' ? after.some(x => x[3] < ev.ext) : after.some(x => x[2] > ev.ext); sw = broke ? null : ev.side; }
+    let nL = 0, nS = 0, tot = 0;
+    for (const c of LIST) { const L = cutK(K[c], t); if (!L || L.length < 600) continue; tot++; const br = lastBreak(aggr(L, 60, t), LIQ_RULES.rgFr), q = L[L.length - 1][4];
+      if (br && (br.dir === 'L' ? q > br.prot : q < br.prot)) { if (br.dir === 'L') nL++; else nS++; } }
+    const br = tot && nL >= 0.6 * tot ? 'L' : tot && nS >= 0.6 * tot ? 'S' : null;
+    const v = [h4, h1, sw, br], vote = v.filter(x => x === 'L').length >= 3 ? 'L' : v.filter(x => x === 'S').length >= 3 ? 'S' : null;
+    return { h4, h1, sw, br, vote, nL, nS, tot, p: +p.toPrecision(7), swAt: ev ? ev.t : null };
+  }
+  function rvNote() { const H = M.rgHist || (M.rgHist = []), x = RV; if (!x) return; const k = ['h4', 'h1', 'sw', 'br', 'vote'].map(v => x[v] || '-').join('');
+    const last = H[H.length - 1]; if (!last || last.k !== k) H.push({ t: Date.now(), k, ...x }); const cut = Date.now() - 60 * 864e5; while (H.length && H[0].t < cut) H.shift(); }
+  let rvBack = false;
+  function rvBackfill(now) { // один раз після старту
+    rvBack = true;
+    for (const e of M.list) if (!e.rv) { try { const x = variantsAt(e.t); if (x) e.rv = x; } catch {} }
+    if (!(M.rgHist && M.rgHist.length)) { const H = []; const B = K.BTC; if (!B) return; let prev = null;
+      for (let t = Math.floor((B[0][0] + 2.5 * 864e5) / 900e3) * 900e3; t <= now; t += 900e3) { let x = null; try { x = variantsAt(t); } catch {} if (!x) continue;
+        const k = ['h4', 'h1', 'sw', 'br', 'vote'].map(v => x[v] || '-').join(''); if (k !== prev) { H.push({ t, k, ...x, back: 1 }); prev = k; } }
+      M.rgHist = H; }
+  }
+  function rvSummary() {
+    const posR = R.dep * R.riskPct / 100, st = L => { const gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
+      return { n: L.length, win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * posR).toFixed(2) }; };
+    const D = M.list.filter(e => e.st === 'done' && e.rv), base = D.filter(e => e.kind !== 'DH');
+    const out = [{ v: 'all', name: 'Без перемикача (магніт + від лою, усі)', in: st(base), out: null, dh: st(D.filter(e => e.kind === 'DH')) }];
+    for (const v of Object.keys(RV_NAMES)) out.push({ v, name: RV_NAMES[v], in: st(base.filter(e => e.rv[v] === e.side)), out: st(base.filter(e => e.rv[v] !== e.side)), dh: st(D.filter(e => e.kind === 'DH' && e.rv[v] === 'S')) });
+    return out;
+  }
+  const rgTag = side => ({ rg: RG.dir, rgOk: RG.dir === side, rgWhy: RG.why, rv: RV });
   const rgTxt = side => RG.dir === side ? `перемикач: ${RG.why} → В РЕЖИМІ` : `перемикач: ${RG.why} → ПОЗА РЕЖИМОМ (відсіяв би)`;
   const names = Object.keys(R.win);
 
@@ -340,6 +385,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       const now = Date.now(), mids = {}; for (const c of LIST) { const x = WALLS.coins[c]; if (x && x.mid) mids[c] = x.mid; }
       try {
         try { if (K.BTC) { await refresh('BTC'); RG = regimeOf(K.BTC, now); } } catch (e) { log('режим', e.message); }
+        try { if (K.BTC) { if (!rvBack) rvBackfill(now); RV = variantsAt(now + 1); rvNote(); } } catch (e) { log('варіанти режиму', e.message); }
         for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); await magnet(c, now); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
         await evalModel(now); writeJ(F('liq-model.json'), M);
         for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
@@ -348,6 +394,6 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       } finally { busy = false; }
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
-    model() { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
+    model() { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, variants: RV, rvNames: RV_NAMES, rv: rvSummary(), rgHist: (M.rgHist || []).slice(-60).reverse(), total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
   };
 }
