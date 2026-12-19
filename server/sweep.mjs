@@ -271,6 +271,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   function dayHigh(e, now) { // DH — дзеркало DL (з 18.12 21:30)
     if (e.side !== 'S' || !['доба', '3 дні', 'тиждень'].includes(e.win)) return;
     if (M.list.some(x => x.c === e.c && x.st === 'open')) return; // одна відкрита на монету: DH не відкривається поверх MG/DL і другої DH
+    if (M.list.some(x => x.kind === 'DH' && x.c === e.c && now - (x.tEnd || x.t) < LIQ_RULES.gapMin * 60e3)) return; // 19.12: пауза ≥ 1 год після попередньої DH (як у MG)
     const LV = levels(e.c), p = LV ? LV.p : null; if (!p) return;
     const stopPct = Math.max(LIQ_RULES.minStop, (e.ext * 1.002 - p) / p * 100); if (stopPct > 3) return;
     const dd = LV.dn ? (1 - LV.dn.p / p) * 100 : null, useLv = dd != null && dd - LIQ_RULES.tpPad >= stopPct, tpPct = useLv ? dd - LIQ_RULES.tpPad : 2 * stopPct;
@@ -305,7 +306,8 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     for (const kd of ['MG', 'DL', 'DH', '*', 'MG+A', 'DL+A', '*+A', '*-A', 'MG+R', 'DL+R', 'DH+R', '*+R', '*-R']) for (const sd of ['*', 'L', 'S']) {
       const base = kd.replace(/[+-][AR]$/, ''), aF = kd.endsWith('+A') ? true : kd.endsWith('-A') ? false : null, rF = kd.endsWith('+R') ? true : kd.endsWith('-R') ? false : null;
       // +R / −R — лише записи з позначкою перемикача (з 18.12 21:30); старіші в ці рядки не входять
-      const f = e => (base === '*' || e.kind === base) && (sd === '*' || e.side === sd) && (aF == null || (aF ? e.anOk === true : e.anOk !== true)) && (rF == null || e.rgOk === rF);
+      // 19.12 (Богдан: «згоден»): «*» = лише MG + DL; DH — окремий тіньовий журнал, у загальні рядки не входить
+      const f = e => (base === '*' ? e.kind !== 'DH' : e.kind === base) && (sd === '*' || e.side === sd) && (aF == null || (aF ? e.anOk === true : e.anOk !== true)) && (rF == null || e.rgOk === rF);
       const L = M.list.filter(e => e.st === 'done' && f(e));
       const gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
       out.push({ kind: kd, side: sd, n: L.length, open: M.list.filter(e => e.st === 'open' && f(e)).length,
