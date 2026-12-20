@@ -97,6 +97,7 @@ header h1{font-size:20px;margin:0}
 #pic .sc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#pic .sc>div{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;font-size:13px}
 #pic .sc .on{outline:2px solid var(--a)}
 #pic .tg{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}#pic .tg.g{background:#1f5c41}#pic .tg.r{background:#6b2a2a}#pic .tg.w{background:#2a3442}
+#pic .ld{display:grid;grid-template-columns:5.5em 56px minmax(0,1fr);gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--ln);font-size:12.5px}#pic .ld .br{height:8px;background:#2a3442;border-radius:4px;overflow:hidden}#pic .ld .br i{display:block;height:100%}#pic .ld.a .br i{background:#c0504d}#pic .ld.b .br i{background:#2e9e6b}#pic .ld.a>b{color:#e07a77}#pic .ld.b>b{color:#4fc58e}#pic .ld.px{grid-template-columns:5.5em minmax(0,1fr);background:#2a3442;border-radius:6px;padding:4px 6px}#pic .ld .tg{font-size:11px;padding:0 5px;margin-left:3px}
 @media(max-width:600px){#pic .pg,#pic .sc{grid-template-columns:1fr}}
 </style>
 <style>
@@ -554,6 +555,16 @@ function svVerdict(dS,dP){const dir=x=>!x||x.err?null:Math.abs(x.sh-.5)<.02?0:Ma
  if(a&&(b===0||b==null))return{l:a>0?'g':'r',t:`тисне спот (${a>0?'покупці':'продавці'}) — реальні гроші; перп ${b==null?'без даних':'рівний'}`};
  if(a&&b&&a!==b)return{l:a>0?'g':'r',t:`розбіжність: спот ${a>0?'купує':'продає'}, перп ${b>0?'купує':'продає'} — вірити споту`};
  return{l:'w',t:'ніхто не тисне: спот і перп рівні'}}
+/* Драбина рівнів (20.12.2026, ідея з розбору Liquidar «Лестница уровней»): найбільші стіни ±3% від ×3 по 4 з боку + опора/стеля коридору й цілі;
+   звідки стіна — за окремими стаканами сервера: спот (sw), перп (pw + живий стакан Binance Perp lw). */
+function ladder(W,px,S,R,fS,fL){const bs=W.bs||px*.001,nr=(a,w)=>(a||[]).some(x=>x.s===w.s&&Math.abs(x.p-w.p)<=1.5*bs),lwN=w=>(W.lw||[]).some(x=>x[0]===w.s&&Math.abs(x[1]-w.p)<=1.5*bs);
+ const top=s=>W.walls.filter(w=>w.s===s&&w.r>=3&&(s==='a'?w.p>px:w.p<px)&&Math.abs(w.p/px-1)<=.03).sort((a,b)=>b.u-a.u).slice(0,4);
+ const A=[...new Set([...top('a'),R,fL].filter(Boolean))].sort((a,b)=>b.p-a.p),B=[...new Set([...top('b'),S,fS].filter(Boolean))].sort((a,b)=>b.p-a.p);
+ if(!A.length&&!B.length)return'';const mx=Math.max(...A.concat(B).map(w=>w.u),1);
+ const src=w=>{const s=nr(W.sw&&W.sw.walls,w),p=nr(W.pw&&W.pw.walls,w)||lwN(w);return s&&p?'спот + перп':s?'спот':p?'перп':'лише в сумі бірж'};
+ const tag=w=>(w===R?'<span class="tg r">стеля</span>':'')+(w===S?'<span class="tg g">опора</span>':'')+(w===fL?'<span class="tg w">ціль лонгу</span>':'')+(w===fS?'<span class="tg w">ціль шорту</span>':'');
+ const row=w=>`<div class="ld ${w.s}"><b>${fpx(w.p)}</b><span class="br"><i style="width:${Math.max(4,w.u/mx*100).toFixed(0)}%"></i></span><span>$${fq(w.u)} · ×${w.r.toFixed(1)} · ${Math.round(w.age)} хв · ${src(w)}${tag(w)}</span></div>`;
+ return `<div class="vd"><b>Драбина рівнів (±3%, стіни від ×3, найбільші по 4 з боку):</b>${A.map(row).join('')}<div class="ld px"><b>${fpx(px)}</b><span>ціна зараз · ${(A.length?((Math.min(...A.map(w=>w.p))/px-1)*100).toFixed(2).replace('.',',')+'% до найближчої стіни продавця':'асків-стін нема')} · ${(B.length?((1-Math.max(...B.map(w=>w.p))/px)*100).toFixed(2).replace('.',',')+'% до найближчої стіни покупця':'бідів-стін нема')}</span></div>${B.map(row).join('')}<span class="mut sm" style="display:block;margin-top:4px">Червоне — продавці (аски), зелене — покупці (біди), смужка — розмір у $. «Спот / перп» — у якому стакані сервер бачить стіну; «лише в сумі бірж» — окремо по ринку не дотягує до стіни. Рівні — орієнтир, не сигнал.</span></div>`}
 function renderPic(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,L=(l,n,v,sub)=>`<div class="lt"><i class="${l}"></i><span><b>${n}</b> ${v}${sub?`<span class="mut">${sub}</span>`:''}</span></div>`;
  const sc=x=>x==='g'?1:x==='r'?-1:0,M=[],F=[];
  // момент
@@ -582,7 +593,7 @@ function renderPic(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,L=(l,
   cor=`<div class="vd"><b>Коридор зі стін (сервер; найсильніші на 0,5–3% від ціни, від ×5 і ≥10 хв):</b> опора ${wl(S)} · стеля ${wl(R)}. Ціна ${fpx(px)} — <b>${where}</b>.</div>
   <div class="sc"><div class="${shortOk&&S?'on':''}"><span class="tg r">ШОРТ</span> якщо 15m закриється нижче ${S?fpx(S.p):'опори'}, спот у мінусі і біди ±1% ≤ 35%.<span class="mut sm" style="display:block">Зараз: спот ${sdir<0?'мінус ✓':'не мінус ✗'} · біди ${m.shAvg!=null?(m.shAvg*100).toFixed(0)+'% '+(m.shAvg<=.35?'✓':'✗'):'—'}. Ціль — ${tS}.</span></div>
   <div class="${longOk&&R?'on':''}"><span class="tg g">ЛОНГ</span> якщо 15m закриється вище ${R?fpx(R.p):'стелі'}, спот у плюсі і індекс ≥ 55.<span class="mut sm" style="display:block">Зараз: спот ${sdir>0?'плюс ✓':'не плюс ✗'} · індекс ${m.idx.toFixed(0)} ${m.idx>=55?'✓':'✗'}. Ціль — ${tL}.</span></div></div>
-  <div class="mut sm" style="margin-top:6px">Умови сценаріїв узято з розбору Liquidar (Mr. Trader Pro, 14.12) — бектестом не перевірені, лише орієнтир. Стіни оновлюються на сервері раз на ~5 хв.</div>`}
+  <div class="mut sm" style="margin-top:6px">Умови сценаріїв узято з розбору Liquidar (Mr. Trader Pro, 14.12) — бектестом не перевірені, лише орієнтир. Стіни оновлюються на сервері раз на ~5 хв.</div>`+ladder(W,px,S,R,fS,fL)}
  {const J2=PB2.scn;if(J2&&J2.stats){const g=x=>`${x.n} угод · ${x.R>0?'+':''}${String(x.R).replace('.',',')}R · PF ${x.pf==null?'∞':String(x.pf).replace('.',',')}`,op=(J2.open||[]),oc=op.filter(x=>x.c===c);
   cor+=`<div class="vd"><b>Журнал сценаріїв (сервер, усі 30 монет, з ${new Date(J2.started).toLocaleDateString('uk-UA')}):</b> умови виконані — ${g(J2.stats.met)} · без умов — ${g(J2.stats.notmet)} · відкрито зараз ${op.length}${oc.length?` (${c}: ${oc.map(x=>`${x.side==='long'?'лонг':'шорт'} від ${fpx(x.entry)}, стоп ${fpx(x.stop)}, ціль ${fpx(x.tp)}${x.met?' · умови ✓':' · умови ✗'}`).join('; ')})`:''}.<span class="mut sm" style="display:block">Записуються всі пробої коридору; стоп — за рівень на 0,5%, не ближче 1%; ціль — перша стіна за рівнем не ближче за стоп, інакше дзеркальна ширина коридору; 6 год; комісія 0,1%. Висновки — коли набереться ≥ 30 угод у кожній групі.</span></div>`}}
  $('pict').textContent=`${c} · ${new Date(m.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}`;
