@@ -394,6 +394,6 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       } finally { busy = false; }
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
-    model() { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, variants: RV, rvNames: RV_NAMES, rv: rvSummary(), rgHist: (M.rgHist || []).slice(-60).reverse(), total: M.list.length, summary: mSummary(), last: M.list.slice(-80).reverse() }; },
+    model(all) { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, variants: RV, rvNames: RV_NAMES, rv: rvSummary(), rgHist: (M.rgHist || []).slice(-60).reverse(), total: M.list.length, summary: mSummary(), last: (all ? M.list : M.list.slice(-80)).slice().reverse() }; }, // ?all=1 — увесь журнал для аналізу (20.12)
   };
 }
