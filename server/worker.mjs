@@ -194,7 +194,7 @@ async function scanLoop() {
     try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
     log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
     try { RAD && RAD.update(); } catch (e) { log('радар', e.message); }
-    try { if (SWP) { const fl = readJ(F('flow1h.json'), null), ok = fl && Date.now() - fl.t < 120e3 && Date.now() - fl.since >= 15 * 60e3; SWP.update(ok ? fl.c15 : null).catch(e => log('свіпи', e.message)); } } catch (e) { log('свіпи', e.message); }
+    try { if (SWP) { const fl = readJ(F('flow1h.json'), null), ok = fl && Date.now() - fl.t < 120e3 && Date.now() - fl.since >= 15 * 60e3; SWP.update(ok ? fl.c15 : null).then(() => { try { mgDraw(); } catch (e) { log('mgDraw', e.message); } }).catch(e => log('свіпи', e.message)); } } catch (e) { log('свіпи', e.message); }
     await sleep(Math.max(10e3, SCAN_MIN * 6e4 - (Date.now() - t0)));
   }
 }
@@ -285,6 +285,32 @@ function autoDraw(j) {
   if (done.length !== AUTO_DONE.size || done.some(id => !AUTO_DONE.has(id))) { AUTO_DONE = new Set(done); writeJ(F('auto-drawn.json'), done); }
   if (ch) { writeJ(F('drawings.json'), DRAW); log('автомалювання: змінено монет', ch); }
 }
+// Магніт за трендом BTC 1h (21.12.2026, Богдан: «я буду слідкувати за цими сетапами і дивитись їх на графіку»): кожен сетап, що пройшов фільтр,
+// сам малюється позицією (вхід / стоп / тейк, потім вихід і R). Позначка mg:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (mg-drawn.json).
+let MG_DONE = new Set(readJ(F('mg-drawn.json'), []));
+function mgItem(e) {
+  const sg = e.side === 'L' ? 1 : -1, p0 = e.p0 || e.p, done = e.st === 'done';
+  return { k: 'pos', side: e.side, tu: sec(e.t), entry: +p0, stop: +(p0 * (1 - sg * e.stopPct / 100)).toPrecision(7), tp1: null, tp2: +(p0 * (1 + sg * e.tpPct / 100)).toPrecision(7), c: e.c,
+    lbl: 'магніт · ' + (e.mode === 'flat' ? 'флет' : 'тренд'), from: e.id, mg: 1, st: done ? 'closed' : 'open', endu: sec(e.t + 8 * 3600e3), tfu: sec(e.t), ttp1u: null,
+    tcu: done ? sec(e.tEnd) : null, exit: done && e.exitP != null ? +e.exitP : null, res: done ? e.how : null, R: done ? e.R : null };
+}
+function mgDraw() {
+  if (!SWP || !SWP.mgDraw) return;
+  const now = Date.now(), keep = new Map();
+  for (const e of SWP.mgDraw()) if (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3)) keep.set(e.id, e);
+  const coins = new Set([...keep.values()].map(e => e.c));
+  for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.mg)) coins.add(c);
+  let ch = 0;
+  for (const c of coins) {
+    const old = (DRAW[c] && DRAW[c].items) || [], items = [];
+    for (const x of old) { if (!x.mg) { items.push(x); continue; } const e = keep.get(x.from); if (e) items.push(mgItem(e)); }
+    for (const e of keep.values()) { if (e.c !== c || MG_DONE.has(e.id) || items.some(x => x.from === e.id)) continue; items.push(mgItem(e)); }
+    if (JSON.stringify(items) !== JSON.stringify(old)) { DRAW[c] = { t: Date.now(), items }; ch++; }
+  }
+  const done = [...keep.keys()].filter(id => MG_DONE.has(id) || Object.values(DRAW).some(v => (v.items || []).some(x => x.from === id)));
+  if (done.length !== MG_DONE.size || done.some(id => !MG_DONE.has(id))) { MG_DONE = new Set(done); writeJ(F('mg-drawn.json'), done); }
+  if (ch) { writeJ(F('drawings.json'), DRAW); log('магніт за трендом: малюнки змінено, монет', ch); }
+}
 async function anLoop() { await seedState(); for (;;) { const t0 = Date.now(); try { runAnalysis(); } catch (e) { log('an', e.message); } await sleep(Math.max(30e3, AN_MIN * 6e4 - (Date.now() - t0))); } }
 
 // ---------- HTTP ----------
@@ -306,6 +332,7 @@ http.createServer(async (req, res) => {
     if (u === '/walls') return send(res, 200, WALLS);
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
+    if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
     if (u === '/sweeps') return SWP ? send(res, 200, SWP.get()) : send(res, 503, { ok: false, err: 'журнал знімань не працює' });

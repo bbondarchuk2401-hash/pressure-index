@@ -75,10 +75,51 @@ export function regimeOf(L, now, R = LIQ_RULES) {
   return { ...br, dir: ok ? br.dir : null, brDir: br.dir, p, why: ok ? `режим ${br.dir === 'L' ? 'ЛОНГ' : 'ШОРТ'} — ${txt}` : `режим НЕВИЗНАЧЕНО — ${txt}: ціна вже за захисним рівнем` };
 }
 
+// МАГНІТ ЗА ТРЕНДОМ (MGF) — 21.12.2026, Богдан: «росте — шукає лонги, падає — шорти… злам з підтвердженням»; «що до флету — працювати від границь флету»;
+// «ми не будемо торгувати, я буду слідкувати за цими сетапами і дивитись їх на графіку». Окремий журнал mg-trend.json; магніт MG НЕ змінюється.
+// Записано ДО перевірки (21.12 ≈22:15 Київ):
+//  Напрям: BTC 1h (з 5m Binance Perp, лише закриті години), свінги — фрактал 2+2. Злам = 1h-свічка закрилась за останнім свінгом (нижче свінг-лою — вниз,
+//   вище свінг-хаю — угору); ПІДТВЕРДЖЕННЯ = наступна 1h-свічка теж закрилась за тим самим рівнем. Не підтвердилось — злам хибний, напрям не змінюється.
+//   Напрям тримається до протилежного підтвердженого зламу. (Перевірено вручну на 18–21.12: лонг з 18.12 19:00, шорт з 20.12 07:00 Київ.)
+//  Флет: напрям є, підтвердження було ≥ 12 год тому, і за останні 12 закритих 1h BTC не оновив екстремум тренду (для шорту — лой після підтвердження,
+//   для лонгу — хай). Границі флету — хай і лой монети за ті самі 12 год (1h). У флеті сторона угоди не залежить від напряму, але вхід лише від границі:
+//   лонг — ціна в нижній третині діапазону монети, шорт — у верхній третині.
+//  Сетап — той самий, що вибрав магніт (рівні, ціль, тейк, стоп, 8 год, комісія 0,1 %). Поза флетом — лише в бік напряму.
+//  Угоди, що не пройшли фільтр, теж пишуться (ok:false) — щоб бачити, що фільтр відрізав; на графік не малюються, ліміти рахуються окремо.
+//  Ліміти (для ok:true і окремо для ok:false): одна відкрита на монету, наступна ≥ 1 год після закриття, ≤ 10 відкритих.
+//  Не торгуємо — лише спостереження. Висновки — від ≥ 30 закритих і з днями і росту, і падіння.
+export const MGF_RULES = { fr: 2, flatH: 12, third: 1 / 3 };
+// напрям BTC 1h: bars = [[t,o,h,l,c]] закриті 1h → { dir, lev, tConf, iConf, flat, why }
+export function trend1h(bars, R = MGF_RULES) {
+  const n = R.fr, SH = [], SL = []; let dir = null, pend = null, lev = null, iConf = null; const fake = [];
+  for (let i = 0; i < bars.length; i++) {
+    const j = i - n;
+    if (j >= n) { let isH = true, isL = true; for (let k = j - n; k <= j + n; k++) { if (k === j) continue; if (bars[k][2] >= bars[j][2]) isH = false; if (bars[k][3] <= bars[j][3]) isL = false; } if (isH) SH.push([j, bars[j][2]]); if (isL) SL.push([j, bars[j][3]]); }
+    const cl = bars[i][4];
+    if (pend) { const ok = pend.side === 'S' ? cl < pend.lev : cl > pend.lev; if (ok && dir !== pend.side) { dir = pend.side; lev = pend.lev; iConf = i; } if (!ok) fake.push({ side: pend.side, lev: pend.lev, t: bars[pend.i][0] }); pend = null; if (ok) continue; }
+    const sl = SL.length ? SL[SL.length - 1] : null, sh = SH.length ? SH[SH.length - 1] : null;
+    if (sl && sl[0] < i && cl < sl[1] && dir !== 'S') pend = { side: 'S', lev: sl[1], i };
+    else if (sh && sh[0] < i && cl > sh[1] && dir !== 'L') pend = { side: 'L', lev: sh[1], i };
+  }
+  if (!dir) return { dir: null, why: 'BTC 1h: підтвердженого зламу за 7 днів немає' };
+  const N = bars.length, tConf = bars[iConf][0] + 3600e3; let flat = false;
+  if (N - 1 - iConf >= R.flatH) { // екстремум тренду від підтвердження до початку останніх 12 год
+    let ext = dir === 'S' ? Infinity : -Infinity; for (let k = iConf; k < N - R.flatH; k++) ext = dir === 'S' ? Math.min(ext, bars[k][3]) : Math.max(ext, bars[k][2]);
+    let w = dir === 'S' ? Infinity : -Infinity; for (let k = N - R.flatH; k < N; k++) w = dir === 'S' ? Math.min(w, bars[k][3]) : Math.max(w, bars[k][2]);
+    flat = dir === 'S' ? w > ext : w < ext;
+  }
+  const f = x => (+x).toFixed(1).replace('.', ','), tm = t => { try { return new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return new Date(t).toISOString().slice(5, 16) + ' UTC'; } };
+  const why = `BTC 1h: підтверджений злам ${dir === 'L' ? 'угору' : 'вниз'} за ${f(lev)} (з ${tm(tConf)} Київ) → ${dir === 'L' ? 'ЛОНГИ' : 'ШОРТИ'}` +
+    (flat ? `; за останні ${R.flatH} год BTC не оновив ${dir === 'L' ? 'хай' : 'лой'} тренду → ФЛЕТ: лише від границь (лонг у нижній третині, шорт у верхній)` : '');
+  return { dir, lev, tConf, flat, fake: fake.slice(-3), why };
+}
+
 export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }) {
   const R = SWEEP_RULES, K = {}; // c -> [[t,o,h,l,c]] закриті 5m
   const S = readJ(F('sweeps.json'), { since: Date.now(), rules: R, list: [] });
   const M = readJ(F('liq-model.json'), { since: Date.now(), rules: LIQ_RULES, list: [] }); // модель «Ліквідність» (з 18.12)
+  const MF = readJ(F('mg-trend.json'), { since: Date.now(), rules: MGF_RULES, list: [] }); // магніт за трендом BTC 1h (з 21.12), лише спостереження
+  let TR = { dir: null, why: 'BTC 1h: ще не пораховано' }, MFR = null; // TR — напрям зараз; MFR — дорахунок по журналу MG
   const seen = new Set(S.list.map(e => e.key));
   let ready = false, busy = false, RG = { dir: null, why: 'режим: ще не пораховано' };
   // позначка перемикача режиму (правила входу не змінює): rgOk — сетап у бік режиму ринку
@@ -273,10 +314,23 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   function anomaly(c) { const vb = (WALLS.coins[c] || {}).vb || []; let B = 0, A = 0; for (const x of vb) if (x[1] != null) { B += x[1]; A += x[2]; } if (!(B + A > 0)) return null; const sh = B / (B + A); return { sh: +sh.toFixed(4), side: sh >= 0.65 ? 'L' : sh <= 0.35 ? 'S' : null }; }
   const anTxt = (a, side) => a == null ? 'аномалії стакану: даних немає' : a.side === side ? `аномалія стакану в бік угоди: біди ${Math.round(a.sh * 100)} %` : a.side ? `аномалія стакану ПРОТИ угоди: біди ${Math.round(a.sh * 100)} %` : `аномалії стакану немає (біди ${Math.round(a.sh * 100)} %)`;
   const mOpen = () => M.list.filter(e => e.st === 'open' && e.kind !== 'DH'); // DH не займає місць MG/DL
+  // MGF: рішення фільтра для сетапу магніту (монета c, сторона side, ціна p, час t); T — напрям BTC 1h на цей час
+  function mfDecide(c, side, p, t, T) {
+    if (!T || !T.dir) return { ok: false, mode: 'none', why: (T && T.why) || 'BTC 1h: напряму ще немає' };
+    if (!T.flat) { const ok = T.dir === side; return { ok, mode: 'trend', why: T.why + (ok ? ' → сетап у бік тренду' : ' → сетап ПРОТИ тренду, відсіяно') }; }
+    const L = cutK(K[c], t); const b = L ? aggr(L, 60, t).slice(-MGF_RULES.flatH) : [];
+    if (b.length < MGF_RULES.flatH) return { ok: false, mode: 'flat', why: T.why + '; свічок монети для границь флету замало' };
+    const hi = Math.max(...b.map(x => x[2])), lo = Math.min(...b.map(x => x[3])), pos = hi > lo ? (p - lo) / (hi - lo) : 0.5;
+    const ok = side === 'L' ? pos <= MGF_RULES.third : pos >= 1 - MGF_RULES.third;
+    return { ok, mode: 'flat', hi, lo, pos: +pos.toFixed(3), why: T.why + `; границі флету монети ${fmtP(lo)} – ${fmtP(hi)}, ціна на ${Math.round(pos * 100)} % діапазону → ` +
+      (ok ? (side === 'L' ? 'лонг від нижньої границі' : 'шорт від верхньої границі') : (side === 'L' ? 'лонг не від нижньої границі, відсіяно' : 'шорт не від верхньої границі, відсіяно')) };
+  }
+  function trendAt(t) { const B = cutK(K.BTC, t); if (!B || B.length < 600) return null; return trend1h(aggr(B, 60, t)); }
+  const mfBlocked = (c, ok, now) => MF.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MF.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   async function magnet(c, now) {
     const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
-    if (M.list.some(e => e.kind !== 'DH' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3))) return;
-    if (mOpen().length >= LIQ_RULES.maxOpen) return;
+    const mgBlocked = M.list.some(e => e.kind !== 'DH' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || mOpen().length >= LIQ_RULES.maxOpen;
+    if (mgBlocked && mfBlocked(c, true, now) && mfBlocked(c, false, now)) return;
     const { p, up, dn } = LV, du = (up.p / p - 1) * 100, dd = (1 - dn.p / p) * 100, Rr = LIQ_RULES;
     let side = null, why = [];
     why.push(`Над ціною: ${up.typ} ${fmtP(up.p)} (+${du.toFixed(2).replace('.', ',')} %), під ціною: ${dn.typ} ${fmtP(dn.p)} (−${dd.toFixed(2).replace('.', ',')} %)`);
@@ -295,7 +349,14 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     if (dist < Rr.minT || dist > Rr.maxT) return;
     const tpPct = dist - Rr.tpPad, stopPct = Math.max(Rr.minStop, dist / 2);
     why.push(`ціль ${tgt.typ} ${fmtP(tgt.p)}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`);
-    const an = anomaly(c); why.push(anTxt(an, side)); why.push(rgTxt(side));
+    const an = anomaly(c);
+    // MGF — окремий журнал, на магніт не впливає
+    try { const d = mfDecide(c, side, p, now, TR);
+      if (!mfBlocked(c, d.ok, now)) { MF.list.push({ id: `MGF-${c}-${now}`, kind: 'MGF', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3),
+        ok: d.ok, mode: d.mode, fl: d.mode === 'flat' ? { hi: d.hi, lo: d.lo, pos: d.pos } : null, trDir: TR.dir || null, why: why.join('; ') + '; ФІЛЬТР: ' + d.why, st: 'open' });
+        if (d.ok) log('магніт за трендом:', c, side, d.mode, tgt.typ); } } catch (er) { log('MGF', er.message); }
+    if (mgBlocked) return;
+    why.push(anTxt(an, side)); why.push(rgTxt(side));
     M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, ...rgTag(side), why: why.join('; '), st: 'open' });
     log('ліквідність: МАГНІТ', c, side, tgt.typ, dist.toFixed(2));
   }
@@ -328,8 +389,8 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     M.list.push({ id: `DH-${e.c}-${now}`, kind: 'DH', t: now, c: e.c, side: 'S', p, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === 'S' : null, ...rgTag('S'), why: why + '; ' + anTxt(an, 'S') + '; ' + rgTxt('S'), st: 'open' });
     log('ліквідність: РОЗВОРОТ ВІД ХАЮ', e.c, e.win);
   }
-  async function evalModel(now) {
-    for (const e of M.list) {
+  async function evalModel(now, LST = M) {
+    for (const e of LST.list) {
       if (e.st !== 'open' || now < e.t + 3 * 60e3) continue;
       try {
         const n = Math.min(LIQ_RULES.hz + 1, Math.floor((now - e.t) / 60e3));
@@ -341,10 +402,10 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
           if (sg > 0 ? l <= sp : h >= sp) { res = -e.stopPct; how = 'стоп'; end = +k[m][0]; break; }
           if (sg > 0 ? h >= tp : l <= tp) { res = e.tpPct; how = 'тейк'; end = +k[m][0]; break; } }
         if (res == null && k.length >= LIQ_RULES.hz + 1) { res = (+k[LIQ_RULES.hz][4] / p0 - 1) * 100 * sg; how = 'час (8 год)'; end = +k[LIQ_RULES.hz][0]; }
-        if (res != null) { e.pct = +(res - LIQ_RULES.fee).toFixed(3); e.R = +(e.pct / e.stopPct).toFixed(3); e.how = how; e.tEnd = end; e.st = 'done'; }
+        if (res != null) { e.pct = +(res - LIQ_RULES.fee).toFixed(3); e.R = +(e.pct / e.stopPct).toFixed(3); e.how = how; e.tEnd = end; e.exitP = +(p0 * (1 + sg * res / 100)).toPrecision(7); e.st = 'done'; }
       } catch (er) { e.err = er.message; }
     }
-    const cut = now - 60 * 864e5; M.list = M.list.filter(e => e.t >= cut);
+    const cut = now - 60 * 864e5; LST.list = LST.list.filter(e => e.t >= cut);
   }
   function mSummary() {
     const out = [], posR = R.dep * R.riskPct / 100;
@@ -361,6 +422,22 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     return out;
   }
 
+  const stR = L => { const posR = R.dep * R.riskPct / 100, gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R < 0).reduce((a, e) => a + e.R, 0);
+    return { n: L.length, win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * posR).toFixed(2) }; };
+  function mfRetro() { // дорахунок: закриті угоди магніту MG з 18.12 → що пропустив би фільтр (на момент входу, без майбутнього); ліміти MG, не MGF
+    const D = M.list.filter(e => e.kind === 'MG' && e.st === 'done'), cache = new Map(), ok = [], cut = [];
+    for (const e of D) { const k = Math.floor(e.t / 3600e3); let T = cache.get(k); if (T === undefined) { T = trendAt(e.t); cache.set(k, T); } if (!T) continue;
+      const d = mfDecide(e.c, e.side, e.p, e.t, T); (d.ok ? ok : cut).push(e); }
+    MFR = { t: Date.now(), from: D.length ? Math.min(...D.map(e => e.t)) : null, ok: stR(ok), cut: stR(cut), all: stR(ok.concat(cut)) };
+  }
+  function mfSummary() {
+    const D = MF.list.filter(e => e.st === 'done'), rows = [];
+    const add = (k, name, f) => { const L = D.filter(f); rows.push({ k, name, ...stR(L), open: MF.list.filter(e => e.st === 'open' && f(e)).length }); };
+    add('ok', 'Взяв (у бік тренду або від границі флету)', e => e.ok); add('okL', '— з них лонги', e => e.ok && e.side === 'L'); add('okS', '— з них шорти', e => e.ok && e.side === 'S');
+    add('okT', '— у тренді', e => e.ok && e.mode === 'trend'); add('okF', '— у флеті від границь', e => e.ok && e.mode === 'flat');
+    add('cut', 'Відсіяв фільтр (для порівняння)', e => !e.ok);
+    return rows;
+  }
   function summary() {
     const G = { trace: 'слід (айсберг/стіна + потік)', part: 'частково', none: 'без сліду (контроль)' }, out = [], posR = R.dep * R.riskPct / 100;
     for (const g of Object.keys(G)) for (const sd of ['*', 'L', 'S']) {
@@ -386,14 +463,18 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       try {
         try { if (K.BTC) { await refresh('BTC'); RG = regimeOf(K.BTC, now); } } catch (e) { log('режим', e.message); }
         try { if (K.BTC) { if (!rvBack) rvBackfill(now); RV = variantsAt(now + 1); rvNote(); } } catch (e) { log('варіанти режиму', e.message); }
+        try { if (K.BTC) { const T = trend1h(aggr(K.BTC, 60, now)); TR = T; } } catch (e) { log('тренд 1h', e.message); }
         for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); await magnet(c, now); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
         await evalModel(now); writeJ(F('liq-model.json'), M);
+        try { await evalModel(now, MF); writeJ(F('mg-trend.json'), MF); if (!MFR || now - MFR.t > 15 * 60e3) mfRetro(); } catch (e) { log('MGF eval', e.message); }
         for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
         await evaluate(now, mids);
         writeJ(F('sweeps.json'), S);
       } finally { busy = false; }
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
+    mgTrend() { return { since: MF.since, rules: MGF_RULES, ready, trend: TR, summary: mfSummary(), retro: MFR, last: MF.list.slice(-120).reverse() }; },
+    mgDraw() { return MF.list.filter(e => e.ok); },
     model(all) { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, variants: RV, rvNames: RV_NAMES, rv: rvSummary(), rgHist: (M.rgHist || []).slice(-60).reverse(), total: M.list.length, summary: mSummary(), last: (all ? M.list : M.list.slice(-80)).slice().reverse() }; }, // ?all=1 — увесь журнал для аналізу (20.12)
   };
 }
