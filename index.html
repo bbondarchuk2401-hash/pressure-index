@@ -319,6 +319,7 @@ header h1{font-size:20px;margin:0}
 <div id="pst" class="sm mut" style="margin-top:6px"></div>
 <div id="kst" class="sm mut" style="margin-top:10px"></div>
 <p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), шукає сетапи і про кожну нову картку надсилає сповіщення. Стіни — чинник картки: сильна протилежна стіна до TP1 скасовує сетап, TP2 ставиться перед нею, своя стіна між входом і стопом дає +10. Картки позначені «ТЕСТ», доки журнал не покаже результат на 30+ угодах.</p></section>
+<section class="card" style="margin-bottom:12px"><h2>Магніт + стіна за спиною — спостереження <span id="amwt" class="mut sm" style="font-weight:400"></span></h2><div id="amw" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Магніт за трендом BTC 1h — спостереження <span id="amgt" class="mut sm" style="font-weight:400"></span></h2><div id="amg" class="sm mut">Завантаження…</div></section>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
 <section class="card" style="margin-top:12px"><h2>Відкат у тренді (тінь, з 15.12)</h2><div id="apb" class="sm mut">Завантаження…</div></section>
@@ -1016,7 +1017,7 @@ $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 /* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
 const AN={d:null,ch:null,ls:null,t:0};
 const ANURL='https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
-async function anLoad(){srvStatus();mgLoad();try{let r=null;try{r=await fetch(SRV+'/analysis',{cache:'no-store'});if(!r.ok)r=null}catch(_){r=null}if(!r)r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
+async function anLoad(){srvStatus();mgLoad();mwLoad();try{let r=null;try{r=await fetch(SRV+'/analysis',{cache:'no-store'});if(!r.ok)r=null}catch(_){r=null}if(!r)r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
 /* живий статус активних сетапів за 1-хв свічками Hyperliquid (сервер оновлює із запізненням) */
 AN.live={};
 async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.cfg||{};
@@ -1032,6 +1033,14 @@ async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.
  if(ch&&!$('v-an').hidden)anRender()}
 /* Магніт за трендом BTC 1h (21.12): сетапи магніту, що пройшли фільтр «злам 1h з підтвердженням / флет — від границь». Лише спостереження, сам малюється на графіку. */
 const MGT={d:null,all:false};
+/* Магніт + стіна за спиною (22.12): гілка «≥ 3 рази ближче» + своя стіна ≥ ×5, ≥ 60 хв, до 1 %. Лише спостереження. */
+async function mwLoad(){try{const d=await J(SRV+'/mg-wall'),el=$('amw'),f=x=>x==null?'—':rdS(x);$('amwt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+ const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
+ const L=(d.last||[]).filter(e=>e.ok).slice(0,40).map(e=>{const done=e.st==='done',sg=e.side==='L'?1:-1,p0=e.p0||e.p;
+  return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir ${e.side}">${e.side==='L'?'лонг':'шорт'}</span><span class="stg">стіна ${rdPx(e.wall.p)}</span><span class="mut sm">${new Date(e.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
+  <div class="lv"><div><span>Вхід (ринок)</span><b>${rdPx(p0)}</b></div><div><span>Тейк · ${esc(e.tgtTyp||'')}</span><b>${rdPx(p0*(1+sg*e.tpPct/100))}</b></div><div><span>Стоп</span><b>${rdPx(p0*(1-sg*e.stopPct/100))}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(e.R)+' R · '+esc(e.how):'відкрита (до 8 год)'}</b></div></div>
+  <ul><li>${esc(e.why||'')}</li></ul></div>`}).join('');
+ el.innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Ліквідність у ≥ 3 рази ближча + за спиною (до 1 %) своя стіна ≥ ×5, що стоїть ≥ 60 хв. Взяті сетапи самі малюються на графіку з підписом «магніт · стіна». Висновок — після 100 закритих.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає.</p>'}`}catch(e){$('amw').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 async function mgLoad(){try{MGT.d=await J(SRV+'/mg-trend');mgRender()}catch(e){$('amg').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 function mgRender(){const d=MGT.d,el=$('amg');if(!d||!el)return;const f=x=>x==null?'—':rdS(x),us=u=>(u>=0?'+':'−')+Math.abs(u).toFixed(2).replace('.',',')+' $',T=d.trend||{};
  $('amgt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});

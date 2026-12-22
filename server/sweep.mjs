@@ -88,6 +88,17 @@ export function regimeOf(L, now, R = LIQ_RULES) {
 //  Угоди, що не пройшли фільтр, теж пишуться (ok:false) — щоб бачити, що фільтр відрізав; на графік не малюються, ліміти рахуються окремо.
 //  Ліміти (для ok:true і окремо для ok:false): одна відкрита на монету, наступна ≥ 1 год після закриття, ≤ 10 відкритих.
 //  Не торгуємо — лише спостереження. Висновки — від ≥ 30 закритих і з днями і росту, і падіння.
+// МАГНІТ + СТІНА ЗА СПИНОЮ (MGW) — 22.12.2026, Богдан: «давай робити щось з магнітом». Окремий журнал mg-wall.json; MG і MGF НЕ змінюються.
+// Записано ДО форварду (22.12): беремо лише гілку магніту «ліквідність у ≥ 3 рази ближча» і лише коли за спиною (для лонгу — під ціною, для шорту — над ціною)
+//  на відстані ≤ 1 % є своя стіна зведеного стакану ≥ ×5, що стоїть ≥ 60 хв. Ціль, тейк, стоп, 8 год, комісія — як у MG. Гілки «стіни» і «золота лінія» не беремо.
+//  ok:false — та сама гілка без такої стіни (контроль, на графік не малюється). Ліміти: одна на монету, пауза ≥ 1 год, ≤ 10 відкритих, окремо для ok і контролю.
+//  Підстава: 13.12 17:30 – 22.12 06:00 UTC, зі стінами: 171 угода, win 64 %, PF 1,42 (13–18.12 1,23; 18–22.12 1,76); перевірка на випадковість p = 0,13 — НЕ доведено.
+//  Рішення: ≥ 100 закритих ok: PF ≥ 1,3 і кращий за контроль → далі; PF < 1,0 → відкинути.
+export const MGW_RULES = { ratio: 3, wallR: 5, ageMin: 60, distPct: 1, staleMin: 15 };
+export function wallBehind(walls, side, p, R = MGW_RULES) { // walls: [{s:'b'|'a', p, u, r, age(хв)}] → найбільша своя стара стіна за спиною або null
+  const sg = side === 'L' ? 1 : -1, own = side === 'L' ? 'b' : 'a';
+  return (walls || []).filter(w => w.s === own && w.r >= R.wallR && w.age >= R.ageMin && sg * (p - w.p) > 0 && sg * (p - w.p) < p * R.distPct / 100).sort((a, b) => b.u - a.u)[0] || null;
+}
 export const MGF_RULES = { fr: 2, flatH: 12, third: 1 / 3 };
 // напрям BTC 1h: bars = [[t,o,h,l,c]] закриті 1h → { dir, lev, tConf, iConf, flat, why }
 export function trend1h(bars, R = MGF_RULES) {
@@ -119,6 +130,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
   const S = readJ(F('sweeps.json'), { since: Date.now(), rules: R, list: [] });
   const M = readJ(F('liq-model.json'), { since: Date.now(), rules: LIQ_RULES, list: [] }); // модель «Ліквідність» (з 18.12)
   const MF = readJ(F('mg-trend.json'), { since: Date.now(), rules: MGF_RULES, list: [] }); // магніт за трендом BTC 1h (з 21.12), лише спостереження
+  const MW = readJ(F('mg-wall.json'), { since: Date.now(), rules: MGW_RULES, list: [] }); // магніт + стіна за спиною (з 22.12), лише спостереження
   let TR = { dir: null, why: 'BTC 1h: ще не пораховано' }, MFR = null; // TR — напрям зараз; MFR — дорахунок по журналу MG
   const seen = new Set(S.list.map(e => e.key));
   let ready = false, busy = false, RG = { dir: null, why: 'режим: ще не пораховано' };
@@ -326,11 +338,12 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       (ok ? (side === 'L' ? 'лонг від нижньої границі' : 'шорт від верхньої границі') : (side === 'L' ? 'лонг не від нижньої границі, відсіяно' : 'шорт не від верхньої границі, відсіяно')) };
   }
   function trendAt(t) { const B = cutK(K.BTC, t); if (!B || B.length < 600) return null; return trend1h(aggr(B, 60, t)); }
+  const mwBlocked = (c, ok, now) => MW.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MW.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   const mfBlocked = (c, ok, now) => MF.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MF.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   async function magnet(c, now) {
     const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
     const mgBlocked = M.list.some(e => e.kind !== 'DH' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || mOpen().length >= LIQ_RULES.maxOpen;
-    if (mgBlocked && mfBlocked(c, true, now) && mfBlocked(c, false, now)) return;
+    if (mgBlocked && mfBlocked(c, true, now) && mfBlocked(c, false, now) && mwBlocked(c, true, now) && mwBlocked(c, false, now)) return;
     const { p, up, dn } = LV, du = (up.p / p - 1) * 100, dd = (1 - dn.p / p) * 100, Rr = LIQ_RULES;
     let side = null, why = [];
     why.push(`Над ціною: ${up.typ} ${fmtP(up.p)} (+${du.toFixed(2).replace('.', ',')} %), під ціною: ${dn.typ} ${fmtP(dn.p)} (−${dd.toFixed(2).replace('.', ',')} %)`);
@@ -355,6 +368,12 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       if (!mfBlocked(c, d.ok, now)) { MF.list.push({ id: `MGF-${c}-${now}`, kind: 'MGF', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3),
         ok: d.ok, mode: d.mode, fl: d.mode === 'flat' ? { hi: d.hi, lo: d.lo, pos: d.pos } : null, trDir: TR.dir || null, why: why.join('; ') + '; ФІЛЬТР: ' + d.why, st: 'open' });
         if (d.ok) log('магніт за трендом:', c, side, d.mode, tgt.typ); } } catch (er) { log('MGF', er.message); }
+    // MGW — окремий журнал, на магніт не впливає
+    try { const X = WALLS.coins[c]; if (dist * MGW_RULES.ratio <= Math.max(du, dd) && X && now - X.t < MGW_RULES.staleMin * 60e3) {
+      const w = wallBehind(X.walls, side, p), ok = !!w;
+      if (!mwBlocked(c, ok, now)) { MW.list.push({ id: `MGW-${c}-${now}`, kind: 'MGW', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), ok, wall: w ? { p: w.p, u: w.u, r: w.r, age: w.age } : null,
+        why: why.join('; ') + '; СТІНА ЗА СПИНОЮ: ' + (w ? `${fmtP(w.p)} · ${fmtU(w.u)} · ×${String(w.r).replace('.', ',')} · стоїть ${Math.round(w.age)} хв → беремо` : 'немає своєї стіни ≥ ×5 віком ≥ 60 хв до 1 % → контроль, не беремо'), st: 'open' });
+        if (ok) log('магніт + стіна:', c, side, w.p); } } } catch (er) { log('MGW', er.message); }
     if (mgBlocked) return;
     why.push(anTxt(an, side)); why.push(rgTxt(side));
     M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, ...rgTag(side), why: why.join('; '), st: 'open' });
@@ -467,6 +486,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
         for (const c of LIST) { if (!K[c]) continue; try { await refresh(c); detect(c, now, mids, flow15 ? flow15[c] : null); await magnet(c, now); } catch (e) { log('свіпи', c, e.message); } await sleep(150); }
         await evalModel(now); writeJ(F('liq-model.json'), M);
         try { await evalModel(now, MF); writeJ(F('mg-trend.json'), MF); if (!MFR || now - MFR.t > 15 * 60e3) mfRetro(); } catch (e) { log('MGF eval', e.message); }
+        try { await evalModel(now, MW); writeJ(F('mg-wall.json'), MW); } catch (e) { log('MGW eval', e.message); }
         for (const e of S.list) if (e.dpNeed) { try { const x = await deltaPP(e.c, now); if (x) { const sg = e.side === 'L'; e.dp = { ...x, abs: sg ? x.absB : x.absS, turn: sg ? x.up : x.dn, side: x.gold == null ? null : (sg ? x.gold > 0 : x.gold < 0) }; } } catch (er) { e.dpErr = er.message; } delete e.dpNeed; }
         await evaluate(now, mids);
         writeJ(F('sweeps.json'), S);
@@ -474,7 +494,9 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
     },
     get() { return { since: S.since, rules: R, ready, total: S.list.length, summary: summary(), last: S.list.slice(-60).reverse().map(({ m0, ...e }) => e) }; },
     mgTrend() { return { since: MF.since, rules: MGF_RULES, ready, trend: TR, summary: mfSummary(), retro: MFR, last: MF.list.slice(-120).reverse() }; },
-    mgDraw() { return MF.list.filter(e => e.ok); },
+    mgWall() { const D = MW.list.filter(e => e.st === 'done'), row = (k, name, f) => ({ k, name, ...stR(D.filter(f)), open: MW.list.filter(e => e.st === 'open' && f(e)).length });
+      return { since: MW.since, rules: MGW_RULES, ready, summary: [row('ok', 'Стіна за спиною (взяв)', e => e.ok), row('okL', '— з них лонги', e => e.ok && e.side === 'L'), row('okS', '— з них шорти', e => e.ok && e.side === 'S'), row('ctl', 'Без стіни (контроль)', e => !e.ok)], last: MW.list.slice(-150).reverse() }; },
+    mgDraw() { return MF.list.filter(e => e.ok).concat(MW.list.filter(e => e.ok)); },
     model(all) { return { since: M.since, rules: LIQ_RULES, ready, regime: RG, variants: RV, rvNames: RV_NAMES, rv: rvSummary(), rgHist: (M.rgHist || []).slice(-60).reverse(), total: M.list.length, summary: mSummary(), last: (all ? M.list : M.list.slice(-80)).slice().reverse() }; }, // ?all=1 — увесь журнал для аналізу (20.12)
   };
 }

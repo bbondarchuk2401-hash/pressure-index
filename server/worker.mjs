@@ -291,7 +291,7 @@ let MG_DONE = new Set(readJ(F('mg-drawn.json'), []));
 function mgItem(e) {
   const sg = e.side === 'L' ? 1 : -1, p0 = e.p0 || e.p, done = e.st === 'done';
   return { k: 'pos', side: e.side, tu: sec(e.t), entry: +p0, stop: +(p0 * (1 - sg * e.stopPct / 100)).toPrecision(7), tp1: null, tp2: +(p0 * (1 + sg * e.tpPct / 100)).toPrecision(7), c: e.c,
-    lbl: 'магніт · ' + (e.mode === 'flat' ? 'флет' : 'тренд'), from: e.id, mg: 1, st: done ? 'closed' : 'open', endu: sec(e.t + 8 * 3600e3), tfu: sec(e.t), ttp1u: null,
+    lbl: e.kind === 'MGW' ? 'магніт · стіна' : 'магніт · ' + (e.mode === 'flat' ? 'флет' : 'тренд'), from: e.id, mg: 1, st: done ? 'closed' : 'open', endu: sec(e.t + 8 * 3600e3), tfu: sec(e.t), ttp1u: null,
     tcu: done ? sec(e.tEnd) : null, exit: done && e.exitP != null ? +e.exitP : null, res: done ? e.how : null, R: done ? e.R : null };
 }
 function mgDraw() {
@@ -333,6 +333,7 @@ http.createServer(async (req, res) => {
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
+    if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
     if (u === '/sweeps') return SWP ? send(res, 200, SWP.get()) : send(res, 503, { ok: false, err: 'журнал знімань не працює' });
