@@ -38,7 +38,7 @@ export function startBackfill({ LIST, F, log, J, sleep, fs }) {
       } catch (e) { log('півроку історії', c, e.message); }
     }
     log('півроку історії: готово');
-    // 22.12.2026: ще пів року старішої історії (18.12.2025 – 18.06.2026) — одноразова перевірка «щільної зони» (turns.mjs) на даних, яких пошук не бачив.
+    // 22.12.2026: ще пів року старішої історії (18.12.2025 – 18.06.2026) — для перевірки ідей на даних, яких пошук не бачив («щільна зона» на них провалилась: PF 0,69).
     const A0 = Date.UTC(2025, 11, 18), A1 = Date.UTC(2026, 5, 18, 16);
     const old = async url => { const m = new Map(); for (let t = A0; t < A1; t += STEP) { let a = null; for (let k = 0; k < 8 && !a; k++) { try { a = await J(`${url}&startTime=${t}&endTime=${Math.min(A1, t + STEP) - 1}&limit=1000`); } catch (e) { if (/нема|HTTP 400/.test(e.message)) return m; await sleep(30e3); } } for (const x of a || []) m.set(x[0], [+x[1], +x[2], +x[3], +x[4], Math.round(+x[7]), Math.round(+x[10])]); await sleep(1100); } return m; };
     for (const c of LIST) {
