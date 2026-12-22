@@ -1,4 +1,4 @@
-// «Радар» — картка на кожну монету + тіньовий журнал аномалій стакану (17.12.2026, Богдан: «як у Mr. Trader Pro / Liquidar,
+// «Радар» — картка на кожну монету (17.12.2026, Богдан: «як у Mr. Trader Pro / Liquidar,
 // особливо по кожній монеті окремо»). Оновлюється після кожного скану стін (≈5 хв).
 //
 // Картка: частка бідів у ±1 % і ±2 % від ціни (сума $ по біржах, чий стакан покриває смугу з обох боків) і окремо по кожній біржі;
@@ -10,13 +10,12 @@
 //   «підтверджена» — CVD 1 год і на споті, і на перпі в той самий бік (частка купівель > 50 % для лонгу, < 50 % для шорту)
 //                    і згодні ≥ 2/3 бірж (своя частка бідів > 50 % для лонгу / < 50 % для шорту); інакше «часткова».
 //   «тонкий стакан» — біди + аски в ±1 % (усі біржі) < 300 000 $ — окрема група, незалежно від підтвердження.
-//   Запис у журнал — не частіше 1 разу на 60 хв для тієї самої монети й боку.
-//   Результат — свічки 1m Binance Perp від моменту запису: зміна до закриття через 1 год і 4 год, макс. у бік угоди / проти (за 4 год),
-//   знак — у бік аномалії (+ = ціна пішла туди, куди «показував» стакан). Комісії не враховані.
-// Файли: radar-journal.json (записи 60 днів), radar-YYYY-MM-DD.jsonl (знімок кожні ~5 хв по всіх монетах, для бектесту, 60 днів).
+//   22.12.2026: журнал аномалій прибрано — підтверджені 69 записів, за 4 год −0,18 % у бік перекосу, вгадано 42 % (правило: висновок від ≥ 30).
+//   Перекіс на картці лишається як опис стакану, не як сигнал. Старі записи — radar-journal.json на сервері.
+// Файли: radar-YYYY-MM-DD.jsonl (знімок кожні ~5 хв по всіх монетах, для бектесту, 60 днів).
 const SPOT = ['bs', 'os', 'cb'], PERP = ['bp', 'op', 'yp'];
 const VN = { 'Binance Spot': 'Binance спот', 'Binance Perp': 'Binance перп', 'OKX Spot': 'OKX спот', 'OKX Perp': 'OKX перп', 'Bybit Perp': 'Bybit перп', 'Coinbase Spot': 'Coinbase' };
-export const RADAR_RULES = { hi: 0.65, lo: 0.35, thinUsd: 3e5, agree: 2 / 3, gapMin: 60 };
+export const RADAR_RULES = { hi: 0.65, lo: 0.35, thinUsd: 3e5, agree: 2 / 3 };
 // КОПІЯ LIGA P3 · AI-PIT (записано 17.12.2026 22:10 ДО перевірки; Богдан: «Додавай»). Їхні параметри з картинок 17.12:
 //   лонг — біди ±1 % ≥ 70 % і CVD спота за 1 год > 0 (купівлі > продажів); шорт — дзеркально (≤ 30 %, CVD спота < 0). Потрібна повна година CVD.
 //   1 монета = 1 відкрита угода (на варіант), до 10 відкритих одночасно. Вхід — open 1m свічки Binance Perp у хвилину запису.
@@ -31,7 +30,6 @@ export const P3_RULES = { hi: 0.70, lo: 0.30, maxOpen: 10, fee: 0.2, dep: 945, p
 export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
   const R = RADAR_RULES;
   let CUR = { t: 0, coins: [] };
-  const JR = readJ(F('radar-journal.json'), { since: Date.now(), rules: R, list: [] });
   const P3 = readJ(F('radar-p3.json'), { since: Date.now(), rules: P3_RULES, list: [] });
   const day = t => new Date(t).toISOString().slice(0, 10);
   const shr = (b, a) => (b + a > 0 ? b / (b + a) : null);
@@ -59,25 +57,6 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
       cvdS: { b: Math.round(cs.b), s: Math.round(cs.s), sh: cs.sh }, cvdP: { b: Math.round(cp.b), s: Math.round(cp.s), sh: cp.sh }, flFull,
       shelf: { a: near('a'), b: near('b') }, live: { a: lnear('a'), b: lnear('b') }, wt: X.t };
   }
-
-  async function evaluate() {
-    const now = Date.now();
-    for (const e of JR.list) {
-      if (e.done || now < e.t + 4 * 3600e3 + 120e3) continue;
-      try {
-        const k = await J(`https://fapi.binance.com/fapi/v1/klines?symbol=${e.c}USDT&interval=1m&startTime=${Math.floor(e.t / 60e3) * 60e3}&limit=241`);
-        if (!k || k.length < 200) { e.err = 'мало свічок'; if (now > e.t + 6 * 3600e3) e.done = 1; continue; }
-        const p0 = +k[0][1], sg = e.side === 'L' ? 1 : -1;
-        let hi = -Infinity, lo = Infinity; for (const x of k) { hi = Math.max(hi, +x[2]); lo = Math.min(lo, +x[3]); }
-        const ch = p => +((p / p0 - 1) * 100 * sg).toFixed(3);
-        e.p0 = p0; e.r1 = ch(+k[Math.min(60, k.length) - 1][4]); e.r4 = ch(+k[k.length - 1][4]);
-        e.mfe = sg > 0 ? ch(hi) : ch(lo); e.mae = sg > 0 ? ch(lo) : ch(hi); e.done = 1;
-      } catch (er) { e.err = er.message; }
-    }
-    const cut = now - 60 * 864e5; JR.list = JR.list.filter(e => e.t >= cut);
-    writeJ(F('radar-journal.json'), JR);
-  }
-
 
   // симуляція варіанта по 1m свічках (k — від хвилини запису); повертає null, якщо ще не закрито
   function sim(k, side, V, now, t0) {
@@ -128,17 +107,6 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
     return out;
   }
 
-  function summary() {
-    const G = { conf: 'підтверджена', part: 'часткова', thin: 'тонкий стакан' }, out = [];
-    for (const g of Object.keys(G)) for (const sd of ['L', 'S', '*']) {
-      const L = JR.list.filter(e => e.done && e.r4 != null && (g === 'thin' ? e.thin : !e.thin && e.conf === g) && (sd === '*' || e.side === sd));
-      if (sd !== '*' && !L.length) continue;
-      const avg = k => (L.length ? +(L.reduce((a, e) => a + e[k], 0) / L.length).toFixed(3) : null);
-      out.push({ g, name: G[g], side: sd, n: L.length, r1: avg('r1'), r4: avg('r4'), win4: L.length ? +(L.filter(e => e.r4 > 0).length / L.length).toFixed(3) : null, mfe: avg('mfe'), mae: avg('mae') });
-    }
-    return out;
-  }
-
   let evBusy = false;
   return {
     update() {
@@ -147,15 +115,6 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
       const cards = [];
       for (const c of LIST) { const X = WALLS.coins[c]; if (!X || !X.vb || t - X.t > 15 * 60e3) continue; cards.push(card(c, X, fresh ? fl.coins[c] : null, flFull)); }
       CUR = { t, flFull, flMin: fresh ? Math.min(60, Math.round((t - fl.since) / 60e3)) : 0, rules: R, coins: cards };
-      // журнал
-      for (const x of cards) {
-        if (!x.side) continue;
-        if (JR.list.some(e => e.c === x.c && e.side === x.side && t - e.t < R.gapMin * 60e3)) continue;
-        JR.list.push({ id: `${x.c}-${x.side}-${t}`, t, c: x.c, side: x.side, conf: x.conf, thin: x.thin, sh1: x.sh1, sh2: x.sh2, usd1: x.B1 + x.A1, n: x.n, m: x.m, cS: x.cvdS.sh, cP: x.cvdP.sh, flFull: x.flFull, mid: x.mid,
-          why: `Біди в ±1 % ${Math.round(x.sh1 * 100)} % (поріг ${x.side === 'L' ? '≥ 65' : '≤ 35'} %), згодні ${x.n} з ${x.m} бірж; купівлі за 1 год: спот ${x.cvdS.sh == null ? '—' : Math.round(x.cvdS.sh * 100) + ' %'}, перп ${x.cvdP.sh == null ? '—' : Math.round(x.cvdP.sh * 100) + ' %'}${x.thin ? '; стакан тонкий' : ''}` });
-        log('радар: аномалія', x.c, x.side, x.conf, x.thin ? 'тонкий' : '', x.sh1);
-      }
-      writeJ(F('radar-journal.json'), JR);
       // копія P3
       const P = P3_RULES, m0 = {}; for (const x of cards) m0[x.c] = x.mid;
       for (const x of cards) {
@@ -173,11 +132,10 @@ export function startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }) {
       writeJ(F('radar-p3.json'), P3);
       try { fs.appendFileSync(F(`radar-${day(t)}.jsonl`), cards.map(x => JSON.stringify([t, x.c, x.mid, x.sh1, x.sh2, x.B1, x.A1, x.n, x.m, x.cvdS.sh, x.cvdP.sh, x.cvdS.b - x.cvdS.s, x.cvdP.b - x.cvdP.s, x.side, x.conf, x.thin ? 1 : 0, x.sh3, x.sh5])).join('\n') + '\n'); } catch (e) { log('радар запис', e.message); }
       try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const mm = f.match(/^radar-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && t - Date.parse(mm[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
-      if (!evBusy) { evBusy = true; evaluate().then(evalP3).catch(e => log('радар оцінка', e.message)).finally(() => { evBusy = false; }); }
+      if (!evBusy) { evBusy = true; evalP3().catch(e => log('радар оцінка', e.message)).finally(() => { evBusy = false; }); }
     },
     get() {
-      const L = JR.list.slice(-80).reverse();
-      return { ...CUR, journal: { since: JR.since, total: JR.list.length, open: JR.list.filter(e => !e.done).length, summary: summary(), last: L },
+      return { ...CUR,
         p3: { since: P3.since, rules: P3_RULES, total: P3.list.length, summary: p3Summary(), last: P3.list.slice(-40).reverse().map(({ m0, ...e }) => e) } };
     },
   };

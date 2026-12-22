@@ -1,16 +1,14 @@
 // Серверна частина «Індексу тиску» (DigitalOcean, Франкфурт).
+// 22.12.2026: сканер сетапів «Аналізу» з самонавчанням і моделлю «відкат у тренді», журнал знімань, DL/DH, перемикач режиму і журнал аномалій прибрано (збиткові).
 // 1) Раз на ~5 хв знімає глибокі стакани по всьому списку монет і рахує стіни (±5%, кошики 0,1% ціни),
 //    пам'ятає, скільки кожна стіна стоїть, пише walls.json для аналізу та історію для майбутнього бектесту.
-// 2) Раз на 5 хв запускає scripts/analysis.mjs (пошук сетапів) зі стінами як чинником.
-// 3) Про кожну нову картку шле сповіщення в програму на iPad (Web Push).
 // 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
 // 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
-// HTTP за Caddy (HTTPS): /hist, /status, /analysis, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /sweeps (знімання ліквідності + слід великого гравця, з 18.12), /gdiv («ДИВ золота» по ширині ринку, з 18.12), /radar (картки по монетах, тіньовий журнал аномалій стакану і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
+// HTTP за Caddy (HTTPS): /hist, /status, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /gdiv («ДИВ золота» по ширині ринку, з 18.12), /radar (картки по монетах і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
 import fs from 'node:fs';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { startIcebergs } from './iceberg.mjs';
@@ -33,12 +31,10 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — журнал «знімання ліквідності + слід великого гравця» (sweep.mjs, з 18.12)
+let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
-const ROOT = new URL('..', import.meta.url).pathname;
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
-const SEED = 'https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
-const SCAN_MIN = +ENV.SCAN_MIN || 5, AN_MIN = +ENV.AN_MIN || 5, WIN = 0.05, MIN_R = 3;
+const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const F = n => `${DIR}/${n}`;
@@ -46,7 +42,6 @@ const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const writeJ = (f, v) => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f); } catch (e) { log('write', f, e.message); } };
 try { fs.mkdirSync(DIR, { recursive: true }); } catch {}
 const nice = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
-const fpx = x => { x = +x; const d = x >= 1000 ? 1 : x >= 10 ? 2 : x >= 1 ? 3 : x >= 0.01 ? 4 : 6; return x.toLocaleString('uk-UA', { minimumFractionDigits: d, maximumFractionDigits: d }); };
 
 // ---------- мережа ----------
 // Binance: після 429/418 пауза (Retry-After, мін. 2 хв) — щоб не отримати бан IP
@@ -195,7 +190,7 @@ async function scanLoop() {
     try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
     log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
     try { RAD && RAD.update(); } catch (e) { log('радар', e.message); }
-    try { if (SWP) { const fl = readJ(F('flow1h.json'), null), ok = fl && Date.now() - fl.t < 120e3 && Date.now() - fl.since >= 15 * 60e3; SWP.update(ok ? fl.c15 : null).then(() => { try { mgDraw(); } catch (e) { log('mgDraw', e.message); } }).catch(e => log('свіпи', e.message)); } } catch (e) { log('свіпи', e.message); }
+    try { if (SWP) { SWP.update().then(() => { try { mgDraw(); } catch (e) { log('mgDraw', e.message); } }).catch(e => log('магніт', e.message)); } } catch (e) { log('магніт', e.message); }
     await sleep(Math.max(10e3, SCAN_MIN * 6e4 - (Date.now() - t0)));
   }
 }
@@ -218,74 +213,9 @@ async function pushAll(payload) {
   }
   writeJ(F('subs.json'), SUBS); return sent;
 }
-function cardPush(s) {
-  const L = s.side === 'long';
-  return {
-    title: `ТЕСТ · ${s.c} ${L ? 'лонг' : 'шорт'} — вхід лімітом`,
-    body: `Вхід ${fpx(s.entry)} · стоп ${fpx(s.stop)} (${String(s.stopPct).replace('.', ',')}%)\nTP1 ${fpx(s.tp1)} · TP2 ${fpx(s.tp2)} · оцінка ${s.score}`,
-    url: PAGE + '#an', tag: s.id,
-  };
-}
-
-// ---------- аналіз ----------
-let AN = readJ(F('analysis.json'), null), anBusy = false, anErr = null;
-async function seedState() {
-  if (fs.existsSync(F('an-state.json'))) return;
-  try { const j = await J(SEED, 30000); writeJ(F('an-state.json'), j); log('стан аналізу взято з GitHub'); } catch (e) { log('seed', e.message); }
-}
-function runAnalysis() {
-  if (anBusy) return; anBusy = true;
-  const out = F('an-out.json');
-  try { fs.unlinkSync(out); } catch {}
-  const p = spawn(process.execPath, [ROOT + 'scripts/analysis.mjs', F('an-state.json'), out], { env: { ...ENV, WALLS_FILE: F('walls.json') }, cwd: ROOT });
-  let err = ''; p.stderr.on('data', d => { err += d; }); p.stdout.on('data', () => {});
-  p.on('close', async () => {
-    anBusy = false;
-    const j = readJ(out, null);
-    if (!j) { anErr = 'аналіз не віддав результат: ' + err.slice(-300); log(anErr); return; }
-    anErr = j.err || null;
-    if (j.err) { log('аналіз з помилкою', j.err); return; } // стан не затираємо
-    fs.copyFileSync(out, F('an-state.json')); AN = j; writeJ(F('analysis.json'), j);
-    try { autoDraw(j); } catch (e) { log('autoDraw', e.message); }
-    for (const id of j.added || []) { const s = (j.setups || []).find(x => x.id === id); if (s) { const n = await pushAll(cardPush(s)); log('картка', id, 'push', n); } }
-  });
-}
-// Автомалювання (14.12.2026, прохання Богдана): кожен сетап «Аналізу» з оцінкою ≥ 65 сам з'являється на вкладці «Графік»
-// як позиція (вхід / стоп / TP1 / TP2). Позиція закріплена в часі і несе стан з аналізу: чекає входу → відкрита (момент входу,
-// TP1) → закрита (момент і ціна виходу, причина, R) або «ліміт не спрацював». Закриті тримаємо 3 доби — для розбору, потім прибираємо.
-// Позначка auto:1 — чіпаємо лише свої; ручні малюнки й позиції з кнопки «На графік» не змінюються.
-// Час — UTC-секунди (…u), сторінка переводить їх у час графіка. Стерте гумкою не малюється знову (auto-drawn.json).
-const AUTO_MIN = 65, AUTO_KEEP_H = 72, PENDING_H = 6;
-let AUTO_DONE = new Set(readJ(F('auto-drawn.json'), []));
+// ---------- автомалювання магніту ----------
+const AUTO_KEEP_H = 72;
 const sec = ms => (ms ? Math.floor(ms / 1000) : null);
-function autoItem(s) {
-  return { k: 'pos', side: s.side === 'long' ? 'L' : 'S', tu: sec(s.t), entry: +s.entry, stop: +s.stop, tp1: +s.tp1, tp2: +s.tp2, c: s.c,
-    lbl: 'авто · оцінка ' + s.score, from: s.id, auto: 1, st: s.st, endu: sec(s.t + PENDING_H * 3600e3), tfu: sec(s.tf), ttp1u: sec(s.ttp1),
-    tcu: sec(s.tc), exit: s.exit != null ? +s.exit : null, res: s.res || null, R: s.R != null ? s.R : null };
-}
-function autoDraw(j) {
-  const now = Date.now(), keep = new Map();
-  for (const s of j.setups || []) {
-    if (!(s.score >= AUTO_MIN)) continue;
-    if (s.st === 'pending' || s.st === 'open' || ((s.st === 'closed' || s.st === 'expired') && s.tc && now - s.tc < AUTO_KEEP_H * 3600e3)) keep.set(s.id, s);
-  }
-  const coins = new Set([...keep.values()].map(s => s.c));
-  for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.auto)) coins.add(c);
-  let ch = 0;
-  for (const c of coins) {
-    const old = (DRAW[c] && DRAW[c].items) || [];
-    const items = [];
-    for (const x of old) { if (!x.auto) { items.push(x); continue; } const s = keep.get(x.from); if (s) items.push(autoItem(s)); }
-    for (const s of keep.values()) {
-      if (s.c !== c || AUTO_DONE.has(s.id) || items.some(x => x.from === s.id)) continue;
-      items.push(autoItem(s));
-    }
-    if (JSON.stringify(items) !== JSON.stringify(old)) { DRAW[c] = { t: Date.now(), items }; ch++; }
-  }
-  const done = [...keep.keys()].filter(id => AUTO_DONE.has(id) || Object.values(DRAW).some(v => (v.items || []).some(x => x.from === id)));
-  if (done.length !== AUTO_DONE.size || done.some(id => !AUTO_DONE.has(id))) { AUTO_DONE = new Set(done); writeJ(F('auto-drawn.json'), done); }
-  if (ch) { writeJ(F('drawings.json'), DRAW); log('автомалювання: змінено монет', ch); }
-}
 // Магніт за трендом BTC 1h (21.12.2026, Богдан: «я буду слідкувати за цими сетапами і дивитись їх на графіку»): кожен сетап, що пройшов фільтр,
 // сам малюється позицією (вхід / стоп / тейк, потім вихід і R). Позначка mg:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (mg-drawn.json).
 let MG_DONE = new Set(readJ(F('mg-drawn.json'), []));
@@ -312,7 +242,6 @@ function mgDraw() {
   if (done.length !== MG_DONE.size || done.some(id => !MG_DONE.has(id))) { MG_DONE = new Set(done); writeJ(F('mg-drawn.json'), done); }
   if (ch) { writeJ(F('drawings.json'), DRAW); log('магніт за трендом: малюнки змінено, монет', ch); }
 }
-async function anLoop() { await seedState(); for (;;) { const t0 = Date.now(); try { runAnalysis(); } catch (e) { log('an', e.message); } await sleep(Math.max(30e3, AN_MIN * 6e4 - (Date.now() - t0))); } }
 
 // ---------- HTTP ----------
 const STARTED = Date.now();
@@ -327,11 +256,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/turns') return TRN ? send(res, 200, TRN.get()) : send(res, 503, { ok: false, err: 'розвороти не працюють' });
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
-    if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
@@ -339,7 +267,6 @@ http.createServer(async (req, res) => {
     if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
-    if (u === '/sweeps') return SWP ? send(res, 200, SWP.get()) : send(res, 503, { ok: false, err: 'журнал знімань не працює' });
     if (u === '/radar') return RAD ? send(res, 200, RAD.get()) : send(res, 503, { ok: false, err: 'радар не працює' });
     if (u === '/scores') { if (!SCO) return send(res, 503, { ok: false, err: 'журнал балів не працює' }); const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); return send(res, 200, SCO.get(c || null)); }
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
@@ -409,4 +336,3 @@ function SYS() {
 setInterval(SYS, 60e3);
 
 scanLoop();
-setTimeout(anLoop, 90e3); // перший аналіз — коли вже є стіни

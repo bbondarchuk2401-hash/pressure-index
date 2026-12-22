@@ -75,7 +75,7 @@ import fs from 'node:fs';
 export const NAMES = ['хвиля слабша', 'щільна зона обсягу', 'поглинання', 'зустрічний потік', 'ліквідації', 'велика заявка росте', 'OI впав'];
 export function startTurns({ LIST, F, log, readJ, writeJ, WALLS, sleep }) {
   const M5 = 3e5, KEEP = 4700, H = 36e5;
-  const J0 = readJ(F('turns.json'), { v: 1, since: Date.now(), rules: RULES, names: NAMES, list: [] }), BY = {}, WH = {};
+  const J0 = readJ(F('turns.json'), { v: 1, since: Date.now(), rules: RULES, names: NAMES, list: [] }), WH = {};
   const raw = {}; for (const c of LIST) raw[c] = new Map();
   const lines = f => { try { return fs.readFileSync(F(f), 'utf8').split('\n'); } catch { return []; } };
   const day = t => new Date(t).toISOString().slice(0, 10);
