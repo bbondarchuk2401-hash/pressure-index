@@ -67,7 +67,7 @@ header h1{font-size:20px;margin:0}
 #chips button.fB{color:rgba(46,194,126,var(--fa,1));font-weight:700}#chips button.fS{color:rgba(229,83,75,var(--fa,1));font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span class="mut sm">версія 17.12 14:10</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span id="ver" class="mut sm"></span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -1040,7 +1040,7 @@ function mgToChart(id){const e=((MGT.d||{}).last||[]).find(x=>x.id===id);if(!e)r
 function anOpen(){if(Date.now()-AN.t>6e4)anLoad();if(!AN.tm)AN.tm=setInterval(()=>{if(!$('v-an').hidden&&!document.hidden)anLoad()},12e4)}
 /* оновлення: кнопка і свайп вниз */
 let RF=0;
-async function refreshNow(){if(RF)return;RF=1;$('rf').classList.add('spin');$('ptr').classList.add('spin');
+async function refreshNow(){if(RF)return;window.verCheck&&verCheck(true);RF=1;$('rf').classList.add('spin');$('ptr').classList.add('spin');
  const v=VIEWS.find(x=>!$('v-'+x).hidden)||'home';
  try{if(v==='home')await load();
   else if(v==='chart'){await load();await loadChart(st.coin)}
@@ -1280,6 +1280,37 @@ setTimeout(radar,4000);setInterval(radar,180000);
  addEventListener('resize',later);addEventListener('orientationchange',later);addEventListener('hashchange',later);
  window.visualViewport&&visualViewport.addEventListener('resize',later);
  later();window.fitNow=fit;
+})();
+</script>
+<script>
+/* Версія = час публікації файлу (Last-Modified від GitHub Pages), вручну нічого міняти не треба.
+   Раз на 5 хв і при поверненні на сторінку: якщо на сайті новіша — перезавантаження (вкладка і монета зберігаються).
+   Перезавантажує лише коли екрана не торкались 60 с або щойно повернулись / натиснули «Оновити»; одну версію — не частіше разу на 10 хв. */
+(()=>{
+ const el=document.getElementById('ver'),mine=Date.parse(document.lastModified)||0;
+ const f=t=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+ el.textContent=mine?'версія '+f(mine):'';
+ let touch=0,busy=0,last=0;
+ for(const e of['pointerdown','keydown','wheel','touchmove'])addEventListener(e,()=>{touch=Date.now()},{passive:true,capture:true});
+ const typing=()=>{const a=document.activeElement;return!!a&&(/^TEXTAREA$/.test(a.tagName)||a.tagName==='INPUT'&&!/^(checkbox|radio|button|range)$/.test(a.type))};
+ window.verCheck=async now=>{
+  if(busy||!mine||!now&&Date.now()-last<3e4)return;busy=1;last=Date.now();const t0=touch;
+  try{
+   const r=await fetch(location.pathname,{cache:'no-cache'});if(!r.ok)return;
+   const lm=Date.parse(r.headers.get('last-modified'))||0,html=await r.text();
+   if(lm<=mine+1000||!html.includes('id="ver"')||!html.trimEnd().endsWith('</html>'))return;
+   el.textContent='версія '+f(mine)+' → є новіша, оновлю';
+   if(typing()||document.hidden||(now?touch!==t0:Date.now()-touch<6e4))return;
+   let g={};try{g=JSON.parse(localStorage.getItem('lpi_ver')||'{}')}catch(e){}
+   if(g.v===lm&&Date.now()-g.t<6e5)return;
+   try{localStorage.setItem('lpi_ver',JSON.stringify({v:lm,t:Date.now()}))}catch(e){return}
+   location.reload();
+  }catch(e){}finally{busy=0}
+ };
+ setInterval(()=>{if(!document.hidden)verCheck()},3e5);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck(true)});
+ addEventListener('pageshow',e=>{if(e.persisted)verCheck(true)});
+ setTimeout(()=>verCheck(true),4000);
 })();
 </script>
 </body></html>
