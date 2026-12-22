@@ -145,7 +145,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep,
   // аномалія стакану (як у Радарі): частка бідів у ±1 % по біржах, що покривають смугу; ≥ 65 % — лонг-аномалія, ≤ 35 % — шорт-аномалія (18.12: «поєднай аномалію»)
   function anomaly(c) { const vb = (WALLS.coins[c] || {}).vb || []; let B = 0, A = 0; for (const x of vb) if (x[1] != null) { B += x[1]; A += x[2]; } if (!(B + A > 0)) return null; const sh = B / (B + A); return { sh: +sh.toFixed(4), side: sh >= 0.65 ? 'L' : sh <= 0.35 ? 'S' : null }; }
   const anTxt = (a, side) => a == null ? 'аномалії стакану: даних немає' : a.side === side ? `аномалія стакану в бік угоди: біди ${Math.round(a.sh * 100)} %` : a.side ? `аномалія стакану ПРОТИ угоди: біди ${Math.round(a.sh * 100)} %` : `аномалії стакану немає (біди ${Math.round(a.sh * 100)} %)`;
-  const mOpen = () => M.list.filter(e => e.st === 'open' && e.kind !== 'DH'); // DH не займає місць MG/DL
+  const mOpen = () => M.list.filter(e => e.st === 'open' && e.kind === 'MG'); // 22.12: лише місця самого магніту; залишки DL/DH їх не займають
   // MGF: рішення фільтра для сетапу магніту (монета c, сторона side, ціна p, час t); T — напрям BTC 1h на цей час
   function mfDecide(c, side, p, t, T) {
     if (!T || !T.dir) return { ok: false, mode: 'none', why: (T && T.why) || 'BTC 1h: напряму ще немає' };
@@ -168,7 +168,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep,
   const mfBlocked = (c, ok, now) => MF.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MF.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   async function magnet(c, now) {
     const LV = levels(c); if (!LV || !LV.up || !LV.dn) return;
-    const mgBlocked = M.list.some(e => e.kind !== 'DH' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || mOpen().length >= LIQ_RULES.maxOpen;
+    const mgBlocked = M.list.some(e => e.kind === 'MG' && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || mOpen().length >= LIQ_RULES.maxOpen;
     if (mgBlocked && mfBlocked(c, true, now) && mfBlocked(c, false, now) && mwBlocked(c, true, now) && mwBlocked(c, false, now)) return;
     const { p, up, dn } = LV, du = (up.p / p - 1) * 100, dd = (1 - dn.p / p) * 100, Rr = LIQ_RULES;
     let side = null, why = [];
