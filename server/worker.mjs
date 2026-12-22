@@ -388,7 +388,7 @@ try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півр
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
-try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }); } catch (e) { log('свіпи не стартували', e.message); }
+try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 

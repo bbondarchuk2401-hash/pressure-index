@@ -125,7 +125,7 @@ export function trend1h(bars, R = MGF_RULES) {
   return { dir, lev, tConf, flat, fake: fake.slice(-3), why };
 }
 
-export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep }) {
+export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }) {
   const R = SWEEP_RULES, K = {}; // c -> [[t,o,h,l,c]] закриті 5m
   const S = readJ(F('sweeps.json'), { since: Date.now(), rules: R, list: [] });
   const M = readJ(F('liq-model.json'), { since: Date.now(), rules: LIQ_RULES, list: [] }); // модель «Ліквідність» (з 18.12)
@@ -338,6 +338,12 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       (ok ? (side === 'L' ? 'лонг від нижньої границі' : 'шорт від верхньої границі') : (side === 'L' ? 'лонг не від нижньої границі, відсіяно' : 'шорт не від верхньої границі, відсіяно')) };
   }
   function trendAt(t) { const B = cutK(K.BTC, t); if (!B || B.length < 600) return null; return trend1h(aggr(B, 60, t)); }
+  // сповіщення MGW (22.12, Богдан: «як я дізнаюсь про магніт стіну?»); 23:00–08:00 Київ — без звуку/сповіщень, сетап усе одно в журналі
+  function mwPush(c, side, p, tpPct, stopPct, w, now) {
+    if (!pushAll) return; const h = +new Date(now).toLocaleString('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }); if (h >= 23 || h < 8) return;
+    const sg = side === 'L' ? 1 : -1;
+    Promise.resolve(pushAll({ title: `ТЕСТ · Магніт + стіна: ${c} ${side === 'L' ? 'ЛОНГ' : 'ШОРТ'}`, body: `Вхід ${fmtP(p)} · стоп ${fmtP(p * (1 - sg * stopPct / 100))} · тейк ${fmtP(p * (1 + sg * tpPct / 100))}\nСтіна ${fmtP(w.p)} (${fmtU(w.u)}, стоїть ${Math.round(w.age)} хв). Спостереження, не вхід.`, url: (PAGE || '') + '#an', tag: 'mgw-' + c })).then(n => log('MGW push', c, n)).catch(e => log('MGW push', e.message));
+  }
   const mwBlocked = (c, ok, now) => MW.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MW.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   const mfBlocked = (c, ok, now) => MF.list.some(e => e.ok === ok && e.c === c && (e.st === 'open' || now - (e.tEnd || e.t) < LIQ_RULES.gapMin * 60e3)) || MF.list.filter(e => e.ok === ok && e.st === 'open').length >= LIQ_RULES.maxOpen;
   async function magnet(c, now) {
@@ -373,7 +379,7 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep 
       const w = wallBehind(X.walls, side, p), ok = !!w;
       if (!mwBlocked(c, ok, now)) { MW.list.push({ id: `MGW-${c}-${now}`, kind: 'MGW', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), ok, wall: w ? { p: w.p, u: w.u, r: w.r, age: w.age } : null,
         why: why.join('; ') + '; СТІНА ЗА СПИНОЮ: ' + (w ? `${fmtP(w.p)} · ${fmtU(w.u)} · ×${String(w.r).replace('.', ',')} · стоїть ${Math.round(w.age)} хв → беремо` : 'немає своєї стіни ≥ ×5 віком ≥ 60 хв до 1 % → контроль, не беремо'), st: 'open' });
-        if (ok) log('магніт + стіна:', c, side, w.p); } } } catch (er) { log('MGW', er.message); }
+        if (ok) { log('магніт + стіна:', c, side, w.p); mwPush(c, side, p, tpPct, stopPct, w, now); } } } } catch (er) { log('MGW', er.message); }
     if (mgBlocked) return;
     why.push(anTxt(an, side)); why.push(rgTxt(side));
     M.list.push({ id: `MG-${c}-${now}`, kind: 'MG', t: now, c, side, p, tgtP: tgt.p, tgtTyp: tgt.typ, tpPct: +tpPct.toFixed(3), stopPct: +stopPct.toFixed(3), an: an && an.sh, anOk: an ? an.side === side : null, ...rgTag(side), why: why.join('; '), st: 'open' });
