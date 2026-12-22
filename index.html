@@ -320,6 +320,7 @@ header h1{font-size:20px;margin:0}
 <div id="kst" class="sm mut" style="margin-top:10px"></div>
 <p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), шукає сетапи і про кожну нову картку надсилає сповіщення. Стіни — чинник картки: сильна протилежна стіна до TP1 скасовує сетап, TP2 ставиться перед нею, своя стіна між входом і стопом дає +10. Картки позначені «ТЕСТ», доки журнал не покаже результат на 30+ угодах.</p></section>
 <section class="card" style="margin-bottom:12px"><h2>Магніт + стіна за спиною — спостереження <span id="amwt" class="mut sm" style="font-weight:400"></span></h2><div id="amw" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-bottom:12px"><h2>Великі розвороти <span id="atnt" class="mut sm" style="font-weight:400"></span></h2><div id="atn" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Проти дрібних — тіньовий журнал <span id="asmt" class="mut sm" style="font-weight:400"></span></h2><div id="asm" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Магніт за трендом BTC 1h — спостереження <span id="amgt" class="mut sm" style="font-weight:400"></span></h2><div id="amg" class="sm mut">Завантаження…</div></section>
 <section class="card"><h2>Депозит за журналом, $</h2><div id="aeq"></div></section>
@@ -1018,7 +1019,7 @@ $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 /* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
 const AN={d:null,ch:null,ls:null,t:0};
 const ANURL='https://raw.githubusercontent.com/bbondarchuk2401-hash/pressure-index/data/analysis.json';
-async function anLoad(){srvStatus();mgLoad();mwLoad();smLoad();try{let r=null;try{r=await fetch(SRV+'/analysis',{cache:'no-store'});if(!r.ok)r=null}catch(_){r=null}if(!r)r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
+async function anLoad(){srvStatus();mgLoad();mwLoad();smLoad();tnLoad();try{let r=null;try{r=await fetch(SRV+'/analysis',{cache:'no-store'});if(!r.ok)r=null}catch(_){r=null}if(!r)r=await fetch(ANURL+'?t='+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'перший запуск ще не завершився':'HTTP '+r.status);AN.d=await r.json();AN.t=Date.now();anRender()}catch(e){$('ast').textContent='· '+e.message;if(!AN.d)$('aac').textContent='Даних ще нема: '+e.message+'. Сервер оновлює раз на 15 хв.'}}
 /* живий статус активних сетапів за 1-хв свічками Hyperliquid (сервер оновлює із запізненням) */
 AN.live={};
 async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.cfg||{};
@@ -1035,6 +1036,11 @@ async function anLive(){AN.lvT=Date.now();const d=AN.d;if(!d)return;const cfg=d.
 /* Магніт за трендом BTC 1h (21.12): сетапи магніту, що пройшли фільтр «злам 1h з підтвердженням / флет — від границь». Лише спостереження, сам малюється на графіку. */
 const MGT={d:null,all:false};
 /* Магніт + стіна за спиною (22.12): гілка «≥ 3 рази ближче» + своя стіна ≥ ×5, ≥ 60 хв, до 1 %. Лише спостереження. */
+async function tnLoad(){try{const d=await J(SRV+'/turns'),s=(d.summary||{}).dense||{},hm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),pf=x=>x>=1000?Math.round(x).toLocaleString('uk-UA'):String(+x.toPrecision(5)).replace('.',',');
+ $('atnt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
+ const L=(d.list||[]).slice().reverse(),op=L.filter(o=>o.r2==null).sort((a,b)=>b.f[1]-a.f[1]||b.n-a.n||b.t-a.t).slice(0,12),st=o=>o.r2===1?'великий розворот':o.r2===0?(o.r1===1?'короткий відкат':'рух пішов далі'):o.r1===1?'відходить':'зупинка';
+ const row=o=>`<tr><td><b>${o.c}</b></td><td>${o.side==='s'?'вершина':'дно'} ${pf(o.ext)}</td><td>${o.f[1]?'<b>★ щільна зона</b>'+(o.n>1?', ':''):''}${o.f.map((x,i)=>x&&i!==1?d.names[i]:'').filter(Boolean).join(', ')||(o.f[1]?'':'—')}</td><td>${st(o)}</td><td>${hm(o.t)}</td></tr>`;
+ $('atn').innerHTML=`<p style="margin:0 0 8px">Монети, що зняли 3-денний екстремум і зупинились. ★ — ціна вперлась у зону великого обсягу: єдина ознака, яка на історії відрізнялась від випадку. Не сигнал — перевіряємо до 12.01.</p>${op.length?`<div class="scroll"><table class="rj"><thead><tr><th>Монета</th><th>Де</th><th>Що видно</th><th>Стан</th><th>Коли</th></tr></thead><tbody>${op.map(row).join('')}</tbody></table></div>`:'<p class="mut">Зараз таких зупинок немає.</p>'}<p class="mut" style="margin:8px 0 0">★ завершено: ${s.n||0}${s.n?`, великих ${String(s.big).replace('.',',')} % (випадково ${String(s.rnd).replace('.',',')} %)`:''}</p>`}catch(e){$('atn').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 async function smLoad(){try{const d=await J(SRV+'/small'),s=d.summary||{},n=x=>x==null?'—':String(x).replace('.',','),hm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),nm=a=>a.map(x=>x[0]).join(', ');
  $('asmt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const o=d.open,l=(d.closed||[]).slice(-6).reverse();

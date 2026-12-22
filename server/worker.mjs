@@ -18,6 +18,7 @@ import { startScenarios } from './scenario.mjs';
 import { startEtfFunds } from './etf-funds.mjs';
 import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
+import { startTurns } from './turns.mjs';
 import { startTape } from './tape.mjs';
 import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
@@ -328,6 +329,7 @@ http.createServer(async (req, res) => {
   try {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
+    if (u === '/turns') return TRN ? send(res, 200, TRN.get()) : send(res, 503, { ok: false, err: 'розвороти не працюють' });
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
@@ -362,8 +364,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf6-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf[67]-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf[67]-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -379,7 +381,7 @@ http.createServer(async (req, res) => {
 }).listen(+ENV.PORT || 8080, '127.0.0.1', () => log('http', +ENV.PORT || 8080));
 
 log('старт', LIST.length, 'монет');
-let ICE = null;
+let ICE = null, TRN = null;
 try { ICE = startIcebergs({ LIST, DIR, F, log, readJ, writeJ }); } catch (e) { log('айсберги не стартували', e.message); }
 let SCN = null, ETFF = null;
 try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } catch (e) { log('сценарії не стартували', e.message); }
@@ -391,6 +393,7 @@ try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('�
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
+try { TRN = startTurns({ LIST, F, log, readJ, writeJ, WALLS, sleep }); } catch (e) { log('великі розвороти не стартували', e.message); } // turns.mjs, 22.12
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
