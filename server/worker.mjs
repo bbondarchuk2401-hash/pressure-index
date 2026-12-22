@@ -328,6 +328,7 @@ http.createServer(async (req, res) => {
   try {
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, analysisAt: AN && AN.updated, analysisErr: anErr, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
+    if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
     if (u === '/analysis') return AN ? send(res, 200, AN) : send(res, 503, { ok: false, err: 'перший аналіз ще йде' });
     if (u === '/walls') return send(res, 200, WALLS);
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп

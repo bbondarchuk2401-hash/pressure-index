@@ -29,6 +29,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const WS = require('./vendor/ws.cjs');
 import { startCapit } from './capit.mjs';
+import { startSmall } from './small.mjs';
 
 const DIR = process.env.DATA_DIR || '/var/lib/pi';
 const F = n => `${DIR}/${n}`;
@@ -47,6 +48,7 @@ const gapStat = v => stat.gaps[v] || (stat.gaps[v] = { n: 0, miss: 0, got: 0, fa
 const errLog = (where, e) => { const m = `${new Date().toISOString().slice(11, 19)} ${where}: ${e && e.message || e}`; stat.err.unshift(m); stat.err.length = Math.min(stat.err.length, 20); log(m); };
 const out = { tape: [], big: [], liq: [], book: [], wev: [] };
 const CAP = startCapit({ F, LIST, log }); // тіньова модель «капітуляція → відскок» (16.12.2026)
+const SML = startSmall({ F, LIST, log }); // тіньовий журнал «проти дрібних» (22.12.2026)
 
 // ---------- угоди → 10-секундні зрізи ----------
 const EDGES = [100, 1e3, 1e4, 1e5];
@@ -72,6 +74,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
   fm(c, v, T, usd, sell);
+  try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
 function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
@@ -370,7 +373,7 @@ setInterval(() => {
   stat.perMin = { t: new Date().toISOString().slice(0, 16), ...stat.msg }; stat.msg = {};
   stat.rssMB = Math.round(process.memoryUsage().rss / 1048576);
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
-  stat.at = Date.now(); stat.capit = CAP.stat();
+  stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
   // 17.12: запобіжник диска — якщо вільно < 4 ГБ, видаляємо найстаріший wev (події стін найоб'ємніші)
   try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
