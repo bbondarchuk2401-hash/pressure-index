@@ -13,7 +13,7 @@ export const SWEEP_RULES = { win: { 'тиждень': 2016 }, dep: 945, riskPct:
 //  Ризик 0,5 % від 945 $ (1R = 4,725 $). Висновки — від ≥ 30 закритих на тип.
 //  18.12 10:10 (Богдан: «поєднай до цього аномалію»): кожен запис позначається аномалією стакану (біди ±1 % ≥ 65 % / ≤ 35 %, як у Радарі);
 //  правила входу НЕ змінюються, у підсумку окремі групи «+ аномалія в бік угоди» (+A) і «без неї» (−A).
-export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60 };
+export const LIQ_RULES = { ratioStrong: 3, ratioTie: 1.5, wallK: 2, goldTh: 0.5, minT: 0.8, maxT: 4, tpPad: 0.05, minStop: 1, hz: 480, fee: 0.1, maxOpen: 10, gapMin: 60, liveMin: 0.2 };
 
 // 5m → закриті бари таймфрейму tf (хв)
 export function aggr(L, tf, now) {
@@ -70,6 +70,9 @@ export function trend1h(bars, R = MGF_RULES) {
     (flat ? `; за останні ${R.flatH} год BTC не оновив ${dir === 'L' ? 'хай' : 'лой'} тренду → ФЛЕТ: лише від границь (лонг у нижній третині, шорт у верхній)` : '');
   return { dir, lev, tConf, flat, fake: fake.slice(-3), why };
 }
+
+// застарілий сетап: до цілі від живої ціни лишилось < LIQ_RULES.liveMin % (або ціль уже пройдено)
+export function staleSetup(side, tgt, live) { return live > 0 && (tgt / live - 1) * 100 * (side === 'L' ? 1 : -1) < LIQ_RULES.liveMin; }
 
 export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }) {
   const R = SWEEP_RULES, K = {}; // c -> [[t,o,h,l,c]] закриті 5m
@@ -186,6 +189,10 @@ export function startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep,
     if (!side) return;
     const tgt = side === 'L' ? up : dn, dist = side === 'L' ? du : dd;
     if (dist < Rr.minT || dist > Rr.maxT) return;
+    // 23.12.2026: рівні рахуються від закритої 5m, а вхід — за живою ціною. Якщо вона вже за ціллю або ближче liveMin % до неї — сетап застарів, не пишемо
+    // (так було у 5 з 308 угод MG: ZEC ×2, VVV, SKY, ONDO 22.12). Не вдалося взяти ціну — пишемо, як раніше.
+    let live = null; try { const q = await J(`https://fapi.binance.com/fapi/v1/ticker/price?symbol=${c}USDT`); live = q && +q.price; } catch {}
+    if (staleSetup(side, tgt.p, live)) { log('магніт: ціна вже біля цілі, пропуск', c, side, live, tgt.p); return; }
     const tpPct = dist - Rr.tpPad, stopPct = Math.max(Rr.minStop, dist / 2);
     why.push(`ціль ${tgt.typ} ${fmtP(tgt.p)}; тейк +${tpPct.toFixed(2).replace('.', ',')} %, стоп −${stopPct.toFixed(2).replace('.', ',')} %`);
     const an = anomaly(c);
