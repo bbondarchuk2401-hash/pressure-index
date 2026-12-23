@@ -9,7 +9,7 @@ async function zip(u) { for (let k = 0; k < 5; k++) { try { const r = await fetc
 async function pool(a, n, f) { const q = a.slice(); await Promise.all(Array.from({ length: n }, async () => { while (q.length) await f(q.shift()); })); }
 const kl = s => s.split('\n').map(l => l.split(',')).filter(a => +a[0] > 1e12).map(a => { let t = +a[0]; if (t > 1e14) t = Math.floor(t / 1000); return JSON.stringify([t, +a[1], +a[2], +a[3], +a[4], Math.round(+a[7]), Math.round(+a[10])]); });
 process.on('disconnect', () => process.exit(0));
-async function klines(c, A, B, tag, K = 'ka') { // свічки: місячні архіви, краї — добові
+async function klines(c, A, B, tag, K = 'ka', H = 'https://data.binance.vision/data/futures/um') { // свічки: місячні архіви, краї — добові
   if (fs.existsSync(F(`${K}-${c}.done`))) return; const s = c + 'USDT', f = F(`${K}-${c}.jsonl`); let miss = 0, bad = 0, first = null; try { fs.unlinkSync(f); } catch {}
   const units = []; for (let t = A; t <= B;) { const d = new Date(t), m1 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); if (d.getUTCDate() === 1 && m1 - D <= B) { units.push(['monthly', iso(t).slice(0, 7)]); t = m1; } else { units.push(['daily', iso(t).slice(0, 10)]); t += D; } }
   for (const [p, d] of units) { const z = await zip(`${H}/${p}/klines/${s}/5m/${s}-5m-${d}.zip`); if (z == null) { z === undefined ? bad++ : miss++; continue; } const r = kl(z); if (r.length) { first ??= JSON.parse(r[0])[0]; fs.appendFileSync(f, r.join('\n') + '\n'); } }
@@ -27,6 +27,7 @@ if (!fs.existsSync(F('ka-ALL.done'))) {
   await pool(LIST, 3, c => ck(klines(c, Y0, Y1, 'роки'))); await pool(X, 3, c => ck(klines(c, Y1, Z1, 'монети')));
   for (const c of LIST) await ck(metrics(c, Y1)); for (const c of X) await ck(metrics(c, Z1)); fs.writeFileSync(F('ka-ALL.done'), String(Date.now()));
 }
-// 3) ті самі ≈70 монет за 01.2023 – 17.12.2025 (kb-/mb-): доказ для «викиду позицій»
-await pool(X, 3, c => ck(klines(c, Y0, Y1, 'доказ', 'kb'))); for (const c of X) await ck(metrics(c, Y1, 'kb', 'mb'));
-fs.writeFileSync(F('kb-ALL.done'), String(Date.now())); console.log('архів: готово');
+if (!fs.existsSync(F('kb-ALL.done'))) { await pool(X, 3, c => ck(klines(c, Y0, Y1, 'доказ', 'kb'))); for (const c of X) await ck(metrics(c, Y1, 'kb', 'mb')); fs.writeFileSync(F('kb-ALL.done'), String(Date.now())); }
+// 4) спот 01.2018 – 12.2022 для перевірки сесійних правил на роках, яких пошук не бачив (kc-)
+await pool(LIST.concat(X), 4, c => ck(klines(c.replace(/^1000/, ''), Date.UTC(2018, 0, 1), Date.UTC(2022, 11, 31), 'спот', 'kc', 'https://data.binance.vision/data/spot')));
+fs.writeFileSync(F('kc-ALL.done'), String(Date.now())); console.log('архів: готово');
