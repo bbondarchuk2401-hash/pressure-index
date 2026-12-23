@@ -21,6 +21,7 @@ import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
 import { startSweeps } from './sweep.mjs';
+import { startPullback } from './pullback.mjs'; // «Вхід на відкаті» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
 import zlib from 'node:zlib';
 import os from 'node:os';
@@ -31,6 +32,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
+let PBK = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -219,15 +221,18 @@ const sec = ms => (ms ? Math.floor(ms / 1000) : null);
 // сам малюється позицією (вхід / стоп / тейк, потім вихід і R). Позначка mg:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (mg-drawn.json).
 let MG_DONE = new Set(readJ(F('mg-drawn.json'), []));
 function mgItem(e) {
+  if (e.kind === 'PB') { const w = e.st === 'wait', d = e.st === 'done'; // «відкат 75 %»: ліміт чекає → відкрита → закрита
+    return { k: 'pos', side: e.side, tu: sec(e.t), entry: e.p, stop: e.sl, tp1: null, tp2: e.tp, c: e.c, lbl: 'відкат 75 %', from: e.id, mg: 1, st: w ? 'pending' : d ? 'closed' : 'open', endu: sec(w ? e.till : e.tIn + 72 * 3600e3), tfu: sec(e.tIn), ttp1u: null,
+      tcu: d ? sec(e.tEnd) : null, exit: d ? e.exitP : null, res: d ? e.how : null, R: d ? e.R : null }; }
   const sg = e.side === 'L' ? 1 : -1, p0 = e.p0 || e.p, done = e.st === 'done';
   return { k: 'pos', side: e.side, tu: sec(e.t), entry: +p0, stop: +(p0 * (1 - sg * e.stopPct / 100)).toPrecision(7), tp1: null, tp2: +(p0 * (1 + sg * e.tpPct / 100)).toPrecision(7), c: e.c,
     lbl: e.kind === 'MGW' ? 'магніт · стіна' : 'магніт · ' + (e.mode === 'flat' ? 'флет' : 'тренд'), from: e.id, mg: 1, st: done ? 'closed' : 'open', endu: sec(e.t + 8 * 3600e3), tfu: sec(e.t), ttp1u: null,
     tcu: done ? sec(e.tEnd) : null, exit: done && e.exitP != null ? +e.exitP : null, res: done ? e.how : null, R: done ? e.R : null };
 }
 function mgDraw() {
-  if (!SWP || !SWP.mgDraw) return;
+  if (!SWP || !SWP.mgDraw || (PBK && !PBK.get().ready)) return; // поки «відкат» не порахувався, його малюнки не чіпаємо
   const now = Date.now(), keep = new Map();
-  for (const e of SWP.mgDraw()) if (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3)) keep.set(e.id, e);
+  for (const e of SWP.mgDraw().concat(PBK ? PBK.draw() : [])) if (e.st === 'open' || (e.st === 'wait' && e.sl) || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3)) keep.set(e.id, e);
   const coins = new Set([...keep.values()].map(e => e.c));
   for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.mg)) coins.add(c);
   let ch = 0;
@@ -263,6 +268,7 @@ http.createServer(async (req, res) => {
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
     if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
+    if (u === '/pullback') return PBK ? send(res, 200, PBK.get()) : send(res, 503, { ok: false, err: '«вхід на відкаті» не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
     if (u === '/radar') return RAD ? send(res, 200, RAD.get()) : send(res, 503, { ok: false, err: 'радар не працює' });
@@ -317,6 +323,7 @@ try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка уго
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
+try { PBK = startPullback({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('відкат не стартував', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
