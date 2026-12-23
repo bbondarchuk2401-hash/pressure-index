@@ -59,4 +59,12 @@ if (!fs.existsSync(F('zk-ALL.done'))) {
   })());
   fs.writeFileSync(F('zk-ALL.done'), String(Date.now()));
 }
+// 8) ті самі контракти: лонг/шорт рахунків щогодини (:55) — точна перевірка «Натовпу»: zh- = [початок години, лонг/шорт]
+if (!fs.existsSync(F('zh-ALL.done'))) {
+  for (const s of fs.readFileSync(F('zk-LIST.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)[0])) await ck((async () => {
+    if (fs.existsSync(F(`zh-${s}.done`)) || !fs.existsSync(F(`zm-${s}.jsonl`))) return; let bad = 0; const days = fs.readFileSync(F(`zm-${s}.jsonl`), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)[0]), o = [];
+    await pool(days, 48, async t => { const z = await zip(`${H}/daily/metrics/${s}/${s}-metrics-${iso(t).slice(0, 10)}.zip`); if (z == null) { if (z === undefined) bad++; return; } try { const m = new Map(); for (const x of parseMetrics(z)) if (x[5] > 0) m.set(x[0] - x[0] % 36e5, x[5]); for (const [h, v] of m) o.push([h, +(+v).toFixed(4)]); } catch { bad++; } });
+    o.sort((a, b) => a[0] - b[0]); fs.writeFileSync(F(`zh-${s}.jsonl`), o.map(x => JSON.stringify(x)).join('\n') + '\n'); if (bad < 5) fs.writeFileSync(F(`zh-${s}.done`), '1'); })());
+  fs.writeFileSync(F('zh-ALL.done'), String(Date.now()));
+}
 console.log('архів: готово');
