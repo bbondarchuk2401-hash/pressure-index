@@ -295,8 +295,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb)-[A-Z0-9]+\.jsonl$|^[km][ab]-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb)-[A-Z0-9]+\.jsonl$|^[km][ab]-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb)-[A-Z0-9]+\.jsonl$|^[km][ab]-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb)-[A-Z0-9]+\.jsonl$|^[km][ab]-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
