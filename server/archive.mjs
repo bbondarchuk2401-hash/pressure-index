@@ -9,20 +9,24 @@ async function zip(u) { for (let k = 0; k < 5; k++) { try { const r = await fetc
 async function pool(a, n, f) { const q = a.slice(); await Promise.all(Array.from({ length: n }, async () => { while (q.length) await f(q.shift()); })); }
 const kl = s => s.split('\n').map(l => l.split(',')).filter(a => +a[0] > 1e12).map(a => { let t = +a[0]; if (t > 1e14) t = Math.floor(t / 1000); return JSON.stringify([t, +a[1], +a[2], +a[3], +a[4], Math.round(+a[7]), Math.round(+a[10])]); });
 process.on('disconnect', () => process.exit(0));
-async function klines(c, A, B, tag) { // свічки: місячні архіви, краї — добові
-  if (fs.existsSync(F(`ka-${c}.done`))) return; const s = c + 'USDT', f = F(`ka-${c}.jsonl`); let miss = 0, bad = 0, first = null; try { fs.unlinkSync(f); } catch {}
+async function klines(c, A, B, tag, K = 'ka') { // свічки: місячні архіви, краї — добові
+  if (fs.existsSync(F(`${K}-${c}.done`))) return; const s = c + 'USDT', f = F(`${K}-${c}.jsonl`); let miss = 0, bad = 0, first = null; try { fs.unlinkSync(f); } catch {}
   const units = []; for (let t = A; t <= B;) { const d = new Date(t), m1 = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); if (d.getUTCDate() === 1 && m1 - D <= B) { units.push(['monthly', iso(t).slice(0, 7)]); t = m1; } else { units.push(['daily', iso(t).slice(0, 10)]); t += D; } }
   for (const [p, d] of units) { const z = await zip(`${H}/${p}/klines/${s}/5m/${s}-5m-${d}.zip`); if (z == null) { z === undefined ? bad++ : miss++; continue; } const r = kl(z); if (r.length) { first ??= JSON.parse(r[0])[0]; fs.appendFileSync(f, r.join('\n') + '\n'); } }
-  if (!bad) fs.writeFileSync(F(`ka-${c}.done`), JSON.stringify({ tag, first, miss, t: Date.now() })); console.log('архів свічки', tag, c, first && iso(first).slice(0, 10), 'немає', miss, 'помилок', bad);
+  if (!bad) fs.writeFileSync(F(`${K}-${c}.done`), JSON.stringify({ tag, first, miss, t: Date.now() })); console.log('архів свічки', tag, c, first && iso(first).slice(0, 10), 'немає', miss, 'помилок', bad);
 }
-async function metrics(c, B) { // відкритий інтерес і лонг/шорт: лише добові файли
-  if (fs.existsSync(F(`ma-${c}.done`)) || !fs.existsSync(F(`ka-${c}.done`))) return; const s = c + 'USDT', f = F(`ma-${c}.jsonl`), { first } = JSON.parse(fs.readFileSync(F(`ka-${c}.done`), 'utf8')); let miss = 0, bad = 0; try { fs.unlinkSync(f); } catch {}
+async function metrics(c, B, K = 'ka', M = 'ma') { // відкритий інтерес і лонг/шорт: лише добові файли
+  if (fs.existsSync(F(`${M}-${c}.done`)) || !fs.existsSync(F(`${K}-${c}.done`))) return; const s = c + 'USDT', f = F(`${M}-${c}.jsonl`), { first } = JSON.parse(fs.readFileSync(F(`${K}-${c}.done`), 'utf8')); let miss = 0, bad = 0; try { fs.unlinkSync(f); } catch {}
   const days = []; if (first) for (let t = first - first % D; t <= B; t += D) days.push(iso(t).slice(0, 10));
   await pool(days, 48, async d => { const z = await zip(`${H}/daily/metrics/${s}/${s}-metrics-${d}.zip`); if (z == null) { z === undefined ? bad++ : miss++; return; } let r = []; try { r = parseMetrics(z); } catch { bad++; return; } if (r.length) fs.appendFileSync(f, r.map(x => JSON.stringify([x[0], x[1], x[4], x[5]])).join('\n') + '\n'); });
-  if (bad < 5) fs.writeFileSync(F(`ma-${c}.done`), JSON.stringify({ miss, bad, t: Date.now() })); console.log('архів OI', c, 'днів', days.length, 'немає', miss, 'помилок', bad);
+  if (bad < 5) fs.writeFileSync(F(`${M}-${c}.done`), JSON.stringify({ miss, bad, t: Date.now() })); console.log('архів OI', c, 'днів', days.length, 'немає', miss, 'помилок', bad);
 }
 await sleep(20e3);
 const Y0 = Date.UTC(2023, 0, 1), Y1 = Date.UTC(2025, 11, 17), Z1 = Date.UTC(2026, 11, 22), ck = f => f.catch(e => console.log('архів', e.message));
-await pool(LIST, 3, c => ck(klines(c, Y0, Y1, 'роки'))); await pool(X, 3, c => ck(klines(c, Y1, Z1, 'монети')));
-for (const c of LIST) await ck(metrics(c, Y1)); for (const c of X) await ck(metrics(c, Z1));
-fs.writeFileSync(F('ka-ALL.done'), String(Date.now())); console.log('архів: готово');
+if (!fs.existsSync(F('ka-ALL.done'))) {
+  await pool(LIST, 3, c => ck(klines(c, Y0, Y1, 'роки'))); await pool(X, 3, c => ck(klines(c, Y1, Z1, 'монети')));
+  for (const c of LIST) await ck(metrics(c, Y1)); for (const c of X) await ck(metrics(c, Z1)); fs.writeFileSync(F('ka-ALL.done'), String(Date.now()));
+}
+// 3) ті самі ≈70 монет за 01.2023 – 17.12.2025 (kb-/mb-): доказ для «викиду позицій»
+await pool(X, 3, c => ck(klines(c, Y0, Y1, 'доказ', 'kb'))); for (const c of X) await ck(metrics(c, Y1, 'kb', 'mb'));
+fs.writeFileSync(F('kb-ALL.done'), String(Date.now())); console.log('архів: готово');
