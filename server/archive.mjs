@@ -18,7 +18,7 @@ async function klines(c, A, B, tag) { // свічки: місячні архів
 async function metrics(c, B) { // відкритий інтерес і лонг/шорт: лише добові файли
   if (fs.existsSync(F(`ma-${c}.done`)) || !fs.existsSync(F(`ka-${c}.done`))) return; const s = c + 'USDT', f = F(`ma-${c}.jsonl`), { first } = JSON.parse(fs.readFileSync(F(`ka-${c}.done`), 'utf8')); let miss = 0, bad = 0; try { fs.unlinkSync(f); } catch {}
   const days = []; if (first) for (let t = first - first % D; t <= B; t += D) days.push(iso(t).slice(0, 10));
-  await pool(days, 12, async d => { const z = await zip(`${H}/daily/metrics/${s}/${s}-metrics-${d}.zip`); if (z == null) { z === undefined ? bad++ : miss++; return; } let r = []; try { r = parseMetrics(z); } catch { bad++; return; } if (r.length) fs.appendFileSync(f, r.map(x => JSON.stringify([x[0], x[1], x[4], x[5]])).join('\n') + '\n'); });
+  await pool(days, 48, async d => { const z = await zip(`${H}/daily/metrics/${s}/${s}-metrics-${d}.zip`); if (z == null) { z === undefined ? bad++ : miss++; return; } let r = []; try { r = parseMetrics(z); } catch { bad++; return; } if (r.length) fs.appendFileSync(f, r.map(x => JSON.stringify([x[0], x[1], x[4], x[5]])).join('\n') + '\n'); });
   if (bad < 5) fs.writeFileSync(F(`ma-${c}.done`), JSON.stringify({ miss, bad, t: Date.now() })); console.log('архів OI', c, 'днів', days.length, 'немає', miss, 'помилок', bad);
 }
 await sleep(20e3);
