@@ -6,8 +6,10 @@
 //  4) стоп за мінімум −0,1 % (розмір 0,7–5 %); 5) ціль — найближчий незнятий 1h-хай (3+3) віком ≥ 24 год, до якого ≥ 1,5R і ≤ 15 %, тейк за 0,05 % до нього; 72 год;
 //  комісія 0,1 %; одна угода на монету й бік; стоп і тейк в одній 5m → стоп. 1R = 4,725 $ (0,5 % від 945 $).
 //  Рік історії: 1 709 угод, PF 1,11 (1,19 / 1,04 за півріччями) — перевага НЕ доведена.
+//  23.12 ≈13:00 (Богдан: «додавай»): кожен запис має позначку OI — найбільший приріст відкритого інтересу (у монетах) за 24 год протягом 12 год до входу.
+//   Вхід НЕ змінено; порівнюємо групи «OI ≥ 3 %» і «< 3 %» (рік історії: PF 1,28 проти 1,04; p 0,08 — не доведено).
 //  РІШЕННЯ: ≥ 100 закритих: PF ≥ 1,3 → далі; PF < 1,0 → прибрати; інакше до 200.
-export const PB_RULES = { dep: 0.75, hrs: 12, minStop: 0.7, maxStop: 5, rr: 1.5, maxTgt: 15, hold: 72, fee: 0.1, need: 100 };
+export const PB_RULES = { dep: 0.75, hrs: 12, minStop: 0.7, maxStop: 5, rr: 1.5, maxTgt: 15, hold: 72, fee: 0.1, need: 100, oiPct: 3 };
 const M5 = 300e3, HR = 3600e3;
 export const mir = a => a.map(b => [b[0], 1 / b[1], 1 / b[3], 1 / b[2], 1 / b[4], b[5], b[5] - b[6]]); // [t,o,h,l,c,обсяг $,купівлі $]
 // B — закриті 5m поспіль; H — 1h [t,h,l] до початку поточної години (старші за B теж). Повертає всі ордери вікна.
@@ -65,6 +67,10 @@ export function toEntry(c, side, o) { // ордер → запис журнал�
   if (o.st === 'done') { e.pct = +((e.exitP / e.p - 1) * 100 * sg - PB_RULES.fee).toFixed(3); e.R = +(e.pct / e.stopPct).toFixed(3); }
   return e;
 }
+export function oiRise(a, tIn) { // a — openInterestHist 5m; [t, OI] → найбільший приріст за 24 год, % (на кожному з 144 барів до tIn включно)
+  const m = new Map((a || []).map(x => [+x.timestamp, +x.sumOpenInterest])), at = t => { for (let k = 0; k <= 12; k++) { const v = m.get(t - k * M5); if (v > 0) return v; } return null; };
+  let best = null; for (let k = 0; k < 144; k++) { const t = tIn - k * M5, x = at(t), y = at(t - 288 * M5); if (x && y) best = Math.max(best ?? -Infinity, (x / y - 1) * 100); } return best == null ? null : +best.toFixed(2);
+}
 export function startPullback({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }) {
   const S = readJ(F('pullback.json'), { since: Date.now(), rules: PB_RULES, list: [] }), K = {}, HH = {}; let busy = false, ready = false, last = 0;
   const k5 = a => [a[0], +a[1], +a[2], +a[3], +a[4], +a[7], +a[10]], url = (c, tf, l, end) => `https://fapi.binance.com/fapi/v1/klines?symbol=${c}USDT&interval=${tf}&limit=${l}${end ? '&endTime=' + end : ''}`;
@@ -82,20 +88,28 @@ export function startPullback({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, 
     if (H.length > 1700) H.splice(0, H.length - 1500);
   }
   const kh = () => +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }), hm = t => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' }), fp = x => String(x).replace('.', ',');
+  const oiT = e => (e.oi == null ? '' : `\nOI за добу ${e.oi >= 0 ? '+' : '−'}${fp(Math.abs(e.oi))} %${e.oi >= PB_RULES.oiPct ? ' — ріс, краща група' : ''}`), todo = [];
+  async function tag() { // OI до кожного нового ліміту і ще раз на вході; потім сповіщення
+    for (const e of S.list) if (e.tIn && !e.oiIn && !todo.some(x => x[0] === e) && Date.now() - e.tIn < 12 * HR) todo.push([e, null]);
+    for (const [e, w] of todo.splice(0)) { const t = e.tIn || Math.floor(Date.now() / M5) * M5;
+      try { const v = oiRise(await J(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${e.c}USDT&period=5m&limit=500`), t); if (v != null) { e.oi = v; if (e.tIn) e.oiIn = 1; } } catch (er) { log('PB OI', e.c, er.message); }
+      if (w) push(e, w); await sleep(250); }
+  }
   function push(e, what) { const h = kh(); if (!pushAll || h < 8 || h >= 23) return;
     const nm = `${e.c} ${e.side === 'L' ? 'ЛОНГ' : 'ШОРТ'}`, lv = `стоп ${fp(e.sl)} · ціль ${fp(e.tp)}`;
-    Promise.resolve(pushAll(what === 'wait' ? { title: `ТЕСТ · Відкат: ${nm} — чекає`, body: `Ліміт ${fp(e.lim)} до ${hm(e.till)} · ${lv}\nСпостереження, не вхід.`, url: (PAGE || '') + '#an', tag: 'pb-' + e.id }
-      : { title: `ТЕСТ · Відкат: ${nm} — вхід`, body: `Вхід ${fp(e.p)} · ${lv}\nСпостереження, не вхід.`, url: (PAGE || '') + '#an', tag: 'pb-' + e.id })).catch(er => log('PB push', er.message)); }
+    Promise.resolve(pushAll(what === 'wait' ? { title: `ТЕСТ · Відкат: ${nm} — чекає`, body: `Ліміт ${fp(e.lim)} до ${hm(e.till)} · ${lv}${oiT(e)}\nСпостереження, не вхід.`, url: (PAGE || '') + '#an', tag: 'pb-' + e.id }
+      : { title: `ТЕСТ · Відкат: ${nm} — вхід`, body: `Вхід ${fp(e.p)} · ${lv}${oiT(e)}\nСпостереження, не вхід.`, url: (PAGE || '') + '#an', tag: 'pb-' + e.id })).catch(er => log('PB push', er.message)); }
   function merge(c, side, orders) {
     for (const o of orders) { const id = `PB-${c}-${side}-${o.t}`; let e = S.list.find(x => x.id === id);
       if (e && (e.st === 'done' || e.st === 'skip')) continue; if (!e && o.t < S.since) continue;
       const nw = toEntry(c, side, o);
-      if (!e) { S.list.push(nw); e = nw; log('відкат:', c, side, 'ліміт', nw.lim); if (nw.st === 'wait' && nw.sl) { nw.n1 = 1; push(nw, 'wait'); } }
-      else { const was = e.st, n1 = e.n1; Object.assign(e, nw); e.n1 = n1; if (was === 'wait' && nw.st === 'open') push(e, 'in'); else if (!n1 && nw.st === 'wait' && nw.sl) { e.n1 = 1; push(e, 'wait'); } } }
+      if (!e) { S.list.push(nw); e = nw; log('відкат:', c, side, 'ліміт', nw.lim); if (nw.st === 'wait' && nw.sl) { nw.n1 = 1; todo.push([nw, 'wait']); } }
+      else { const was = e.st, n1 = e.n1; Object.assign(e, nw); e.n1 = n1; if (was === 'wait' && nw.st === 'open') todo.push([e, 'in']); else if (!n1 && nw.st === 'wait' && nw.sl) { e.n1 = 1; todo.push([e, 'wait']); } } }
   }
   async function tick() {
     if (busy) return; busy = true;
     try { for (const c of LIST) { try { if (!K[c]) await load(c); else await refresh(c); const B = K[c]; merge(c, 'L', replay(B, HH[c])); merge(c, 'S', replay(mir(B), HH[c].map(x => [x[0], 1 / x[2], 1 / x[1]]))); } catch (e) { log('відкат', c, e.message); } await sleep(120); }
+      await tag();
       ready = true; last = Date.now(); const cut = last - 120 * 864e5; S.list = S.list.filter(e => e.t >= cut); writeJ(F('pullback.json'), S);
     } finally { busy = false; }
   }
@@ -103,6 +117,6 @@ export function startPullback({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, 
   setTimeout(() => tick().finally(loop), 90e3);
   const sum = (k, name, f) => { const L = S.list.filter(e => e.st === 'done' && f(e)), gp = L.filter(e => e.R > 0).reduce((a, e) => a + e.R, 0), gl = -L.filter(e => e.R <= 0).reduce((a, e) => a + e.R, 0);
     return { k, name, n: L.length, open: S.list.filter(e => e.st === 'open' && f(e)).length, wait: S.list.filter(e => e.st === 'wait' && f(e)).length, win: L.length ? +(L.filter(e => e.R > 0).length / L.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * 4.725).toFixed(2) }; };
-  return { get() { return { since: S.since, rules: PB_RULES, ready, last, summary: [sum('all', 'Усі', () => true), sum('L', '— лонги', e => e.side === 'L'), sum('S', '— шорти', e => e.side === 'S')], list: S.list.filter(e => e.st !== 'skip').slice(-80).reverse(), skipped: S.list.filter(e => e.st === 'skip').length }; },
+  return { get() { return { since: S.since, rules: PB_RULES, ready, last, summary: [sum('all', 'Усі', () => true), sum('L', '— лонги', e => e.side === 'L'), sum('S', '— шорти', e => e.side === 'S'), sum('oi1', 'OI ріс ≥ 3 %', e => e.oi != null && e.oi >= PB_RULES.oiPct), sum('oi0', 'OI < 3 %', e => e.oi != null && e.oi < PB_RULES.oiPct)], list: S.list.filter(e => e.st !== 'skip').slice(-80).reverse(), skipped: S.list.filter(e => e.st === 'skip').length }; },
     draw() { return S.list.filter(e => e.st === 'open' || e.st === 'done' || (e.st === 'wait' && e.sl)); } };
 }
