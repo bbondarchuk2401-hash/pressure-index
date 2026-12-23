@@ -1,0 +1,39 @@
+// «НАТОВП У ПАСТЦІ» — 23.12.2026. ШОРТ. Лише спостереження. Проєкт: claude/backtest-2026-12-23-crowd-trap.md
+//  Щогодини в сесію США (9:30–16:00 Нью-Йорк, будні), по кожній монеті:
+//  1) лонг/шорт за рахунками (Binance globalLongShortAccountRatio) у верхніх 20 % за 14 діб; 2) година закрилась нижче мінімуму попередньої години; 3) тренд монети вниз (сума знаків змін за 7/14/28 діб < 0);
+//     не частіше разу на 4 год по монеті (рахуємо 1+2 у будь-який час доби).
+//  4) за останні 3 годинні закриття такий сигнал дали ≥ 20 % монет групи → шорт по монетах із сигналом цієї години, за ринком. Стоп +5,26 %, ціль −13,04 % (5 % і 15 % на дзеркальній ціні), вихід 48 год, комісія 0,1 %.
+//  Історія, PF: 30 монет 2023–26 1,85 (1 378); 70 інших 2023–25 1,65 (2 521), останній рік 1,97 (733); 2022, 65 монет 1,68 (1 065). Без натовпу в лонгах — 0,99/0,96/1,35/1,05.
+//  РІШЕННЯ (записано до старту): після 100 закритих і ≥ 15 різних днів по 30 монетах PF ≥ 1,3 → готуємо до торгівлі; < 1,0 → прибрати; інакше до 200.
+import { sess } from './evening.mjs';
+import { FL_X } from './flush.mjs';
+export const CR_RULES = { top: 0.2, days: 14, breadth: 0.2, stop: 5.263, target: 13.043, hold: 48, gap: 4, fee: 0.1, need: 100, R: 4.725 };
+const HR = 3600e3, DAY = 864e5, M5 = 300e3;
+export function coinEvents(H, Q, R = CR_RULES) { // H — закриті 1h [t,h,l,c] поспіль; Q — Map(початок години → лонг/шорт на :55)
+  const out = [], q = H.map(x => Q.get(x[0]) ?? null), W = R.days * 24; let last = -1e9;
+  for (let i = 1; i < H.length; i++) { const v = q[i]; if (v == null || !(H[i][3] < H[i - 1][2]) || i - last < R.gap) continue; let n = 0, le = 0, eq = 0; for (let k = Math.max(0, i - W + 1); k <= i; k++) if (q[k] != null) { n++; if (q[k] > v) le++; else if (q[k] === v) eq++; }
+    if (n < W / 3 || (le + (eq + 1) / 2) / n > R.top) continue; last = i; const t = H[i][0], d = Math.floor(t / DAY) * DAY, wd = (t / DAY + 3) % 7 | 0, s = sess(d), b = t + 55 * 6e4; // остання 5m години
+    const tr = [7, 14, 28].reduce((a, z) => a + (i >= z * 24 ? Math.sign(H[i][3] - H[i - z * 24][3]) : 0), 0); out.push({ t, i, ok: wd < 5 && b >= s.U && b < s.C && tr < 0, rank: (le + (eq + 1) / 2) / n, v }); }
+  return out; }
+export function onBar(e, b, R = CR_RULES) { const [t, o, h, l, c] = b, cl = (x, how) => { const pct = (1 - x / e.p) * 100 - R.fee; Object.assign(e, { st: 'done', exitP: x, how, tEnd: t, pct: +pct.toFixed(3), R: +(pct / R.stop).toFixed(4) }); };
+  if (h >= e.sl) cl(t > e.tIn ? Math.max(e.sl, o) : e.sl, 'стоп'); else if (l <= e.tp) cl(e.tp, 'ціль'); else if (t >= e.tIn + R.hold * HR - M5) cl(c, 'час (48 год)'); }
+export function startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }) {
+  const S = readJ(F('crowd.json'), { since: Date.now(), rules: CR_RULES, list: [], hour: 0, br: null }), Qs = readJ(F('crowd-ls.json'), {}), own = new Set(LIST), G = [LIST, FL_X.filter(c => !own.has(c))], K = {}; let busy = false, last = 0, ready = false;
+  const api = u => J('https://fapi.binance.com/' + u), rd = x => +(+x).toPrecision(6), fp = x => String(rd(x)).replace('.', ',');
+  async function ratios(c, H0) { const q = Qs[c] ||= {}, want = H0 - 15 * DAY, keys = Object.keys(q).map(Number); let from = keys.length ? Math.max(want, Math.max(...keys) + HR) : want; // лише значення на :55
+    while (from <= H0) { const a = await api(`futures/data/globalLongShortAccountRatio?symbol=${c}USDT&period=5m&limit=500&startTime=${from}&endTime=${Math.min(from + 499 * M5, H0 + 55 * 6e4 + 1)}`); const m = new Map((a || []).map(x => [+x.timestamp, +x.longShortRatio]));
+      for (let t = from - from % HR; t <= H0 && t < from + 499 * M5 - 55 * 6e4; t += HR) { let v = null; for (let k = 0; k < 12 && v == null; k++) v = m.get(t + 55 * 6e4 - k * M5) ?? null; if (v > 0) q[t] = v; } from += 41 * HR; from -= from % HR; await sleep(320); }
+    for (const t in q) if (+t < want - DAY) delete q[t]; }
+  async function hourly() { const now = Date.now(), H0 = Math.floor(now / HR) * HR - HR; if (S.hour >= H0 || now < H0 + HR + 40e3) return; const late = now - H0 - HR > 20 * 6e4;
+    for (const g of G) { const ev = {}; let n = 0, err = 0; for (const c of g) { try { await ratios(c, H0); const a = await api(`fapi/v1/klines?symbol=${c}USDT&interval=1h&limit=1100&endTime=${H0 + HR - 1}`), H = (a || []).map(x => [x[0], +x[2], +x[3], +x[4]]); if (!H.length || H[H.length - 1][0] !== H0) continue; if (H.length > 24 * 28) n++; ev[c] = coinEvents(H.slice(-1100), new Map(Object.entries(Qs[c]).map(([t, v]) => [+t, v]))).filter(e => e.ok && e.t > H0 - 3 * HR); K[c] = H[H.length - 1][3]; } catch (e) { err++; } await sleep(120); }
+      const cnt = Object.values(ev).reduce((a, x) => a + x.length, 0), br = n ? cnt / n : 0, nw = Object.entries(ev).filter(([, x]) => x.some(e => e.t === H0)); if (g === LIST) S.br = { t: H0 + HR, br: +br.toFixed(3), cnt, n }; if (err) log('натовп: помилок', err);
+      if (n >= 15 && br >= CR_RULES.breadth && nw.length && !late) { const add = []; for (const [c, x] of nw) { if (S.list.some(e => e.c === c && e.st === 'open')) continue; const a = await api(`fapi/v1/klines?symbol=${c}USDT&interval=5m&startTime=${H0 + HR}&limit=1`).catch(() => null), p = a && a[0] ? +a[0][1] : K[c], e = { id: `CR-${c}-${H0}`, kind: 'CR', c, side: 'S', own: own.has(c), tS: H0 + HR, tIn: H0 + HR, st: 'open', p, sl: p * (1 + CR_RULES.stop / 100), tp: p * (1 - CR_RULES.target / 100), br: +br.toFixed(2), ls: x.at(-1).v, at: H0 + HR - M5 }; S.list.push(e); add.push(e); await sleep(60); }
+        log('натовп у пастці:', add.length, 'шортів, частка', br.toFixed(2)); const o = add.filter(e => e.own), h = +new Date().toLocaleString('en-GB', { timeZone: 'Europe/Kyiv', hour: '2-digit', hour12: false }); if (o.length && pushAll && h >= 8 && h < 23) Promise.resolve(pushAll({ title: `ТЕСТ · Натовп у пастці: ${o.length} шорт${o.length === 1 ? '' : 'ів'}`, body: `Ламається ${Math.round(br * 100)} % монет. ` + o.slice(0, 6).map(e => `${e.c} ${fp(e.p)}`).join(' · ') + '\nСтоп 5,3 %, вихід за 48 год. Спостереження, не вхід.', url: (PAGE || '') + '#an', tag: 'cr-' + H0 })).catch(er => log('CR push', er.message)); } }
+    S.hour = H0; ready = true; writeJ(F('crowd-ls.json'), Qs); writeJ(F('crowd.json'), S); }
+  async function tick() { if (busy) return; busy = true; try { await hourly(); for (const e of S.list.filter(e => e.st === 'open')) { try { const now = Date.now(), B = (await api(`fapi/v1/klines?symbol=${e.c}USDT&interval=5m&startTime=${e.at + M5}&limit=1000`) || []).map(x => [x[0], +x[1], +x[2], +x[3], +x[4]]).filter(b => b[0] + M5 <= now); for (const b of B) { onBar(e, b); e.at = b[0]; if (e.st === 'done') { log('натовп:', e.c, e.how, e.R); break; } } } catch (er) { log('натовп', e.c, er.message); } await sleep(80); }
+      last = Date.now(); S.list = S.list.filter(e => last - e.tS < 400 * DAY); writeJ(F('crowd.json'), S); } finally { busy = false; } }
+  const loop = () => setTimeout(() => tick().finally(loop), M5 - (Date.now() % M5) + 42e3); setTimeout(() => tick().finally(loop), 200e3);
+  const sum = (key, name, f) => { const D = S.list.filter(e => e.st === 'done' && f(e)), gp = D.reduce((a, e) => a + Math.max(0, e.R), 0), gl = -D.reduce((a, e) => a + Math.min(0, e.R), 0); return { k: key, name, n: D.length, days: new Set(D.map(e => Math.floor(e.tS / DAY))).size, open: S.list.filter(e => e.st === 'open' && f(e)).length, win: D.length ? +(D.filter(e => e.R > 0).length / D.length).toFixed(3) : null, sumR: +(gp - gl).toFixed(2), pf: gl > 0 ? +(gp / gl).toFixed(2) : null, usd: +((gp - gl) * CR_RULES.R).toFixed(2) }; };
+  const out = e => ({ ...e, ...Object.fromEntries(['p', 'sl', 'tp', 'exitP'].filter(q => e[q] != null).map(q => [q, rd(e[q])])) });
+  return { get() { return { since: S.since, rules: CR_RULES, ready, last, br: S.br, summary: [sum('own', 'Твої 30', e => e.own), sum('oth', 'Інші 70', e => !e.own)], list: S.list.slice(-80).reverse().map(out) }; } };
+}

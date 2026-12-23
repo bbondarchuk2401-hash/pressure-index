@@ -23,6 +23,7 @@ import { startRadar } from './radar.mjs';
 import { startSweeps } from './sweep.mjs';
 import { startMetricsBf } from './metrics-bf.mjs';
 import { startNews } from './news.mjs'; // макро й новини монет (23.12.2026)
+import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (23.12.2026)
 import { startEvening } from './evening.mjs'; // «вечір США» (23.12.2026)
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
@@ -36,7 +37,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, NEWS = null;
+let FLU = null, EVE = null, CRW = null, NEWS = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -270,6 +271,7 @@ http.createServer(async (req, res) => {
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
     if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
     if (u === '/news') return NEWS ? send(res, 200, NEWS.get()) : send(res, 503, { ok: false, err: 'новини не працюють' });
+    if (u === '/crowd') return CRW ? send(res, 200, CRW.get()) : send(res, 503, { ok: false, err: '«натовп у пастці» не працює' });
     if (u === '/evening') return EVE ? send(res, 200, EVE.get()) : send(res, 503, { ok: false, err: '«вечір США» не працює' });
     if (u === '/flush') return FLU ? send(res, 200, FLU.get()) : send(res, 503, { ok: false, err: '«викид позицій» не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
@@ -329,6 +331,7 @@ try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('�
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
+try { CRW = startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('натовп не стартував', e.message); }
 try { EVE = startEvening({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('вечір США не стартував', e.message); }
 try { FLU = startFlush({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('викид не стартував', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
