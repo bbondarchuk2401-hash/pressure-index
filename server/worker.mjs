@@ -267,6 +267,7 @@ http.createServer(async (req, res) => {
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
     if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
+    if (u === '/news-probe') return send(res, 200, readJ(F('news-probe.json'), {}));
     if (u === '/flush') return FLU ? send(res, 200, FLU.get()) : send(res, 503, { ok: false, err: '«викид позицій» не працює' });
     if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
@@ -324,6 +325,7 @@ try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка уго
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
+setTimeout(() => import('./news-probe.mjs').then(m => m.probe(writeJ, F)).catch(e => log('пробник', e.message)), 15e3);
 try { FLU = startFlush({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('викид не стартував', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
