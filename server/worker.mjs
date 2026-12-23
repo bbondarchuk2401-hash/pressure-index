@@ -21,6 +21,7 @@ import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
 import { startSweeps } from './sweep.mjs';
+import { startMetricsBf } from './metrics-bf.mjs';
 import { startPullback } from './pullback.mjs'; // «Вхід на відкаті» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
 import zlib from 'node:zlib';
@@ -295,8 +296,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^bf[67]-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^bf[67]-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^(bf[67]|mx|fr)-[A-Z0-9]+\.jsonl$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^(bf[67]|mx|fr)-[A-Z0-9]+\.jsonl$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -319,6 +320,7 @@ try { SCN = startScenarios({ LIST, F, log, readJ, writeJ, J, WALLS, sleep }); } 
 try { ETFF = startEtfFunds({ F, log, readJ, writeJ, J, sleep }); } catch (e) { log('ETF по фондах не стартували', e.message); }
 try { startFlow({ LIST, F, log, J, sleep, fs }); } catch (e) { log('потік не стартував', e.message); }
 try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півроку історії не стартувало', e.message); }
+try { startMetricsBf({ LIST, F, log, J, sleep, fs }); } catch (e) { log('рік OI не стартував', e.message); }
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
