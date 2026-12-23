@@ -28,6 +28,8 @@ if (!fs.existsSync(F('ka-ALL.done'))) {
   for (const c of LIST) await ck(metrics(c, Y1)); for (const c of X) await ck(metrics(c, Z1)); fs.writeFileSync(F('ka-ALL.done'), String(Date.now()));
 }
 if (!fs.existsSync(F('kb-ALL.done'))) { await pool(X, 3, c => ck(klines(c, Y0, Y1, 'доказ', 'kb'))); for (const c of X) await ck(metrics(c, Y1, 'kb', 'mb')); fs.writeFileSync(F('kb-ALL.done'), String(Date.now())); }
-// 4) спот 01.2018 – 12.2022 для перевірки сесійних правил на роках, яких пошук не бачив (kc-)
-await pool(LIST.concat(X), 4, c => ck(klines(c.replace(/^1000/, ''), Date.UTC(2018, 0, 1), Date.UTC(2022, 11, 31), 'спот', 'kc', 'https://data.binance.vision/data/spot')));
-fs.writeFileSync(F('kc-ALL.done'), String(Date.now())); console.log('архів: готово');
+if (!fs.existsSync(F('kc-ALL.done'))) { await pool(LIST.concat(X), 4, c => ck(klines(c.replace(/^1000/, ''), Date.UTC(2018, 0, 1), Date.UTC(2022, 11, 31), 'спот', 'kc', 'https://data.binance.vision/data/spot'))); fs.writeFileSync(F('kc-ALL.done'), String(Date.now())); }
+// 5) ф'ючерси з OI 09.2020 – 12.2022: незалежний час для правил на відкритому інтересі (kd-/md-)
+const V0 = Date.UTC(2020, 8, 1), V1 = Date.UTC(2022, 11, 31);
+await pool(LIST.concat(X), 4, c => ck(klines(c, V0, V1, 'OI 2020–22', 'kd'))); for (const c of LIST.concat(X)) await ck(metrics(c, V1, 'kd', 'md'));
+fs.writeFileSync(F('kd-ALL.done'), String(Date.now())); console.log('архів: готово');
