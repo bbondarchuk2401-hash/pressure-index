@@ -26,6 +26,7 @@ import { startNews } from './news.mjs'; // макро й новини монет
 import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (23.12.2026)
 import { startSqueeze } from './squeeze.mjs'; // «затиснуті шорти», лонг (24.12.2026)
 import { startQuiet } from './quiet.mjs'; // «тихий злам», шорт (24.12.2026)
+import { startCompass } from './compass.mjs'; // «Компас 3», лонг і шорт + шанс дійти до рівня (24.12.2026)
 import { startEvening } from './evening.mjs'; // «вечір США» (23.12.2026)
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
@@ -39,7 +40,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, NEWS = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -274,6 +275,8 @@ http.createServer(async (req, res) => {
     if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
     if (u === '/news') return NEWS ? send(res, 200, NEWS.get()) : send(res, 503, { ok: false, err: 'новини не працюють' });
     if (u === '/squeeze') return SQZ ? send(res, 200, SQZ.get()) : send(res, 503, { ok: false, err: '«затиснуті шорти» не працює' });
+    if (u === '/compass') return CPS ? send(res, 200, CPS.get()) : send(res, 503, { ok: false, err: '«компас» не працює' });
+    if (u === '/reach') { const j = CPS && CPS.reach(); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'ще рахується' }); }
     if (u === '/quiet') return QBK ? send(res, 200, QBK.get()) : send(res, 503, { ok: false, err: '«тихий злам» не працює' });
     if (u === '/crowd') return CRW ? send(res, 200, CRW.get()) : send(res, 503, { ok: false, err: '«натовп у пастці» не працює' });
     if (u === '/evening') return EVE ? send(res, 200, EVE.get()) : send(res, 503, { ok: false, err: '«вечір США» не працює' });
@@ -336,6 +339,7 @@ try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (
 try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
 try { SQZ = startSqueeze({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('затиснуті шорти не стартували', e.message); }
+try { CPS = startCompass({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('компас не стартував', e.message); }
 try { QBK = startQuiet({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('тихий злам не стартував', e.message); }
 try { CRW = startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('натовп не стартував', e.message); }
 try { EVE = startEvening({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('вечір США не стартував', e.message); }
