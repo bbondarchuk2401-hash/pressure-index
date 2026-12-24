@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Тиск">
-<meta name="robots" content="noindex"><title>Індекс тиску</title>
+<title>Індекс тиску</title>
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -58,7 +58,7 @@ button{transition:border-color .15s,color .15s,background .15s}
 header{flex-wrap:nowrap;gap:10px;margin-bottom:12px}header h1{font:700 22px/1.2 Inter,system-ui,sans-serif;letter-spacing:0;text-shadow:none;white-space:nowrap}#px{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}#upd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}#rf{margin-inline-start:0;flex:none}#upd[hidden]+#rf{margin-inline-start:auto}
 h2{font-family:Inter,system-ui,sans-serif;text-transform:none;letter-spacing:0;font-size:15px!important;color:var(--ink)!important;font-weight:600}h2::before{content:none}
 .wrap b,.wrap strong{font-family:inherit}.wrap td,.wrap th{font-family:Inter,system-ui,sans-serif}.rj th,table th{text-transform:none;letter-spacing:0;font-size:12px!important}
-#chips{scrollbar-width:none}#chips::-webkit-scrollbar,#sub::-webkit-scrollbar{display:none}
+#chips{scrollbar-width:none!important}.ts .ans .rbar{padding:0!important;border:0!important;border-radius:4px!important;background:rgba(255,77,94,.75)!important}@media(max-width:600px){#upd{display:none}}header.fitx{flex-wrap:nowrap}#chips::-webkit-scrollbar,#sub::-webkit-scrollbar{display:none}
 #sub{display:flex;gap:4px;margin:0 0 14px;background:#0d141c;border:1px solid var(--ln);border-radius:10px;padding:4px}#sub button{flex:1 1 0;min-height:40px;border-radius:7px;color:var(--mut);font-size:14px;padding:0 6px}#sub button.on{background:#1b2836;color:var(--ink);font-weight:600}
 #nav button{font:500 12px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:0}
 .mh{font:600 15px/1.3 Inter,system-ui,sans-serif;color:var(--mut);margin:22px 0 10px}
@@ -1380,7 +1380,7 @@ async function nowLoad(){NOW.t=Date.now();const k=['squeeze','crowd','quiet','ne
 const nowOps=()=>[['squeeze','Затиснуті шорти'],['crowd','Натовп у пастці'],['quiet','Тихий злам']].flatMap(([k,n])=>((NOW.d[k]||{}).list||[]).filter(e=>k!=='quiet'||e.slot).map(e=>({...e,sys:n}))).sort((a,b)=>b.tS-a.tS);
 function meter(v,thr,dir,max){const p=x=>Math.max(0,Math.min(100,x/max*100)),ok=dir==='le'?v<=thr:v>=thr;return`<div class="mtr"><div class="zn" style="${dir==='le'?`left:0;width:${p(thr)}%`:`left:${p(thr)}%;right:0`}"></div><i class="${ok?'ok':''}" style="left:${p(v)}%"></i></div>`}
 function nowRender(){const D=NOW.d,now=Date.now(),P=x=>Math.round(x*100),tm=(t,o)=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',...o}),ops=nowOps(),op=ops.filter(e=>e.st==='open'),fr=op.filter(e=>now-e.tS<45*6e4);
- if(!D.squeeze&&!D.crowd&&!D.quiet&&!D.news){$('nw1').innerHTML='<div class="ans"><b>Сервер не відповідає</b><span>Спробуй оновити за кілька хвилин.</span></div>';return}
+ if(!D.squeeze&&!D.crowd&&!D.quiet&&!D.news){$('nw1').innerHTML='<div class="ans"><b>Сервер не відповідає</b><span>Онови за кілька хвилин. Якщо не допоможе, спробуй іншу мережу: ця може його блокувати.</span></div>';return}
  const h=+new Date().toLocaleString('en-GB',{timeZone:'America/New_York',hour:'2-digit',hour12:false})+new Date().getMinutes()/60,us=h>=9.5&&h<16,wd=new Date().toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short'}),we=/Sat|Sun/.test(wd);
  const top=fr.length?`<div class="big1 ${fr[0].side==='L'?'L':'S'}"><b>${fr[0].side==='L'?'Лонг':'Шорт'} ${fr.filter(e=>e.side===fr[0].side).slice(0,4).map(e=>esc(e.c)).join(', ')}</b><span>Новий тестовий сигнал, ${tm(fr[0].tS)}. Без грошей.</span></div>`:`<div class="big1"><b>Входу немає</b><span>Чекаємо. Системи перевіряють ринок щогодини.</span></div>`;
  const card=(nm,side,ok,line,mt,cnt,e)=>`<button class="sy" data-go="an"><div class="h"><span class="ar ${side}">${side==='L'?'↑':'↓'}</span><b>${nm}</b><span class="st1 ${ok?'on':''}">${cnt?`відкрито ${cnt}`:ok?'умова є':'чекаємо'}</span></div><p>${e?'Сервер ще не дав відповіді.':line}</p>${e?'':mt}</button>`;
