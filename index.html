@@ -77,6 +77,7 @@ details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-
 .hp{margin:10px 0}.hp>summary{color:var(--mut);font-size:13px;display:inline-block;padding:6px 0;text-decoration:underline;text-decoration-color:#33475b;text-underline-offset:4px}
 .rw{border:1px solid var(--ln);border-radius:10px;background:var(--card)}.rw>summary{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:8px 10px;padding:12px 14px;align-items:baseline}.rw>summary b{font-size:16px;color:var(--ink)}.rw .w{font-size:14px}.rw>summary .rbar{grid-column:1/-1;height:6px;margin:0}.rw>.rc{border:0!important;border-top:1px solid var(--ln)!important;border-radius:0!important;box-shadow:none!important}.rw>.rc .h,.rw>.rc .big+.rbar{display:none}.rw>.rc .big b{font-size:20px}#rdl.sm{font-size:14px}
 .pg1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px;color:var(--ink);margin-bottom:10px}.pb1{grid-column:1/-1;height:8px;border-radius:4px;background:#1a2531;overflow:hidden;margin:4px 0}.pb1 i{display:block;height:100%;background:var(--v)}.pg1 .mut{grid-column:1/-1;font-size:13px}
+@media(max-width:360px){#nav button{font-size:11px!important}}
 .gp,.g,.rp,.r{text-shadow:none!important}
 .rj tr.why{display:none}.rj tr.why.on{display:table-row}.rj tr:has(+tr.why){cursor:pointer}.btm{width:100%;min-height:46px;border:1px solid var(--ln);border-radius:10px;margin-top:10px;font-size:15px}
 #rdf{flex-wrap:nowrap!important}#rdf button{flex:1 1 0;padding:7px 4px!important}
@@ -513,7 +514,7 @@ async function load(c){
 function render(d){
  const{c,books,ok,s,val,idx,sum}=d;
  $('t1').textContent='Індекс · '+c;
- $('px').textContent=d.price?`${c} ${fq(d.price)}`+(d.pch!=null?`  ${pct(d.pch,2)} 24 год`:''):'';
+ $('px').textContent=d.price?`${c} ${fq(d.price)}`+(d.pch!=null?`  ${pct(d.pch,2)}`:''):'';
  $('px').style.color=col(d.pch||0);
  const[x,y]=P(idx),t=Math.PI*(1-idx/100);$('nd').setAttribute('x2',100+64*Math.cos(t));$('nd').setAttribute('y2',100-64*Math.sin(t));
  $('idx').textContent=Math.round(idx);$('lab').textContent=zoneLab(idx);$('idx2').textContent=idx.toFixed(1);
@@ -759,7 +760,7 @@ function drPut(c,items,t){t=t||Date.now();lset(drKey(c),items);lset('lpi_drt_'+c
 async function drPush(c,items,t){try{if(KEYST!=='mine'){DR.sync='ro';drSyncTxt();return}const r=await fetch(SRV+'/drawings',{method:'POST',headers:{'Content-Type':'application/json',...KH()},body:JSON.stringify({c,t,items})});if(r.status===409){const j=await r.json();if(j.cur){lset(drKey(c),j.cur.items);lset('lpi_drt_'+c,j.cur.t);if(DR.c===c){DR.items=drN(j.cur.items);drUpd()}}}DR.sync=r.ok||r.status===409?'ok':r.status===403?'ro':'err'}catch(e){DR.sync='off'}drSyncTxt()}
 async function drPull(c){try{const j=await (await fetch(SRV+'/drawings?c='+encodeURIComponent(c),{cache:'no-store'})).json();const lt=drT(c);
  if(j.t>lt){lset(drKey(c),j.items);lset('lpi_drt_'+c,j.t);if(DR.c===c&&!DR.a){DR.items=drN(j.items);drUpd()}}else if(lt>j.t)drPush(c,lget(drKey(c),[]),lt);DR.sync='ok'}catch(e){DR.sync='off'}drSyncTxt()}
-function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':DR.sync==='ro'||KEYST==='none'||KEYST==='bad'?'<span class="r">●</span> немає ключа власника — малюнки з цього пристрою не синхронізуються (див. «Аналіз» → «Сервер і сповіщення»)':''}
+function drSyncTxt(){const el=$('dsy');if(el)el.innerHTML=DR.sync==='ok'?'<span class="g">●</span> малюнки синхронізовано між пристроями':DR.sync==='off'?'<span class="r">●</span> сервер недоступний — малюнки збережено лише тут, синхронізуються пізніше':DR.sync==='err'?'<span class="r">●</span> сервер не прийняв малюнки':DR.sync==='ro'||KEYST==='none'||KEYST==='bad'?'<span class="r">●</span> немає ключа власника — малюнки з цього пристрою не синхронізуються (див. «Перевірка» → «Сповіщення і сервер»)':''}
 setInterval(()=>{if(DR.c&&!$('v-chart').hidden&&!document.hidden&&!DR.a)drPull(DR.c)},30000);
 function drSave(){drPut(DR.c,DR.items)}
 function drUpd(){if(DR.sel&&!DR.items.includes(DR.sel))DR.sel=DR.items.find(x=>x.k==='pos'&&x.from&&x.from===DR.sel.from)||null;DR.req&&DR.req();try{drList()}catch(e){}}
@@ -1220,7 +1221,7 @@ async function regLoad(){if(RG.busy||Date.now()-RG.t<18e5&&RG.d)return regRender
   const now=Date.now(),cl=l.filter(x=>x.t+864e5<=now),px=l.length?l[l.length-1].c:null;RG.d={...regimeCalc(cl),px};RG.t=now}catch(e){RG.err=e.message}finally{RG.busy=0}regRender()}
 function regRender(){const r=RG.d;if(!r||!r.k){$('reg').innerHTML=`Режим ринку BTC: ${RG.err?'помилка — '+esc(RG.err):'мало даних'}`;return}
  const pos=r.hi>r.lo?(r.px-r.lo)/(r.hi-r.lo)*100:50;
- $('reg').innerHTML=`<div class="rh"><span class="mut">Режим ринку BTC (1 день):</span><span class="rk ${r.k}">${REGN[r.k]}</span><span class="mut">ER20 ${r.er.toFixed(2).replace('.',',')} · 30 днів ${fpx(r.lo)}–${fpx(r.hi)} (ширина ${((r.hi/r.lo-1)*100).toFixed(1).replace('.',',')}%), ціна на ${Math.round(pos)}% діапазону · нового 30-денного екстремуму немає ${r.sinceExt} дн. · SMA50 ${r.slope>=0?'↗':'↘'} ${r.slope.toFixed(1).replace('.',',')}% за 10 дн.</span></div><div class="tac">${REGT[r.k]}</div><div class="mut" style="margin-top:4px;font-size:11px">Правила режиму наші (боковик: ER20 &lt; 0,3 і ≥ 7 днів без нового 30-денного максимуму/мінімуму; тренд: ER20 ≥ 0,3 і ціна з того ж боку від SMA50, що й її нахил). Бектестом не перевірені; тактику «короткі цілі» перевіряє тіньовий тест у вкладці Аналіз.</div>`}
+ $('reg').innerHTML=`<div class="rh"><span class="mut">Режим ринку BTC (1 день):</span><span class="rk ${r.k}">${REGN[r.k]}</span><span class="mut">ER20 ${r.er.toFixed(2).replace('.',',')} · 30 днів ${fpx(r.lo)}–${fpx(r.hi)} (ширина ${((r.hi/r.lo-1)*100).toFixed(1).replace('.',',')}%), ціна на ${Math.round(pos)}% діапазону · нового 30-денного екстремуму немає ${r.sinceExt} дн. · SMA50 ${r.slope>=0?'↗':'↘'} ${r.slope.toFixed(1).replace('.',',')}% за 10 дн.</span></div><div class="tac">${REGT[r.k]}</div><div class="mut" style="margin-top:4px;font-size:11px">Правила режиму наші (боковик: ER20 &lt; 0,3 і ≥ 7 днів без нового 30-денного максимуму/мінімуму; тренд: ER20 ≥ 0,3 і ціна з того ж боку від SMA50, що й її нахил). Бектестом не перевірені; тактику «короткі цілі» перевіряє тіньовий тест у вкладці Перевірка.</div>`}
 
 /* далекі полки: ±15%, кошики 0,5% ціни, глибокі стакани */
 const FAR={c:null,t:0,lv:[],cov:[],busy:0,err:null};let FLN=[];
