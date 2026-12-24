@@ -53,34 +53,6 @@ button{transition:border-color .15s,color .15s,background .15s}
 .bdL{background:rgba(0,224,138,.15)!important;color:var(--g)!important;border:1px solid rgba(0,224,138,.4)}.bdS{background:rgba(255,77,94,.15)!important;color:var(--r)!important;border:1px solid rgba(255,77,94,.4)}
 ::selection{background:rgba(34,211,238,.3)}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#1e2b38;border-radius:3px}
-
-/* ===== проста версія, 24.12.2026 ===== */
-header{flex-wrap:nowrap;gap:10px;margin-bottom:12px}header h1{font:700 22px/1.2 Inter,system-ui,sans-serif;letter-spacing:0;text-shadow:none;white-space:nowrap}#px{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}#upd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}#rf{margin-inline-start:0;flex:none}#upd[hidden]+#rf{margin-inline-start:auto}
-h2{font-family:Inter,system-ui,sans-serif;text-transform:none;letter-spacing:0;font-size:15px!important;color:var(--ink)!important;font-weight:600}h2::before{content:none}
-.wrap b,.wrap strong{font-family:inherit}.wrap td,.wrap th{font-family:Inter,system-ui,sans-serif}.rj th,table th{text-transform:none;letter-spacing:0;font-size:12px!important}
-#chips{scrollbar-width:none!important}.ts .ans .rbar{padding:0!important;border:0!important;border-radius:4px!important;background:rgba(255,77,94,.75)!important}@media(max-width:600px){#upd{display:none}}header.fitx{flex-wrap:nowrap}#chips::-webkit-scrollbar,#sub::-webkit-scrollbar{display:none}
-#sub{display:flex;gap:4px;margin:0 0 14px;background:#0d141c;border:1px solid var(--ln);border-radius:10px;padding:4px}#sub button{flex:1 1 0;min-height:40px;border-radius:7px;color:var(--mut);font-size:14px;padding:0 6px}#sub button.on{background:#1b2836;color:var(--ink);font-weight:600}
-#nav button{font:500 12px/1.2 Inter,system-ui,sans-serif!important;letter-spacing:0}
-.mh{font:600 15px/1.3 Inter,system-ui,sans-serif;color:var(--mut);margin:22px 0 10px}
-.ans{display:block;background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:16px;margin:0 0 14px}.ans:empty{display:none}.ts .ans b,.ans>b{display:block;font-size:20px!important;line-height:1.3;margin:0 0 6px;text-shadow:none}.ans>span{color:var(--mut);font-size:14px;line-height:1.5}.ans .rbar{height:10px;margin:8px 0 10px}
-.big1{border-radius:14px;padding:22px 18px;background:#101924;border:1px solid var(--ln)}.big1 b{display:block;font-size:30px;line-height:1.15;margin-bottom:6px}.big1 span{color:var(--mut);font-size:15px}.big1.L{background:#07301f;border-color:#0b6b46}.big1.S{background:#371219;border-color:#7a2430}.big1.L span,.big1.S span{color:#d5e2ea}
-.hint{margin:-6px 0 10px;color:var(--mut);font-size:13px}.sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}.sy{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:start;background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:14px 16px 18px}.sy .h{display:flex;gap:10px;align-items:center}.sy .h b{font-size:17px;flex:1}.sy p{margin:8px 0 auto;padding-bottom:14px;color:#b4c1cf;font-size:14px;line-height:1.45}
-.ar{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}.ar.L{background:#07422b;color:var(--g)}.ar.S{background:#4a1720;color:var(--r)}.st1{font-size:13px;color:var(--mut)}.st1.on{color:var(--g);font-weight:600}
-.mtr{position:relative;height:8px;border-radius:4px;background:#1a2531}.mtr .zn{position:absolute;top:0;bottom:0;background:#0c6d47;border-radius:4px}.mtr i{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#e8f1f8;border:3px solid #0a0f15}.mtr i.ok{background:var(--g)}
-.fon{padding:0!important}.fon button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 10px;width:100%;text-align:start;padding:14px 16px;border-top:1px solid var(--ln)}.fon button:first-child{border-top:0}.fon span{color:var(--mut);font-size:14px;grid-row:1/3}.fon b{font-size:16px}.fon em{font-style:normal;color:var(--mut);font-size:14px;grid-column:2}
-.lr1{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--ln)}.lr1:first-child{border-top:0;padding-top:0}.lr1>b:last-child{margin-inline-start:auto}
-.cr{display:grid;grid-template-columns:130px minmax(0,1fr);gap:4px 10px;padding:12px 0;border-top:1px solid var(--ln);font-size:15px;align-items:baseline}.cr>span{color:var(--mut)}.cr b{font-weight:600}.cr em{font-style:normal;color:var(--mut);font-weight:400;font-size:13px}.cr .rbar{grid-column:1/-1;height:8px;margin:4px 0 0}
-#cnow{margin-top:14px}#skw:empty,#skw{display:none}#lab{font-size:20px;color:var(--ink);font-weight:600}
-.hm2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.hm2{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}.hm2 .mh{margin-top:4px}}
-details>summary{cursor:pointer;list-style:none}details>summary::-webkit-details-marker{display:none}
-.mo{border:1px solid var(--ln);border-radius:10px;margin:0 0 8px;background:rgba(10,15,21,.7)}.mo>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:13px 16px;min-height:48px;align-items:center}.mo>summary b{font-size:15px;font-weight:600}.mo>summary span{grid-column:1;color:var(--mut);font-size:13px}.mo>summary::after{content:'';grid-column:2;grid-row:1/3;width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-inline-end:4px}.mo[open]>summary::after{transform:rotate(225deg)}.mo>:not(summary){margin:0 10px 10px!important}.mo .card{box-shadow:none}
-.hp{margin:10px 0}.hp>summary{color:var(--mut);font-size:13px;display:inline-block;padding:6px 0;text-decoration:underline;text-decoration-color:#33475b;text-underline-offset:4px}
-.rw{border:1px solid var(--ln);border-radius:10px;background:var(--card)}.rw>summary{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:8px 10px;padding:12px 14px;align-items:baseline}.rw>summary b{font-size:16px;color:var(--ink)}.rw .w{font-size:14px}.rw>summary .rbar{grid-column:1/-1;height:6px;margin:0}.rw>.rc{border:0!important;border-top:1px solid var(--ln)!important;border-radius:0!important;box-shadow:none!important}.rw>.rc .h,.rw>.rc .big+.rbar{display:none}.rw>.rc .big b{font-size:20px}#rdl.sm{font-size:14px}
-.pg1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px;color:var(--ink);margin-bottom:10px}.pb1{grid-column:1/-1;height:8px;border-radius:4px;background:#1a2531;overflow:hidden;margin:4px 0}.pb1 i{display:block;height:100%;background:var(--v)}.pg1 .mut{grid-column:1/-1;font-size:13px}
-.gp,.g,.rp,.r{text-shadow:none!important}
-.rj tr.why{display:none}.rj tr.why.on{display:table-row}.rj tr:has(+tr.why){cursor:pointer}.btm{width:100%;min-height:46px;border:1px solid var(--ln);border-radius:10px;margin-top:10px;font-size:15px}
-#rdf{flex-wrap:nowrap!important}#rdf button{flex:1 1 0;padding:7px 4px!important}
-#v-news .ni a.hh{display:block;text-decoration:none}#v-news .nt{font-size:18px!important}@media(max-width:480px){#v-news .us{display:none}#v-news .as>div{padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:2px 8px;align-items:baseline}#v-news .as .vd{margin:0;text-align:end;grid-column:3}#v-news .as p{grid-column:1/-1;font-size:11.5px;letter-spacing:-.01em}}
 </style></head><body><div id="ptr"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></div><div id="scr"><div class="wrap">
 
 <style>
@@ -95,8 +67,7 @@ header h1{font-size:20px;margin:0}
 #chips button.fB{color:rgba(46,194,126,var(--fa,1));font-weight:700}#chips button.fS{color:rgba(229,83,75,var(--fa,1));font-weight:700}
 #px{font-weight:700;font-size:16px}
 </style>
-<header><h1 id="ttl">Зараз</h1><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
-<div id="sub" hidden></div>
+<header><h1>Індекс тиску</h1><span class="mut">хто тисне: стакан, угоди, деривативи</span><span id="px"></span><span id="upd" class="mut sm">завантаження…</span><span id="ver" class="mut sm"></span><button id="rf" title="Оновити" aria-label="Оновити"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></header>
 <nav id="chips"></nav>
 
 <style>
@@ -109,13 +80,13 @@ header h1{font-size:20px;margin:0}
 .tabs{display:flex;gap:6px;margin:14px 0 6px}.tabs button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px}.tabs button.on{background:#232c3a;color:var(--ink)}
 #hc{width:100%;height:130px;display:block}
 </style>
-<main id="v-now" hidden><div id="nw1"></div></main>
 <main id="v-home">
 <style>
 #regc{margin-bottom:12px;padding:10px 14px}#regc .rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#regc .rk{font-weight:700;padding:2px 8px;border-radius:6px;background:#2a3442}
 #regc .rk.range{background:#3d3520;color:#f2c46b}#regc .rk.up{background:#1f5c41}#regc .rk.down{background:#6b2a2a}#regc .tac{margin-top:6px;color:#c6d0dc}
 #skw{text-align:center;margin:-6px 0 10px;font-size:13px;color:#c6d0dc}
 </style>
+<section class="card" id="regc"><div id="reg" class="sm mut">Режим ринку BTC: завантаження…</div></section>
 <style>
 #pic{margin-bottom:12px}#pic .pg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #pic .ph{font-weight:700;margin-bottom:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -144,6 +115,17 @@ header h1{font-size:20px;margin:0}
 #sup .ttl{color:#5b9cff;font-weight:800}
 @media(max-width:600px){#sup .mt{grid-template-columns:12px minmax(0,1fr) 30px}#sup .mt .v{grid-column:2/4;grid-row:2}}
 </style>
+<section class="card" id="sup"><h2>Сетап · бали <span class="mut sm" id="supt" style="font-weight:400"></span></h2><div id="supb" class="sm mut">Чекаю дані…</div></section>
+<section class="card" id="pic"><h2>Картина · момент проти фону <span class="mut sm" id="pict" style="font-weight:400"></span></h2><div id="picb" class="sm mut">Чекаю дані…</div></section>
+<div class="grid">
+<section class="card"><h2 id="t1">Індекс</h2>
+<svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
+<div id="idx">—</div><div id="lab">&nbsp;</div><div id="skw"></div>
+<div id="sum">Чекаю дані…</div>
+<div class="tabs"><button id="hm1" class="on">Індекс</button><button id="hm2">Ціна</button><span id="hr" class="mut sm" style="margin-inline-start:auto"></span></div>
+<canvas id="hc"></canvas>
+</section>
+
 <style>
 .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.1fr) 70px 48px 40px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--ln)}
 .row b{font-weight:600}.row .sub{display:block;font-size:11px;color:var(--mut)}
@@ -155,6 +137,13 @@ header h1{font-size:20px;margin:0}
 #warn{color:var(--a);font-size:12px;margin-top:8px}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 60px 44px}.row .val,.row .wt{display:none}}
 </style>
+<section class="card"><h2>З чого складений індекс <span style="float:inline-end">бали: внесок −w/2…+w/2</span></h2>
+<div id="comp"></div>
+<div id="tot"><span class="mut sm" id="totf">50 + сума внесків</span><span>Індекс <b id="idx2">—</b></span></div>
+<div id="warn"></div>
+<div id="liqbox" class="sm mut" style="margin-top:10px"></div>
+</section>
+
 <style>
 .big{display:flex;justify-content:space-between;align-items:end}.big b{font-size:34px}
 .split{height:10px;border-radius:5px;background:var(--r);overflow:hidden;margin:8px 0 12px}.split i{display:block;height:100%;background:var(--g)}
@@ -170,6 +159,16 @@ header h1{font-size:20px;margin:0}
 #bigo{margin-top:12px;font-size:12px}
 #bigo div{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr);gap:6px;padding:2px 0}
 </style>
+<section class="card"><h2>Зони тиску · хто тисне <span style="float:inline-end">±1% від ціни</span></h2>
+<div class="big"><div><div class="mut sm">Покупці</div><b class="g" id="pb">—</b><div class="mut sm" id="qb"></div></div><div style="text-align:end"><div class="mut sm">Продавці</div><b class="r" id="pa">—</b><div class="mut sm" id="qa"></div></div></div>
+<div class="split"><i id="sp" style="width:50%"></i></div>
+<div id="vens"></div>
+<div class="lad"><div class="lr mut"><span style="text-align:end">біди</span><span class="p">ціна</span><span>аски</span></div><div id="lad"></div></div>
+<h2 style="margin-top:14px">Найбільша заявка ±1%</h2><div id="bigo"></div>
+</section>
+</div>
+
+
 <style>
 #rad{margin-top:12px}
 .rt{width:100%;border-collapse:collapse;font-size:13px}
@@ -179,37 +178,11 @@ header h1{font-size:20px;margin:0}
 .pill{display:inline-block;min-width:44px;text-align:center;border-radius:6px;padding:2px 6px;font-weight:700}
 #rbtn{border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px}
 </style>
-<div class="hm2"><div>
-<section class="card"><h2 id="t1">Індекс</h2>
-<svg id="gauge" viewBox="0 0 200 112"><g id="arcs"></g><line id="nd" x1="100" y1="100" x2="100" y2="36" stroke="#e6edf3" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#e6edf3"/></svg>
-<div id="idx">—</div><div id="lab">&nbsp;</div><div id="skw"></div>
-<div id="cnow"></div>
-</section></div><div>
-<h3 class="mh">Докладніше</h3>
-<details class="mo"><summary><b>Сетап і бали</b><span>вхід, стоп, цілі за полицями</span></summary><section class="card" id="sup"><h2>Сетап · бали <span class="mut sm" id="supt" style="font-weight:400"></span></h2><div id="supb" class="sm mut">Чекаю дані…</div></section></details>
-<details class="mo"><summary><b>Момент і фон</b><span>що каже кожен показник</span></summary><section class="card" id="pic"><h2>Картина · момент проти фону <span class="mut sm" id="pict" style="font-weight:400"></span></h2><div id="picb" class="sm mut">Чекаю дані…</div></section></details>
-<details class="mo"><summary><b>Стакан по біржах</b><span>драбина цін і найбільші заявки</span></summary><section class="card"><h2>Зони тиску · хто тисне <span style="float:inline-end">±1% від ціни</span></h2>
-<div class="big"><div><div class="mut sm">Покупці</div><b class="g" id="pb">—</b><div class="mut sm" id="qb"></div></div><div style="text-align:end"><div class="mut sm">Продавці</div><b class="r" id="pa">—</b><div class="mut sm" id="qa"></div></div></div>
-<div class="split"><i id="sp" style="width:50%"></i></div>
-<div id="vens"></div>
-<div class="lad"><div class="lr mut"><span style="text-align:end">біди</span><span class="p">ціна</span><span>аски</span></div><div id="lad"></div></div>
-<h2 style="margin-top:14px">Найбільша заявка ±1%</h2><div id="bigo"></div>
-</section></details>
-<details class="mo" id="mohc"><summary><b>З чого складається число</b><span>складові індексу та його історія</span></summary><section class="card"><h2>З чого складений індекс <span style="float:inline-end">бали: внесок −w/2…+w/2</span></h2>
-<div id="comp"></div>
-<div id="tot"><span class="mut sm" id="totf">50 + сума внесків</span><span>Індекс <b id="idx2">—</b></span></div>
-<div id="warn"></div>
-<div id="liqbox" class="sm mut" style="margin-top:10px"></div>
-</section><section class="card" style="margin-top:12px"><div id="sum">Чекаю дані…</div>
-<div class="tabs"><button id="hm1" class="on">Індекс</button><button id="hm2">Ціна</button><span id="hr" class="mut sm" style="margin-inline-start:auto"></span></div>
-<canvas id="hc"></canvas>
-</section></details>
-<details class="mo"><summary><b>Режим ринку BTC</b><span>боковик чи тренд</span></summary><section class="card" id="regc"><div id="reg" class="sm mut">Режим ринку BTC: завантаження…</div></section></details>
-<details class="mo"><summary><b>Усі монети разом</b><span>таблиця по списку</span></summary><section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
+<section class="card" id="rad"><h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">Радар по твоєму списку <span class="mut" style="font-weight:400">спрощений індекс: стакан Bybit Perp + дельта спот Binance 1 год + фандинг Bybit (діапазон 19–81)</span><button id="rbtn">Сканувати зараз</button><span id="rs" class="mut sm"></span></h2>
 <div class="scroll"><table class="rt"><thead><tr><th>Монета</th><th>Індекс</th><th>Стакан, біди</th><th>Дельта спот 1 год</th><th>Фандинг</th><th>Ліквідації 1 год (Л / Ш)</th></tr></thead><tbody id="rtb"><tr><td colspan="6" class="mut">Скан запуститься автоматично за кілька секунд.</td></tr></tbody></table></div>
-</section></details>
-<details class="mo"><summary><b>Формула</b><span>як рахуємо</span></summary><p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p></details>
-</div></div>
+</section>
+
+<p class="mut sm" style="margin-top:14px">Формула: I = 50 + Σ ½·wᵢ·sᵢ, sᵢ ∈ [−1; +1], Σw = 100. Ваги: стакан 30 · дельта спот 12,5 · дельта перп 12,5 · фандинг 20 · OI 15 · ліквідації 10. Складова без даних дає 0 балів, ваги не перерозподіляються. Дані публічні (Binance, OKX, Bybit, Coinbase), оновлення кожні 15 с. Ліквідації Binance і Bybit та дельта перпа збираються з моменту відкриття сторінки (повна година — через годину; вага дельти перпа набирається за перші 30 хв). OI і зміна ціни за 24 год — з Bybit, бо Binance не віддає їх сторінці. Це знімок тиску «зараз», не сигнал на вхід і не бектест: історію стакану біржі не віддають.</p>
 </main>
 <main id="v-chart" hidden>
 <style>
@@ -235,7 +208,7 @@ header h1{font-size:20px;margin:0}
 <div class="sm" id="ftx" style="margin-top:6px"></div>
 <div class="sm" id="itx" style="margin-top:6px"></div>
 <div class="sm" id="dbg" style="margin-top:4px;color:var(--a)"></div>
-<details class="hp"><summary>Що означають лінії</summary><div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год. Стрілки «А $…» — айсберги на Binance Perp (сервер, 48 год): зелена під свічкою — продавці били в бід, а він поповнювався й устояв; червона над свічкою — те саме з асками. Це ознака поглинання, не сигнал входу; у картки «Аналізу» не входить, доки не буде бектесту.</div></details>
+<div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год. Стрілки «А $…» — айсберги на Binance Perp (сервер, 48 год): зелена під свічкою — продавці били в бід, а він поповнювався й устояв; червона над свічкою — те саме з асками. Це ознака поглинання, не сигнал входу; у картки «Аналізу» не входить, доки не буде бектесту.</div>
 </section>
 </main>
 <main id="v-etf" hidden>
@@ -250,13 +223,13 @@ header h1{font-size:20px;margin:0}
 #ech{height:300px}
 .et{width:100%;border-collapse:collapse;font-size:13px}.et th{text-align:start;color:var(--mut);font-weight:600;font-size:12px;padding:6px}.et td{padding:7px 6px;border-top:1px solid var(--ln)}
 </style>
-<h2 style="font-size:20px;color:var(--ink);margin:4px 0 10px">Гроші у фондах ETF <span id="es" class="mut sm" style="font-weight:400"></span></h2>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 10px">Потоки спотових крипто-ETF (США) <span id="es" class="mut sm" style="font-weight:400"></span></h2>
 <div id="ea"></div>
-<div id="etop" class="ans"></div><details class="mo"><summary><b>Усі числа</b><span>за 5 і 20 днів, з запуску</span></summary><div class="kp" id="ek" style="margin-top:10px"></div></details>
-<section class="card"><h2>По днях: зелене — зайшли, червоне — вийшли</h2><div id="ech"></div></section>
+<div class="kp" id="ek"></div>
+<section class="card"><h2>Чистий потік по днях, $ — зелений приплив, червоний відтік</h2><div id="ech"></div></section>
 <section class="card" style="margin-top:12px"><h2 id="eth">Фонди</h2><div class="scroll"><table class="et"><thead><tr><th>Тікер</th><th>Емітент</th><th>Потік за день</th><th>Активи (AUM)</th><th>Комісія</th></tr></thead><tbody id="etb"></tbody></table></div></section>
-
-<details class="hp"><summary>Звідки дані</summary><p class="mut sm" style="margin-top:12px">Джерело: DefiLlama (etfs.llama.fi). Потоки рахуються за торговий день біржі США і з'являються після закриття торгів, тому найсвіжіший день — вчорашній або попередній робочий. Оновлення раз на 10 хв.</p></details></main>
+<p class="mut sm" style="margin-top:12px">Джерело: DefiLlama (etfs.llama.fi). Потоки рахуються за торговий день біржі США і з'являються після закриття торгів, тому найсвіжіший день — вчорашній або попередній робочий. Оновлення раз на 10 хв.</p>
+</main>
 <main id="v-traders" hidden>
 <style>
 #tp{display:flex;gap:4px;margin:0 0 12px}#tp button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#tp button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
@@ -273,16 +246,16 @@ header h1{font-size:20px;margin:0}
 #tvs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}#tvs>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center}#tvs .ar{font-size:44px;line-height:1;font-weight:700}#tvs b{display:block;font-size:20px}#tvs .vd{grid-column:1/-1;background:none;border:0;padding:0 2px;display:block}
 .mv{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--ln);font-size:13px;flex-wrap:wrap}.mv:first-child{border-top:0}
 </style>
-<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Топ-30 трейдерів <span id="trs" class="mut sm" style="font-weight:400"></span></h2>
-
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Топ-30 трейдерів Hyperliquid <span id="trs" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Hyperliquid — єдина велика ф'ючерсна біржа, де позиції кожного гаманця публічні. Рейтинг — за прибутком за вибраний період; відсіяні маркет-мейкери (оборот за місяць понад 300 депозитів), рахунки менше $50K і ті, хто за весь час у мінусі.</p>
 <div id="tp"><button data-p="day">День</button><button data-p="week">Тиждень</button><button data-p="month">Місяць</button><button data-p="allTime">Весь час</button></div>
 <div class="ts" id="tsum"></div>
 <div id="tvs"></div>
 
-<section class="card" style="margin-top:12px"><h2>По монетах <span class="mut sm" style="font-weight:400">натисни, щоб побачити, хто саме</span></h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг Л / Ш</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
-<section class="card" style="margin-top:12px"><h2 id="tlh">Самі трейдери — натисни, щоб побачити позиції</h2><div class="scroll"><table class="tl tt"><thead><tr><th>#</th><th>Гаманець</th><th>Позиція</th><th>Прибуток</th><th class="hm">ROI</th><th class="hm">Рахунок</th></tr></thead><tbody id="ttb"><tr><td colspan="6" class="mut">Завантаження рейтингу (~5 с)…</td></tr></tbody></table></div></section>
-
-<details class="hp"><summary>Що це?</summary><p class="mut sm" style="margin:0 0 10px">Hyperliquid — єдина велика ф'ючерсна біржа, де позиції кожного гаманця публічні. Рейтинг — за прибутком за вибраний період; відсіяні маркет-мейкери (оборот за місяць понад 300 депозитів), рахунки менше $50K і ті, хто за весь час у мінусі.</p></details><details class="hp"><summary>Звідки дані</summary><p class="mut sm" style="margin-top:12px">Джерело: публічне API Hyperliquid (рейтинг stats-data.hyperliquid.xyz, позиції api.hyperliquid.xyz). Рейтинг оновлюється раз на 30 хв, позиції — раз на 2 хв. Інсайдера за даними відрізнити неможливо: тут видно лише, що прибуткові гаманці роблять зараз. Ці трейдери торгують на Hyperliquid, не на MEXC/Binance.</p></details></main>
+<section class="card" style="margin-top:12px"><h2>Хто де стоїть, по монетах — натисни на монету, щоб відфільтрувати трейдерів</h2><div class="scroll"><table class="tl"><thead><tr><th>Монета</th><th>Лонг</th><th>Шорт</th><th>Обсяг Л / Ш</th><th>Перекіс</th></tr></thead><tbody id="tcb"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><h2 id="tlh">Трейдери — натисни, щоб побачити позиції</h2><div class="scroll"><table class="tl tt"><thead><tr><th>#</th><th>Гаманець</th><th>Позиція</th><th>Прибуток</th><th class="hm">ROI</th><th class="hm">Рахунок</th></tr></thead><tbody id="ttb"><tr><td colspan="6" class="mut">Завантаження рейтингу (~5 с)…</td></tr></tbody></table></div></section>
+<p class="mut sm" style="margin-top:12px">Джерело: публічне API Hyperliquid (рейтинг stats-data.hyperliquid.xyz, позиції api.hyperliquid.xyz). Рейтинг оновлюється раз на 30 хв, позиції — раз на 2 хв. Інсайдера за даними відрізнити неможливо: тут видно лише, що прибуткові гаманці роблять зараз. Ці трейдери торгують на Hyperliquid, не на MEXC/Binance.</p>
+</main>
 <main id="v-moves" hidden>
 <style>
 #mvf{display:flex;gap:4px;margin:0 0 8px;flex-wrap:wrap}
@@ -290,20 +263,20 @@ header h1{font-size:20px;margin:0}
 #mvsum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}#mvsum:empty{display:none}#mvsum>div{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:12px}#mvsum b{font-size:15px}#mvf button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#mvf button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
 .mv .tg{font-size:11px;padding:1px 6px;border-radius:5px;background:#2a3442;color:var(--mut)}
 </style>
-<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Що роблять кити <span id="mst" class="mut sm" style="font-weight:400"></span></h2>
-
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Ходи великих гравців <span id="mst" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Усе з Hyperliquid — там позиції й угоди кожного гаманця публічні. «Кити» — 30 найбільших рахунків (від $1M, без маркет-мейкерів): серед них фонди й великі трейдери, але чий саме гаманець, біржа не каже — видно лише адресу або нік, який власник поставив сам.</p>
 <div id="mvf"><button data-f="all">Усі ходи</button><button data-f="open">Лише відкриття й розвороти</button></div>
 <div id="mvc"><label class="sm mut">Монета <select id="mvcs"><option value="">усі</option></select></label><span id="mvh"><button data-h="1">1 год</button><button data-h="4">4 год</button><button data-h="12">12 год</button><button data-h="24">24 год</button></span></div>
 <div id="mvsum"></div>
-<section class="card"><h2>Великі угоди наживо, від $250K <span id="lts" class="mut" style="font-weight:400"></span></h2><div id="ltl" class="sm mut">Підключення…</div></section>
+<section class="card"><h2>Великі угоди наживо (BTC, ETH, SOL, HYPE, від $250K за один ринковий ордер) <span id="lts" class="mut" style="font-weight:400"></span></h2><div id="ltl" class="sm mut">Підключення…</div></section>
 <section class="card" style="margin-top:12px"><h2>Кити: найбільші рахунки <span id="mws" class="mut" style="font-weight:400"></span></h2><div id="mwl" class="sm mut">Завантажую історію угод…</div></section>
 <section class="card" style="margin-top:12px"><h2>Топ-30 за прибутком <span id="mvs" class="mut" style="font-weight:400"></span></h2><div id="mvl" class="sm mut">Завантажую історію угод…</div></section>
-
-<details class="hp"><summary>Що це?</summary><p class="mut sm" style="margin:0 0 10px">Усе з Hyperliquid — там позиції й угоди кожного гаманця публічні. «Кити» — 30 найбільших рахунків (від $1M, без маркет-мейкерів): серед них фонди й великі трейдери, але чий саме гаманець, біржа не каже — видно лише адресу або нік, який власник поставив сам.</p></details><details class="hp"><summary>Як рахуємо</summary><p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Великі гравці дроблять вхід на десятки дрібних ордерів, тому серія угод в одну сторону по одній монеті з перервами не більше 30 хв = один хід (сума, середня ціна, кількість угод), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p></details></main>
+<p class="mut sm" style="margin-top:12px">Ходи китів і топ-30 беруться з історії угод біржі за останні 24 год, тож видно й те, що сталося, поки сторінка була закрита. Великі гравці дроблять вхід на десятки дрібних ордерів, тому серія угод в одну сторону по одній монеті з перервами не більше 30 хв = один хід (сума, середня ціна, кількість угод), лише від $50K. Гаманці перевіряються по одному раз на 3 с, повне коло ~3 хв, далі раз на 5 хв.</p>
+</main>
 <main id="v-radar" hidden>
 <style>
 #rdf{display:flex;gap:4px;margin:0 0 10px;flex-wrap:wrap}#rdf button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#rdf button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
-#rdl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px;align-items:start}
+#rdl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
 .rc{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px;min-width:0}.rc.aL{border-color:#2e7d57}.rc.aS{border-color:#8a3b37}
 .rc .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rc .h b{font-size:18px}.rc .bd{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px}.bdL{background:#1f5c41}.bdS{background:#6b2a2a}.bdc{background:#2a3442;color:var(--ink)}.bdt{background:#4a3a1a;color:#f2c879}
 .rc .big{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px;flex-wrap:wrap}.rc .big b{font-size:30px;line-height:1}.rc .big span{color:var(--mut);font-size:12px}
@@ -313,20 +286,20 @@ header h1{font-size:20px;margin:0}
 .rc .ln{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.5}.rc .ln b{color:var(--ink);font-weight:600}.gp{color:var(--g)}.rp{color:var(--r)}
 .rj{width:100%;border-collapse:collapse;font-size:12px}.rj th{text-align:start;color:var(--mut);font-weight:600;padding:5px;white-space:nowrap}.rj td{padding:6px 5px;border-top:1px solid var(--ln);white-space:nowrap}
 </style>
-<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Хто тисне по монетах <span id="rdst" class="mut sm" style="font-weight:400"></span></h2>
-
-<div id="rdtop" class="ans"></div><div id="rdf"><button data-f="all">Усі</button><button data-f="an">Перекіс</button><button data-f="L">Купують</button><button data-f="S">Продають</button></div>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Радар стакану <span id="rdst" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Картка на кожну монету: частка заявок на покупку (бідів) у смузі ±1 % від ціни — сума по біржах і окремо по кожній, скільки бірж згодні, CVD за 1 год спот проти перпа, найближчі полиці. Аномалія — біди ≥ 65 % (лонг) або ≤ 35 % (шорт). Це картина стакану, не сигнал: за 4 дні після «підтверджених» аномалій ціна йшла в бік перекосу лише в 42 % випадків.</p>
+<div id="rdf"><button data-f="all">Усі</button><button data-f="an">Аномалії</button><button data-f="L">Лонг-перекіс</button><button data-f="S">Шорт-перекіс</button></div>
 <div id="rdl" class="sm mut">Завантаження…</div>
 <p class="sm mut" style="margin-top:12px">Журнали (магніт, копія P3) — на вкладці <b>Журнали</b>.</p>
 <details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Правила (записані 17.12 до перевірки)</summary><p>Лонг — біди в ±1 % ≥ 65 %, шорт — ≤ 35 % (сума $ по біржах, чий стакан покриває смугу з обох боків). «Підтверджена» — CVD за 1 год і на споті (Binance, OKX, Coinbase), і на перпі (Binance, OKX, Bybit) у той самий бік, і згодні щонайменше 2/3 бірж. «Тонкий стакан» — у ±1 % разом менше 300 тис. $, окрема група. Стакан знімається раз на ~5 хв.</p></details>
-<details class="hp"><summary>Що це?</summary><p class="mut sm" style="margin:0 0 10px">Картка на кожну монету: частка заявок на покупку (бідів) у смузі ±1 % від ціни — сума по біржах і окремо по кожній, скільки бірж згодні, CVD за 1 год спот проти перпа, найближчі полиці. Аномалія — біди ≥ 65 % (лонг) або ≤ 35 % (шорт). Це картина стакану, не сигнал: за 4 дні після «підтверджених» аномалій ціна йшла в бік перекосу лише в 42 % випадків.</p></details></main>
+</main>
 <main id="v-jr" hidden>
 <style>.rj tr.why td{white-space:normal;color:var(--mut);font-size:11.5px;line-height:1.45;border-top:0;padding-top:0}.rj .gp{color:var(--g)}.rj .rp{color:var(--r)}</style>
-<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Старі журнали <span id="jrst" class="mut sm" style="font-weight:400"></span></h2>
-
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Журнали сетапів <span id="jrst" class="mut sm" style="font-weight:400"></span></h2>
+<p class="mut sm" style="margin:0 0 10px">Усі тіньові журнали в одному місці. Під кожним записом — <b>чому</b> програма його записала. Оновлення раз на хвилину. Висновки — не раніше ніж ≥ 30 закритих у групі.</p>
 <section class="card"><h2>Магніт — до ближчої ліквідності</h2><div id="jrm" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Копія Liga P3 · AI-PIT — перевірка їхньої «лонг-аномалії»</h2><div id="rdp3" class="sm mut">Завантаження…</div></section>
-<details class="hp"><summary>Що це?</summary><p class="mut sm" style="margin:0 0 10px">Усі тіньові журнали в одному місці. Натисни на рядок, щоб побачити, <b>чому</b> програма його записала. Оновлення раз на хвилину. Висновки — не раніше ніж ≥ 30 закритих у групі.</p></details></main>
+</main>
 <main id="v-news" hidden>
 <style>
 #v-news .nt{font-size:22px;font-weight:700;margin:2px 0}#v-news .nd{color:var(--mut);font-size:13px;margin-bottom:10px}
@@ -339,10 +312,10 @@ header h1{font-size:20px;margin:0}
 #v-news .chs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin}#v-news .chs button{flex:none;border:1px solid var(--ln);border-radius:8px;padding:7px 10px;font-size:12px;color:var(--mut);min-height:36px}#v-news .chs button.on{border-color:var(--v);color:var(--v)}
 #v-news .ni{border-top:1px solid var(--ln);padding:12px 0}#v-news .ni:first-child{border-top:0}#v-news .ni .hh{font-size:15px;line-height:1.35;margin:5px 0;color:var(--ink)}#v-news .ni .og{font-size:12px;color:var(--mut);line-height:1.35}#v-news .ni .og a{color:var(--mut)}
 #v-news .ni .tg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}#v-news .cn{font-family:var(--mono);font-weight:700}#v-news .ef{font-size:13px;margin-top:6px;line-height:1.5}
-@media(max-width:480px){#v-news .as{grid-template-columns:1fr}#v-news table.mt{table-layout:fixed}#v-news .mt th{font-size:9px!important;letter-spacing:0!important;padding:6px 2px}#v-news .mt th:first-child{width:30%}#v-news .mt th:last-child{width:24%}#v-news .mt td{font-size:12.5px;padding:9px 2px}#v-news .mt td:first-child{font-size:12.5px}#v-news .mt td:last-child{white-space:normal}#v-news .oc{font-size:10px}#v-news .mt .oc{letter-spacing:-.04em;white-space:nowrap}#v-news .mt .oc::before{width:7px;height:7px;margin-inline-end:3px}}
+@media(max-width:480px){#v-news .as{grid-template-columns:1fr}#v-news table.mt{table-layout:fixed}#v-news .mt th{font-size:9px!important;letter-spacing:0!important;padding:6px 2px}#v-news .mt th:first-child{width:30%}#v-news .mt th:last-child{width:24%}#v-news .mt td{font-size:12.5px;padding:9px 2px}#v-news .mt td:first-child{font-size:12.5px}#v-news .mt td:last-child{white-space:normal}#v-news .oc{font-size:10px}#v-news .mt .oc{letter-spacing:-.04em;white-space:nowrap}#v-news .mt .oc::before{width:7px;height:7px;margin-inline-end:3px}#nav button{font-size:9px!important;letter-spacing:0!important}}
 </style>
+<section class="card" style="margin-bottom:12px"><h2>Макро США</h2><div class="chs" id="nwp"></div><div id="nwc" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Попереду</h2><div id="nwn" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Останні звіти США</h2><div class="chs" id="nwp"></div><div id="nwc" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Новини монет і ринку <span id="nwt" class="mut sm" style="font-weight:400"></span></h2><div class="chs" id="nwf"></div><div id="nwl" class="sm mut">Завантаження…</div></section>
 </main>
 <main id="v-an" hidden>
@@ -353,34 +326,39 @@ header h1{font-size:20px;margin:0}
 .su ul{margin:4px 0 0;padding-inline-start:18px;color:var(--mut);font-size:12px}
 .stg{font-size:11px;padding:2px 7px;border-radius:6px;background:#2a3442;color:var(--mut)}
 </style>
-<div id="antop" class="ans"><b>Три системи проходять перевірку</b><span>Поки не набереться досить угод, гроші не ставимо.</span></div>
-<section class="card" style="margin-bottom:12px"><h2>Затиснуті шорти<span class="dir L" style="margin-inline-start:8px">лонг</span> <span id="asqt" class="mut sm" style="font-weight:400"></span></h2><div id="asq" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Натовп у пастці<span class="dir S" style="margin-inline-start:8px">шорт</span> <span id="acrt" class="mut sm" style="font-weight:400"></span></h2><div id="acr" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Тихий злам<span class="dir S" style="margin-inline-start:8px">шорт</span> <span id="aqbt" class="mut sm" style="font-weight:400"></span></h2><div id="aqb" class="sm mut">Завантаження…</div></section>
-<details class="mo"><summary><b>Інші перевірки</b><span>слабші ідеї, які ще дописуємо</span></summary><section class="card" style="margin-bottom:12px"><h2>Вечір США — спостереження <span id="aevt" class="mut sm" style="font-weight:400"></span></h2><div id="aev" class="sm mut">Завантаження…</div></section>
+<h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Аналіз — що зараз перевіряється</h2>
+<p class="mut sm" style="margin:0 0 10px">Лише те, що ще має шанс. Старий сканер сетапів, «відкат у тренді», самонавчання, «великі розвороти» та інші збиткові моделі прибрано 22.12.</p>
+<section class="card" style="margin-bottom:12px"><h2>Сервер і сповіщення</h2><div id="srv" class="sm mut">Перевіряю сервер…</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="pon" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Увімкнути сповіщення</button><button id="ptest" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Тест</button></div>
+<div id="pst" class="sm mut" style="margin-top:6px"></div>
+<div id="kst" class="sm mut" style="margin-top:10px"></div>
+<p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), пише угоди, ліквідації та OI. Сповіщення «ТЕСТ» зараз ідуть лише про «Магніт + стіна» і «ДИВ золота» — це спостереження, не вхід.</p></section>
+<section class="card" style="margin-bottom:12px"><h2>Затиснуті шорти — лонг, спостереження <span id="asqt" class="mut sm" style="font-weight:400"></span></h2><div id="asq" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-bottom:12px"><h2>Натовп у пастці — шорт, спостереження <span id="acrt" class="mut sm" style="font-weight:400"></span></h2><div id="acr" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-bottom:12px"><h2>Тихий злам — шорт, спостереження <span id="aqbt" class="mut sm" style="font-weight:400"></span></h2><div id="aqb" class="sm mut">Завантаження…</div></section>
+<section class="card" style="margin-bottom:12px"><h2>Вечір США — спостереження <span id="aevt" class="mut sm" style="font-weight:400"></span></h2><div id="aev" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Викид позицій — спостереження <span id="aflt" class="mut sm" style="font-weight:400"></span></h2><div id="afl" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Магніт + стіна за спиною — спостереження <span id="amwt" class="mut sm" style="font-weight:400"></span></h2><div id="amw" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Проти дрібних — тіньовий журнал <span id="asmt" class="mut sm" style="font-weight:400"></span></h2><div id="asm" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Магніт за трендом BTC 1h — спостереження <span id="amgt" class="mut sm" style="font-weight:400"></span></h2><div id="amg" class="sm mut">Завантаження…</div></section></details>
-<details class="mo"><summary><b>Сповіщення і сервер</b><span>увімкнути, ключ, версія</span></summary><section class="card" style="margin-bottom:12px"><h2>Сервер і сповіщення</h2><div id="srv" class="sm mut">Перевіряю сервер…</div>
-<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="pon" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Увімкнути сповіщення</button><button id="ptest" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Тест</button></div>
-<div id="ver" class="sm mut" style="margin-top:6px"></div><div id="pst" class="sm mut" style="margin-top:6px"></div>
-<div id="kst" class="sm mut" style="margin-top:10px"></div>
-<p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово. Сповіщення з позначкою «ТЕСТ» — це спостереження, не вхід.</p></section></details>
+<section class="card" style="margin-bottom:12px"><h2>Магніт за трендом BTC 1h — спостереження <span id="amgt" class="mut sm" style="font-weight:400"></span></h2><div id="amg" class="sm mut">Завантаження…</div></section>
 </main>
 </div></div>
 <style>
-#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+#nav{position:relative;flex:none;z-index:20;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));background:#0f141b;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 #nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;min-height:58px;color:var(--mut);font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #nav button.on{color:var(--ink)}#nav button.on svg{stroke:var(--v)}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <nav id="nav">
-<button data-v="now"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>Зараз</button>
-<button data-v="home"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/></svg>Монета</button>
-<button data-v="radar"><svg viewBox="0 0 24 24"><path d="M4 18h16"/><path d="M6 18V9M10 18V5M14 18v-8M18 18V7"/></svg>Ринок</button>
+<button data-v="home"><svg viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4-5"/></svg>Головна</button>
+<button data-v="chart"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 8h-2v6h2M12 6v12M12 9h-2v5h2M18 3v15M18 6h-2v7h2"/></svg>Графік</button>
+<button data-v="etf"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9M12 16V5M17 16v-4"/></svg>ETF</button>
+<button data-v="traders"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6"/></svg>Трейдери</button>
+<button data-v="moves"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Ходи</button>
 <button data-v="news"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/></svg>Новини</button>
-<button data-v="an"><svg viewBox="0 0 24 24"><path d="M6 3h10l3 3v15H6z"/><path d="M9 13l2 2 4-4"/></svg>Перевірка</button>
+<button data-v="radar"><svg viewBox="0 0 24 24"><path d="M4 18h16"/><path d="M6 18V9M10 18V5M14 18v-8M18 18V7"/></svg>Радар</button>
+<button data-v="jr"><svg viewBox="0 0 24 24"><path d="M6 3h10l3 3v15H6z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg>Журнали</button>
+<button data-v="an"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Аналіз</button>
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -463,7 +441,7 @@ async function okLiq(c){const m=await okCt(c);const j=await J(`https://www.okx.c
 /* шкала */
 const P=v=>{const t=Math.PI*(1-v/100);return[100+80*Math.cos(t),100-80*Math.sin(t)]};
 $('arcs').innerHTML=[[0,20,'#a33b36'],[20,40,'#b0612f'],[40,60,'#8f9bb3'],[60,80,'#2c8a5a'],[80,100,'#1f6e47']].map(([a,b,c])=>{const[x1,y1]=P(a+.8),[x2,y2]=P(b-.8);return`<path d="M${x1} ${y1}A80 80 0 0 1 ${x2} ${y2}" stroke="${c}" stroke-width="16" fill="none"/>`}).join('')+[0,20,40,60,80,100].map(v=>{const t=Math.PI*(1-v/100);return`<text x="${100+60*Math.cos(t)}" y="${103-60*Math.sin(t)}" fill="#8592a3" font-size="8" text-anchor="middle">${v}</text>`}).join('');
-const zoneLab=v=>v<20?'Панічно продають':v<40?'Продають':v<=60?'Рівновага':v<80?'Купують':'Сильно купують';
+const zoneLab=v=>v<20?'Панічно продають':v<40?'Продають':v<=60?'Паритет':v<80?'Купують':'Сильно купують';
 const nice=x=>{const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e};
 
 $('chips').innerHTML=COINS.map(c=>`<button data-c="${c}">${c}</button>`).join('');
@@ -551,7 +529,7 @@ function render(d){
  for(const w of BND){let B=0,A=0,n=0;for(const b of ok){if(b.cov<w-1e-9)continue;n++;const lo=b.mid*(1-w),hi=b.mid*(1+w);for(const[p,q]of b.raw.b){if(p<lo)break;B+=p*q}for(const[p,q]of b.raw.a){if(p>hi)break;A+=p*q}}bal.bands.push({w,B,A,n})}
  for(const b of ok)bal.vens.push({k:b.k,B:b.B*b.mid,A:b.A*b.mid,cov:b.cov,full:b.full});
  st.bal=bal;drawBal();
- st.pm={c,price:d.price,shAvg:d.shAvg,idx,sh,dS:d.dS,dP:d.dP,t:Date.now()};try{cnow()}catch(e){}try{renderPic()}catch(e){$('picb').textContent='Картина: '+e.message}
+ st.pm={c,price:d.price,shAvg:d.shAvg,idx,dS:d.dS,dP:d.dP,t:Date.now()};try{renderPic()}catch(e){$('picb').textContent='Картина: '+e.message}
  $('bigo').innerHTML='<div class="mut"><span></span><span>бід</span><span>аск</span></div>'+ok.map(b=>`<div><span>${b.k}</span><span class="g">${fq(b.mb[0])} × ${fq(b.mb[1])}</span><span class="r">${fq(b.ma[0])} × ${fq(b.ma[1])}</span></div>`).join('');
 }
 
@@ -860,11 +838,9 @@ function drAttach(){if(DR.prim||!CS||!CS.attachPrimitive)return;
 $('v-an').addEventListener('click',e=>{const m=e.target.closest('button.mgc');if(m)mgToChart(m.dataset.id)});
 
 /* вкладки */
-const VIEWS=['now','home','chart','etf','traders','moves','news','radar','jr','an'];
-const GRP=[{t:'Зараз',v:['now'],n:['']},{t:'Монета',v:['home','chart'],n:['Огляд','Графік']},{t:'Ринок',v:['radar','moves','traders','etf'],n:['Стакани','Кити','Топ-30','Фонди']},{t:'Новини',v:['news'],n:['']},{t:'Перевірка',v:['an','jr'],n:['Системи','Старі журнали']}],LASTV={};
-function show(v){if(!VIEWS.includes(v))v='now';const gr=GRP.find(g=>g.v.includes(v));LASTV[gr.v[0]]=v;$('ttl').textContent=gr.t;$('sub').hidden=gr.v.length<2;$('sub').innerHTML=gr.v.map((x,i)=>`<button data-v="${x}" class="${x===v?'on':''}">${gr.n[i]}</button>`).join('');$('upd').hidden=v!=='home'&&v!=='chart';if(v==='now')nowOpen();for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===gr.v[0]);const nx=v==='now'||v==='etf'||v==='traders'||v==='moves'||v==='an'||v==='radar'||v==='jr'||v==='news';if(v==='news')nwOpen();if(v==='jr')jrOpen();else jrStop();if(v==='an')anOpen();if(v==='radar')rdOpen();else rdStop();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
-const goV=v=>{if((location.hash.slice(1)||'now')===v)show(v);else location.hash=v};
-$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const g=b.dataset.v;goV(LASTV[g]&&!b.classList.contains('on')?LASTV[g]:g)}});$('sub').addEventListener('click',e=>{const b=e.target.closest('button');if(b)goV(b.dataset.v)});
+const VIEWS=['home','chart','etf','traders','moves','news','radar','jr','an'];
+function show(v){if(!VIEWS.includes(v))v='home';for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===v);const nx=v==='etf'||v==='traders'||v==='moves'||v==='an'||v==='radar'||v==='jr'||v==='news';if(v==='news')nwOpen();if(v==='jr')jrOpen();else jrStop();if(v==='an')anOpen();if(v==='radar')rdOpen();else rdStop();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;if(location.hash.slice(1)===v||(v==='home'&&!location.hash))show(v);else location.hash=v==='home'?'':v});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
 /* ETF */
 const ETFA=[['bitcoin','BTC'],['ethereum','ETH'],['solana','SOL'],['hyperliquid','HYPE']];
@@ -880,7 +856,6 @@ function renderEtf(){if(!EF)return;
  const sum=n=>f.slice(-n).reduce((a,x)=>a+x.v,0),all=f.reduce((a,x)=>a+x.v,0),l=f[f.length-1];
  let streak=0;const sg=Math.sign(l.v);for(let i=f.length-1;i>=0&&sg&&Math.sign(f[i].v)===sg;i--)streak++;
  const fund=(ES||[]).filter(x=>x.asset===st.ea).sort((x,y)=>(y.aum||0)-(x.aum||0)),aum=fund.reduce((a,x)=>a+(x.aum||0),0);
- {const a=Math.abs,v5=sum(5);$('etop').innerHTML=`<b class="${v5>0?'g':'r'}">${v5>0?'Гроші заходять у фонди':'Гроші виходять із фондів'} ${t}</b><span>За 5 торгових днів ${v5>0?'зайшло':'вийшло'} ${fm(a(v5)).replace('+','')}. Останній день, ${l.d.split('-').reverse().slice(0,2).join('.')}: ${l.v>0?'зайшло':'вийшло'} ${fm(a(l.v)).replace('+','')}.</span>`}
  const K=[['Останній день · '+l.d.split('-').reverse().join('.'),l.v],['5 торгових днів',sum(5)],['20 торгових днів',sum(20)],['З запуску',all]];
  $('ek').innerHTML=K.map(([n,v])=>`<div><span class="mut sm">${n}</span><b style="color:${col(v)}">${fm(v)}</b></div>`).join('')+`<div><span class="mut sm">Серія</span><b>${streak?streak+' '+(sg>0?'дн. припливу':'дн. відтоку'):'—'}</b></div><div><span class="mut sm">Активи всіх фондів ${t}</span><b>${aum?fa(aum):'—'}</b></div>`;
  if(EHS){EHS.setData(f.slice(-180).map(x=>({time:x.d,value:x.v,color:x.v>=0?'rgba(46,194,126,.85)':'rgba(229,83,75,.85)'})));ECH.timeScale().fitContent()}
@@ -936,7 +911,7 @@ function trRender(){
  let Ln=0,Sn=0,Fn=0,LV=0,SV=0;const byC={};
  const net=top.map(t=>{const ps=TR.pos[t.a];if(!ps)return null;let l=0,s=0;for(const x of ps){if(x.sz>0)l+=x.v;else s+=x.v;const o=byC[x.c]||(byC[x.c]={c:x.c,ln:0,sn:0,lv:0,sv:0});if(x.sz>0){o.ln++;o.lv+=x.v}else{o.sn++;o.sv+=x.v}}LV+=l;SV+=s;if(!ps.length)Fn++;else if(l>=s)Ln++;else Sn++;return l-s});
  const tot=LV+SV;
- {const p=tot?LV/tot*100:50;$('tsum').innerHTML=`<div class="ans" style="grid-column:1/-1"><b class="${p>=55?'g':p<=45?'r':''}">${p>=55?'Топ-30 ставлять на ріст':p<=45?'Топ-30 ставлять на падіння':'Топ-30 розділились порівну'}</b><div class="rbar"><i style="width:${p.toFixed(0)}%"></i></div><span>Лонги ${fu(LV)} (${p.toFixed(0)} %) проти шортів ${fu(SV)}. Трейдерів у лонгу ${Ln}, у шорті ${Sn}, без позицій ${Fn}.</span></div>`}
+ $('tsum').innerHTML=`<div><span class="mut sm">Чистий лонг</span><b class="g">${Ln}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Чистий шорт</span><b class="r">${Sn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Без позицій</span><b>${Fn}</b><span class="mut sm">трейдерів</span></div><div><span class="mut sm">Обсяг лонгів / шортів</span><b><span class="g">${fu(LV)}</span> / <span class="r">${fu(SV)}</span></b><span class="mut sm">${tot?`лонги ${(LV/tot*100).toFixed(0)}% · шорти ${(SV/tot*100).toFixed(0)}%`:''}</span></div>`;
  $('tvs').innerHTML=trVs(byC);const cc=TR.coin||'BTC';if(!CR[cc]||Date.now()-CR[cc].t>300000)trCrowd(cc).then(()=>{if(!$('v-traders').hidden)$('tvs').innerHTML=trVs(byC)});
  const cs=Object.values(byC).sort((a,b)=>(b.lv+b.sv)-(a.lv+a.sv)).slice(0,25);
  $('tcb').innerHTML=cs.map(o=>{const t=o.lv+o.sv,sk=t?(o.lv-o.sv)/t:0;return`<tr data-k="${esc(o.c)}" class="${TR.coin===o.c?'sel':''}"><td><b>${esc(o.c)}</b></td><td class="g">${o.ln}</td><td class="r">${o.sn}</td><td class="vv"><span class="g">${fu(o.lv)}</span> / <span class="r">${fu(o.sv)}</span></td><td style="color:${col(sk)}">${sk>=0?'лонг ':'шорт '}${Math.round(Math.abs(sk)*100)}%</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Позиції ще завантажуються…</td></tr>';
@@ -1021,7 +996,7 @@ function mvCoins(){const cut=Date.now()-864e5,cnt={};for(const a in MX.d)for(con
  const ks=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x]);if(MVF.c&&!ks.includes(MVF.c))ks.unshift(MVF.c);const sel=$('mvcs');const cur=[...sel.options].map(o=>o.value).join('|'),nw=['',...ks].join('|');
  if(cur!==nw)sel.innerHTML='<option value="">усі</option>'+ks.map(c=>`<option value="${esc(c)}">${esc(c.replace(/^xyz:/,''))}${c.startsWith('xyz:')?' (TradFi)':''} · ${fu(cnt[c])}</option>`).join('');sel.value=MVF.c;
  for(const b of $('mvh').children)b.classList.toggle('on',+b.dataset.h===MVF.h)}
-function mvSum(){if(!MVF.c){const T={B:0,S:0};for(const m of MVS['китів']||[])T[m.sd==='B'?'B':'S']+=m.v;const n=T.B+T.S,p=n?T.B/n*100:50;$('mvsum').innerHTML=n?`<div class="ans" style="grid-column:1/-1"><b class="${p>=55?'g':p<=45?'r':''}">${p>=55?'Кити більше купують':p<=45?'Кити більше продають':'Кити купують і продають порівну'}</b><div class="rbar"><i style="width:${p.toFixed(0)}%"></i></div><span>За ${MVF.h} год купили на ${fu(T.B)}, продали на ${fu(T.S)}.</span></div>`:'';return}const box=(t,ms)=>{let B=0,S=0;for(const m of ms||[]){if(m.sd==='B')B+=m.v;else S+=m.v}const n=B-S;return`<div><span class="mut">${t} · ${MVF.c.replace(/^xyz:/,'')} · ${MVF.h} год</span><br>купили <b class="g">${fu(B)}</b> · продали <b class="r">${fu(S)}</b><br>чисто: <b style="color:${col(n)}">${n>=0?'+':'−'}${fu(Math.abs(n))}</b> ${!B&&!S?'':n>=0?'(у бік лонгу)':'(у бік шорту)'}</div>`};
+function mvSum(){if(!MVF.c){$('mvsum').innerHTML='';return}const box=(t,ms)=>{let B=0,S=0;for(const m of ms||[]){if(m.sd==='B')B+=m.v;else S+=m.v}const n=B-S;return`<div><span class="mut">${t} · ${MVF.c.replace(/^xyz:/,'')} · ${MVF.h} год</span><br>купили <b class="g">${fu(B)}</b> · продали <b class="r">${fu(S)}</b><br>чисто: <b style="color:${col(n)}">${n>=0?'+':'−'}${fu(Math.abs(n))}</b> ${!B&&!S?'':n>=0?'(у бік лонгу)':'(у бік шорту)'}</div>`};
  $('mvsum').innerHTML=box('Кити',MVS['китів'])+box('Топ-30',MVS['топ-30'])}
 function trMoves(){if(!TR.lb)return;mvList(trWh(),'mwl','mws','китів');mvList(trTop(),'mvl','mvs','топ-30');mvCoins();mvSum()}
 async function mvCycle(){
@@ -1047,7 +1022,6 @@ $('mvcs').addEventListener('change',e=>{MVF.c=e.target.value;lset('lpi_mvc',MVF.
 $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MVF.h=+b.dataset.h;lset('lpi_mvh',MVF.h);trMoves()});
 /* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
 const AN={t:0,tm:null};
-const prg=(a,n)=>{const k=a.n||0,pf=a.pf;return`<div class="pg1"><span>${k?`Закрито ${k} з ${n} угод`:`Угод ще не було, треба ${n}`}</span>${k?`<b class="${a.sumR>=0?'gp':'rp'}">${(a.usd>=0?'+':'−')+Math.abs(a.usd).toFixed(2).replace('.',',')} $</b>`:''}<div class="pb1"><i style="width:${Math.min(100,k/n*100)}%"></i></div>${k>=10&&pf!=null?`<span class="mut">PF ${String(pf).replace('.',',')} — ${pf>=1.3?'поки добре':pf>=1?'поки слабко':'поки в мінусі'}</span>`:''}${a.open?`<span class="mut">Відкрито зараз: ${a.open}</span>`:''}</div>`};
 function anLoad(){AN.t=Date.now();return Promise.all([srvStatus(),mgLoad(),mwLoad(),smLoad(),sqLoad(),crLoad(),qbLoad(),flLoad(),evLoad()])}
 /* Магніт за трендом BTC 1h (21.12): сетапи магніту, що пройшли фільтр «злам 1h з підтвердженням / флет — від границь». Лише спостереження, сам малюється на графіку. */
 const MGT={d:null,all:false};
@@ -1057,7 +1031,7 @@ async function smLoad(){try{const d=await J(SRV+'/small'),s=d.summary||{},n=x=>x
  const o=d.open,l=(d.closed||[]).slice(-6).reverse();
  $('asm').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — перевіряємо. Кожні 4 год: лонг 6 монет, які дрібні найбільше продавали, шорт 6, які найбільше купували. Рішення — після ${s.need||120} кошиків.</p><p style="margin:0 0 8px"><b>${s.n||0} з ${s.need||120}</b> · у плюсі ${s.win==null?'—':Math.round(s.win*100)+' %'} · PF ${n(s.pf)} · у середньому ${s.avgBp==null?'—':n((s.avgBp/100).toFixed(2))+' %'} · 945 → ${n(s.dep??945)} $</p>${o?`<p style="margin:0 0 8px">Відкрито ${hm(o.t)}: лонг ${nm(o.long)}; шорт ${nm(o.short)}</p>`:'<p class="mut">Відкритого кошика немає — чекаємо наступної межі 4 год.</p>'}${l.length?`<div class="scroll"><table class="rj"><thead><tr><th>Відкрито</th><th>Після комісії</th><th>Лонг</th><th>Шорт</th></tr></thead><tbody>${l.map(x=>`<tr><td>${hm(x.t)}</td><td>${n((x.net*100).toFixed(2))} %${x.late?' (запізно)':''}</td><td>${nm(x.long)}</td><td>${nm(x.short)}</td></tr>`).join('')}</tbody></table></div>`:''}`}catch(e){$('asm').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 /* Новини (23.12): макро США + новини монет, очікуваний і фактичний вплив. */
-const NW={d:null,t:0,p:null,f:'str',all:0,tm:null};
+const NW={d:null,t:0,p:null,f:'all',tm:null};
 function nwOpen(){if(Date.now()-NW.t>6e4)nwLoad();if(!NW.tm)NW.tm=setInterval(()=>{if(!$('v-news').hidden&&!document.hidden)nwLoad()},6e4)}
 async function nwLoad(){NW.t=Date.now();try{NW.d=await J(SRV+'/news');nwRender()}catch(e){if(!NW.d)for(const i of['nwc','nwn','nwl'])$(i).textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 const nwC=s=>s==null?'—':String(s).replace('.',',').replace('-','−').replace('K','\u00a0т.').replace('M','\u00a0м.'),nwP=x=>x==null?'—':(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(Math.abs(x)<10?2:1).replace('.',',')+' %',nwT=(t,o)=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',...(o||{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}),nwS=(x,z=.005)=>x==null?'':x>z?'cG':x<-z?'cR':'';
@@ -1067,13 +1041,13 @@ function nwPack(p){const D=NW.d,wait=p.rows.some(r=>!r.talk&&r.a==null),lead=p.G
  rows=p.rows.map(r=>{let o='<span class="mut">чекаємо</span>';if(r.talk)o='<span class="mut">подія</span>';else if(r.a!=null&&r.f==null)o='<span class="mut">—</span>';else if(r.v){const c=r.v.hot>0?'cR':r.v.hot<0?'cG':'c0';o=`<span class="oc ${c}">${r.v.s===0?'у прогнозі':r.v.s>0?'вище':'нижче'}</span>`}
   return`<tr><td>${esc(r.n).replace(/, ([мркв]+)\/([мркв]+)/,', $1\u2060/\u2060$2')}</td><td>${r.talk?'':nwC(r.a)}</td><td>${r.talk?'':nwC(r.f)}</td><td>${r.talk?'':nwC(r.p)}</td><td>${o}</td></tr>`}).join('');
  const M=p.mv||{},done=p.t<=D.now,box=(w,n,s)=>{const[v,cl,l,x]=nwVer(lead&&lead.h,w,lead&&lead.st),f=[['1 год',M.h1],['4 год',M.h4],['24 год',M.h24]].filter(z=>z[1]).map(z=>`<span style="white-space:nowrap">${z[0]} <b style="display:inline;font-size:12px" class="${nwS(z[1][w])}">${nwP(z[1][w])}</b></span>`).join(' · '),nw=M.now&&!M.h24?`зараз <b style="display:inline;font-size:12px" class="${nwS(M.now[w])}">${nwP(M.now[w])}</b>`:'';
-  return`<div class="${cl}"><b>${n}</b><span class="mut">${s}</span><div class="vd ${v}">${l}</div>${x?`<p class="us">Зазвичай за 4 год ${nwP(x.h4)}, росте ${Math.round(x.up*100)} % разів.</p>`:''}${done?`<p>${[f,nw].filter(Boolean).join(' · ')||'рахую…'}</p>`:''}</div>`};
+  return`<div class="${cl}"><b>${n}</b><span class="mut">${s}</span><div class="vd ${v}">${l}</div>${x?`<p>Зазвичай за 4 год ${nwP(x.h4)}, росте ${Math.round(x.up*100)} % разів.</p>`:''}${done?`<p>Факт: ${[f,nw].filter(Boolean).join(' · ')||'рахую…'}</p>`:''}</div>`};
  const g=lead,st=g&&g.st,why=g&&g.key==='hot'?(NWX[g.g]||['Дані сильніші за прогноз: ФРС жорсткіша.'])[0]:g&&g.key==='cold'?(NWX[g.g]||[,'Дані слабші за прогноз: ФРС може бути м’якшою.'])[1]:g&&g.key==='in'&&!p.rows.every(r=>r.talk)?'Головний звіт у прогнозі: сюрпризу немає.':'';
  const ix=M.ix||{},ixt=[['S&P 500',ix.spx],['Долар DXY',ix.dxy]].filter(z=>z[1]&&(z[1].h1!=null||z[1].now!=null)).map(z=>`${z[0]}: ${[['1 год',z[1].h1],['4 год',z[1].h4],['зараз',z[1].h4==null?z[1].now:null]].filter(q=>q[1]!=null).map(q=>q[0]+' '+nwP(q[1])).join(', ')}`).join(' · ');
  return`<div class="nt" style="color:var(--ink)">${esc(p.title)}</div><div class="nd">${nwT(p.t,{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})} Київ</div>
  <table class="mt"><thead><tr><th>Показник</th><th>Факт</th><th>Прогноз</th><th>Попер.</th><th>Оцінка</th></tr></thead><tbody>${rows}</tbody></table>${wait&&done?'<p class="mut" style="margin:8px 0 0">Частини цифр ще немає — перевіряю щохвилини.</p>':''}
  <div class="as">${box('btc','Bitcoin','BTC')}${box('eth','Ethereum','ETH')}${box('alt','Альти','медіана 28 монет')}</div>
- <details class="hp"><summary>Що це означає</summary><p style="margin:10px 0 0;color:#c6d0dc">${why?esc(why)+' ':''}${g&&g.h?`Схожих випадків: ${g.h.n} («${esc(g.n)}», ${g.key==='hot'?'сильніше прогнозу':g.key==='cold'?'слабше прогнозу':p.rows.every(r=>r.talk)?'усі події':'у прогнозі'}). `:''}${st?(st.abs1>=1.4*st.norm1?`Ринок на нього реагує: BTC за годину рухається на ${nwC(st.abs1)} % проти звичайних ${nwC(st.norm1)} %.`:`Ринок його майже не помічає: BTC за годину ${nwC(st.abs1)} %, у звичайну годину ${nwC(st.norm1)} %.`):''}</p></details>${ixt?`<p class="mut" style="margin:6px 0 0">${ixt}</p>`:''}`}
+ <p style="margin:10px 0 0;color:#c6d0dc">${why?esc(why)+' ':''}${g&&g.h?`Схожих випадків: ${g.h.n} («${esc(g.n)}», ${g.key==='hot'?'сильніше прогнозу':g.key==='cold'?'слабше прогнозу':p.rows.every(r=>r.talk)?'усі події':'у прогнозі'}). `:''}${st?(st.abs1>=1.4*st.norm1?`Ринок на нього реагує: BTC за годину рухається на ${nwC(st.abs1)} % проти звичайних ${nwC(st.norm1)} %.`:`Ринок його майже не помічає: BTC за годину ${nwC(st.abs1)} %, у звичайну годину ${nwC(st.norm1)} %.`):''}</p>${ixt?`<p class="mut" style="margin:6px 0 0">${ixt}</p>`:''}`}
 function nwEff(i){const D=NW.d,ty=D.typ||{},cs=i.c.length?i.c.slice(0,3):['BTC'],out=[];for(const c of cs){let h=null,x=null,b=null;for(const k of[24,4,1])if(i.m[k]&&i.m[k][c]!=null){h=k;x=i.m[k][c];b=i.m[k].BTC;break}
   const live=i.now&&i.now[c]!=null&&h!==24,v=live?i.now[c]:x,bb=live?i.now.BTC:b;if(v==null)continue;const ag=(D.now-i.t)/36e5,H=live?(ag<2?1:ag<10?4:24):h,tp=ty[c]&&ty[c][H],own=c==='BTC'||bb==null?v:v-bb,k=tp?Math.abs(own)/tp:null;
   const z=k==null?'':k<1?'<span class="mut">у межах звичайного</span>':`<span class="${nwS(own)}">${c==='BTC'||bb==null?(k>=2?'сильний рух':'помітний рух'):(k>=2?'значно ':'')+(own>0?'сильніша за BTC':'слабша за BTC')}${i.sg?(Math.sign(own)===i.sg?', як і очікувалось':', проти очікуваного'):''}</span>`;
@@ -1084,13 +1058,13 @@ function nwRender(){const D=NW.d;if(!D)return;const P=D.past||[],N=D.next||[],st
  $('nwc').innerHTML=sel?nwPack(sel):'<p class="mut">Звітів за тиждень немає.</p>';$('nwc').classList.remove('mut');
  $('nwn').innerHTML=N.length?N.map(p=>`<div class="ni"><div class="tg"><b class="cn">${nwT(p.t,{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</b>${p.imp===3?'<span class="oc cR">важливо</span>':p.imp===2?'<span class="oc c0">середнє</span>':'<span class="oc mut">слабкий вплив</span>'}</div><div class="hh">${esc(p.title)}</div><div>${p.rows.filter(r=>!r.talk).map(r=>`${esc(r.n)}: прогноз ${nwC(r.f)}, було ${nwC(r.p)}`).join('<br>')}</div>${(g=>g.st&&g.st.hot&&g.st.hot.n>=5&&g.st.cold&&g.st.cold.n>=5?`<div class="mut" style="margin-top:4px">BTC за 4 год зазвичай: сильніше прогнозу ${nwP(g.st.hot.btc.h4)}, слабше ${nwP(g.st.cold.btc.h4)}</div>`:'')(p.G[0])}</div>`).join(''):'<p class="mut">На найближчі 8 днів важливих звітів не знайдено.</p>';$('nwn').classList.remove('mut');
  const I=D.items||[],cnt={};for(const i of I)for(const c of i.c)cnt[c]=(cnt[c]||0)+1;const cs=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(NW.f!=='all'&&NW.f!=='mkt'&&NW.f!=='str'&&!cnt[NW.f])NW.f='all';
- $('nwf').innerHTML=[['str','Важливі'],['all','Усі'],['mkt','Ринок']].concat(cs.map(c=>[c,c+' '+cnt[c]])).map(x=>`<button data-f="${x[0]}" class="${NW.f===x[0]?'on':''}">${x[1]}</button>`).join('');
- const L0=I.filter(i=>NW.f==='all'||(NW.f==='mkt'?!i.c.length:NW.f==='str'?i.sg:i.c.includes(NW.f))).slice(0,50),L=NW.all?L0:L0.slice(0,8);$('nwt').textContent='· '+nwT(D.now,{hour:'2-digit',minute:'2-digit'});
- $('nwl').innerHTML=L.map(i=>{const c=(D.cat||{})[i.k]||['Інформація',''];return`<div class="ni"><div class="tg">${(i.c.length?i.c:['Ринок']).map(x=>`<span class="cn">${x}</span>`).join('')}<span class="oc ${i.sg>0?'cG':i.sg<0?'cR':'c0'}">${esc(c[0])}</span><span class="mut">${nwT(i.t)} · ${esc(i.s)}${i.more?' +'+i.more.length:''}</span></div><a class="hh" href="${esc(i.u)}" target="_blank" rel="noopener">${esc(i.uk||i.h)}</a><div class="ef">${i.sg?`<span class="mut">Очікувано:</span> <span class="${i.sg>0?'cG':'cR'}">${i.sg>0?'підтримка':'тиск'}</span> — ${esc(c[1])}`:`<span class="mut">Вплив:</span> ${esc(c[1])}`}${nwEff(i)}</div></div>`}).join('')||'<p class="mut">Новин за цим фільтром немає.</p>';$('nwl').insertAdjacentHTML('beforeend',(L0.length>L.length?`<button id="nwm" class="btm">Показати ще ${L0.length-L.length}</button>`:'')+'<details class="hp"><summary>Як це читати</summary><p class="mut">«Очікувано» — за типом новини. Рух після неї — виміряний факт, але рухати ціну могло й інше. Це контекст, не сигнал. Переклад автоматичний.</p></details>');if($('nwm'))$('nwm').onclick=()=>{NW.all=1;nwRender()};$('nwl').classList.remove('mut')}
+ $('nwf').innerHTML=[['all','Усі'],['str','З впливом'],['mkt','Ринок']].concat(cs.map(c=>[c,c+' '+cnt[c]])).map(x=>`<button data-f="${x[0]}" class="${NW.f===x[0]?'on':''}">${x[1]}</button>`).join('');
+ const L=I.filter(i=>NW.f==='all'||(NW.f==='mkt'?!i.c.length:NW.f==='str'?i.sg:i.c.includes(NW.f))).slice(0,50);$('nwt').textContent='· '+nwT(D.now,{hour:'2-digit',minute:'2-digit'});
+ $('nwl').innerHTML=L.map(i=>{const c=(D.cat||{})[i.k]||['Інформація',''];return`<div class="ni"><div class="tg">${(i.c.length?i.c:['Ринок']).map(x=>`<span class="cn">${x}</span>`).join('')}<span class="oc ${i.sg>0?'cG':i.sg<0?'cR':'c0'}">${esc(c[0])}</span><span class="mut">${nwT(i.t)} · ${esc(i.s)}${i.more?' +'+i.more.length:''}</span></div><div class="hh">${esc(i.uk||i.h)}</div><div class="og">${i.uk?esc(i.h)+' · ':''}<a href="${esc(i.u)}" target="_blank" rel="noopener">джерело</a></div><div class="ef">${i.sg?`<span class="mut">Очікувано:</span> <span class="${i.sg>0?'cG':'cR'}">${i.sg>0?'підтримка':'тиск'}</span> — ${esc(c[1])}`:`<span class="mut">Вплив:</span> ${esc(c[1])}`}${nwEff(i)}</div></div>`}).join('')||'<p class="mut">Новин за цим фільтром немає.</p>';$('nwl').insertAdjacentHTML('afterbegin','<p class="mut" style="margin:0 0 4px">«Очікувано» — за типом новини. Рух після неї — виміряний факт, але рухати ціну могло й інше. Це контекст, не сигнал. Переклад автоматичний.</p>');$('nwl').classList.remove('mut')}
 $('nwp').addEventListener('click',e=>{const b=e.target.closest('button');if(b){NW.p=+b.dataset.t;nwRender()}});$('nwf').addEventListener('click',e=>{const b=e.target.closest('button');if(b){NW.f=b.dataset.f;nwRender()}});
 /* Натовп у пастці (23.12): натовп у лонгах + злам ≥ 20 % ринку в сесію США → шорт. Лише спостереження. */
 /* Затиснуті шорти (24.12): фандинг у мінусі + монета біля 30-денного верху + натовп ринку в шортах → лонг. Лише спостереження. */
-async function sqLoad(){try{const d=await J(SRV+'/squeeze'),f=x=>x==null?'—':rdS(x),k=(x,n)=>x==null?'—':(+x).toFixed(n).replace('.',',').replace('-','−'),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r0=d.rules||{},a=(d.summary||[])[0]||{},m=d.mk,need=r0.need||60;
+async function sqLoad(){try{const d=await J(SRV+'/squeeze'),f=x=>x==null?'—':rdS(x),k=(x,n)=>x==null?'—':(+x).toFixed(n).replace('.',',').replace('-','−'),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r0=d.rules||{},a=(d.summary||[])[0]||{},m=d.mk;
  $('asqt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.days}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
  const L=(d.list||[]).slice().sort((x,y)=>(x.st==='done')-(y.st==='done')||y.tS-x.tS).slice(0,40).map(e=>{const done=e.st==='done';
@@ -1098,7 +1072,7 @@ async function sqLoad(){try{const d=await J(SRV+'/squeeze'),f=x=>x==null?'—':r
   <div class="lv"><div><span>Вхід</span><b>${rdPx(e.p)}</b></div><div><span>Ціль</span><b>${rdPx(e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how):'до 48 год'}</b></div></div>
   <ul><li>Фандинг ${k(e.fr*100,3)} %, місце в 30 днях ${Math.round(e.pos*100)} %, натовп ринку ${k(e.mc*100,0)} %${e.eu?' · Європа':''}${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
  const now=m&&m.mc!=null?` Зараз (${tm(m.t)}): натовп ринку <b>${k(m.mc*100,0)} %</b> — ${m.mc<=r0.crowd?'<b class="gp">умова є</b>':'треба ≤ 47 %'}; біля верху ${m.near} монет, з них із мінусовим фандингом: ${m.cand.length?m.cand.map(esc).join(', '):'немає'}.`:' Перший розрахунок — за годину після запуску.';
- $('asq').innerHTML=`${prg(a,need)}${L||'<p class="mut">Сигналів ще не було.</p>'}<details class="hp"><summary>Правило і всі числа</summary><p style="margin:0 0 8px">Шорти платять фандинг, монета біля свого 30-денного верху, а натовп по всьому ринку сидить у шортах → лонг. Стоп 10 %, ціль 30 %, вихід за 48 год. 100 найліквідніших контрактів. Пошук 2022–2024 PF 2,68, доказ 2025–2026 PF 1,99 (години Європи). Рішення — після ${r0.need||60} закритих: <b>${a.n||0} з ${r0.need||60}</b>.${now}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}catch(e){$('asq').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
+ $('asq').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Шорти платять фандинг, монета біля свого 30-денного верху, а натовп по всьому ринку сидить у шортах → лонг. Стоп 10 %, ціль 30 %, вихід за 48 год. 100 найліквідніших контрактів. Пошук 2022–2024 PF 2,68, доказ 2025–2026 PF 1,99 (години Європи). Рішення — після ${r0.need||60} закритих: <b>${a.n||0} з ${r0.need||60}</b>.${now}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сигналів ще не було.</p>'}`}catch(e){$('asq').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 async function crLoad(){try{const d=await J(SRV+'/crowd'),f=x=>x==null?'—':rdS(x),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),need=(d.rules||{}).need||100,a=(d.summary||[])[0]||{};
  $('acrt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.days}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
@@ -1106,9 +1080,9 @@ async function crLoad(){try{const d=await J(SRV+'/crowd'),f=x=>x==null?'—':rdS
   return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir S">шорт</span><span class="stg">${done?'закрита':'відкрита'}</span><span class="mut sm">${tm(e.tS)}</span></div>
   <div class="lv"><div><span>Вхід</span><b>${rdPx(e.p)}</b></div><div><span>Ціль</span><b>${rdPx(e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how):'до 48 год'}</b></div></div>
   <ul><li>Лонг/шорт за рахунками ${String((+e.ls).toFixed(2)).replace('.',',')}, ламалось ${Math.round(e.br*100)} % монет${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
- $('acr').innerHTML=`${prg(a,need)}${L||'<p class="mut">Сетапів ще немає — з’являються, коли ламається весь ринок.</p>'}<details class="hp"><summary>Правило і всі числа</summary><p style="margin:0 0 8px">У сесію США, коли натовп у крайньому лонгу, тренд униз і за 3 години щонайменше 20 % монет зламали мінімум попередньої години → шорт за ринком. Стоп 5,3 %, ціль 13 %, вихід за 48 год. PF в історії: 1,85 на твоїх 30, 1,65 і 1,97 на 70 інших, 1,68 на 2022 році. Ще 571 контракт Binance, яких пошук не бачив, разом зі 164 знятими з торгів: 2,06, усі 5 років у плюсі; без 10 найкращих днів 1,42. Буває приблизно раз на тиждень. Без натовпу в лонгах — близько 1,0. Рішення — після ${need} закритих по твоїх 30: <b>${a.n||0} з ${need}</b>.${d.br?` Зараз ламається <b>${Math.round(d.br.br*100)} %</b> (${tm(d.br.t)}).`:''}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}catch(e){$('acr').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
+ $('acr').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. У сесію США, коли натовп у крайньому лонгу, тренд униз і за 3 години щонайменше 20 % монет зламали мінімум попередньої години → шорт за ринком. Стоп 5,3 %, ціль 13 %, вихід за 48 год. PF в історії: 1,85 на твоїх 30, 1,65 і 1,97 на 70 інших, 1,68 на 2022 році. Ще 571 контракт Binance, яких пошук не бачив, разом зі 164 знятими з торгів: 2,06, усі 5 років у плюсі; без 10 найкращих днів 1,42. Буває приблизно раз на тиждень. Без натовпу в лонгах — близько 1,0. Рішення — після ${need} закритих по твоїх 30: <b>${a.n||0} з ${need}</b>.${d.br?` Зараз ламається <b>${Math.round(d.br.br*100)} %</b> (${tm(d.br.t)}).`:''}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає — з’являються, коли ламається весь ринок.</p>'}`}catch(e){$('acr').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 /* Тихий злам (24.12): монета внизу доби + продажі тейкерів, а ринок ще тихий, США → шорт. Лише спостереження. */
-async function qbLoad(){try{const d=await J(SRV+'/quiet'),f=x=>x==null?'—':rdS(x),k=(x,n)=>x==null?'—':(+x).toFixed(n).replace('.',',').replace('-','−'),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r0=d.rules||{},a=(d.summary||[])[0]||{},m=d.mk,need=r0.need||60;
+async function qbLoad(){try{const d=await J(SRV+'/quiet'),f=x=>x==null?'—':rdS(x),k=(x,n)=>x==null?'—':(+x).toFixed(n).replace('.',',').replace('-','−'),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),r0=d.rules||{},a=(d.summary||[])[0]||{},m=d.mk;
  $('aqbt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.days}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
  const L=(d.list||[]).slice().sort((x,y)=>(x.st==='done')-(y.st==='done')||(y.slot?1:0)-(x.slot?1:0)||y.tS-x.tS).slice(0,40).map(e=>{const done=e.st==='done';
@@ -1116,7 +1090,7 @@ async function qbLoad(){try{const d=await J(SRV+'/quiet'),f=x=>x==null?'—':rdS
   <div class="lv"><div><span>Вхід</span><b>${rdPx(e.p)}</b></div><div><span>Ціль</span><b>${rdPx(e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how):'до 48 год'}</b></div></div>
   <ul><li>Місце в добі ${Math.round(e.pos*100)} %, потік тейкерів ${k(e.fl*100,1)} %, ламалось ${k(e.br*100,0)} % монет${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
  const now=m&&m.br!=null?` Зараз (${tm(m.t)}): ламається <b>${k(m.br*100,0)} %</b> монет — ${m.br<=r0.broad?'<b class="gp">ринок тихий</b>':'треба ≤ 10 %'}; унизу доби з продажами ${m.cand}${m.us?'':'; сесія США ще не почалась або вже закрита'}.`:' Перший розрахунок — протягом години після запуску.';
- $('aqb').innerHTML=`${prg(a,need)}${L||'<p class="mut">Сигналів ще не було.</p>'}<details class="hp"><summary>Правило і всі числа</summary><p style="margin:0 0 8px">Кандидат. У сесію США монета лежить унизу свого діапазону за добу, її весь день продають, а решта ринку ще спокійна → шорт. Стоп 5 %, ціль 15 %, вихід за 48 год. PF в історії 1,24 на всіх сигналах; 2025 — 1,03, 2026 — 1,19. Рішення — після ${r0.need||100} закритих: <b>${a.n||0} з ${r0.need||100}</b>.${now}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}catch(e){$('aqb').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
+ $('aqb').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Кандидат. У сесію США монета лежить унизу свого діапазону за добу, її весь день продають, а решта ринку ще спокійна → шорт. Стоп 5 %, ціль 15 %, вихід за 48 год. PF в історії 1,24 на всіх сигналах; 2025 — 1,03, 2026 — 1,19. Рішення — після ${r0.need||100} закритих: <b>${a.n||0} з ${r0.need||100}</b>.${now}</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Днів</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сигналів ще не було.</p>'}`}catch(e){$('aqb').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 /* Вечір США (23.12): сильна сесія США + тренд угору + широка Європа → лонг на відкаті. Лише спостереження. */
 async function evLoad(){try{const d=await J(SRV+'/evening'),f=x=>x==null?'—':rdS(x),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),need=(d.rules||{}).need||100,a=(d.summary||[])[0]||{};
  $('aevt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
@@ -1125,7 +1099,7 @@ async function evLoad(){try{const d=await J(SRV+'/evening'),f=x=>x==null?'—':r
   return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir L">лонг</span><span class="stg">${w?'чекає ліміт до '+tm(e.till):done?'закрита':'відкрита'}</span><span class="mut sm">${tm(e.tS+3e5)}</span></div>
   <div class="lv"><div><span>${w?'Ліміт':'Вхід'}</span><b>${rdPx(p)}</b></div><div><span>Ціль</span><b>${rdPx(w?p*1.15:e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(w?p*.95:e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how.replace('24 год','12 год')):w?'ще не вхід':'до 12 год'}</b></div></div>
   <ul><li>США ${rdS(e.us)} %, Європа ширша за звичайну в ${String(e.eu).replace('.',',')} раза${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
- $('aev').innerHTML=`${prg(a,need)}${L||'<p class="mut">Сетапів ще немає — перший розрахунок після закриття США.</p>'}<details class="hp"><summary>Правило і всі числа</summary><p style="margin:0 0 8px">Раз на добу, на закритті США. Якщо США закрились сильно вгору, тренд монети вгору, а Європа була широкою → лонг-ліміт на половині відкату, 3 год. Стоп 5 %, вихід за 12 год. Перевірка на чужих даних: 2018–2022 PF 1,31, 70 інших монет 1,27, їхній останній рік 0,98. Ще 571 контракт разом зі знятими: лише 1,07, останні два роки 0,98 — схоже, перевага слабка. Рішення — після ${need} закритих по твоїх 30: <b>${a.n||0} з ${need}</b>. Наступний розрахунок ${tm(d.next)}.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>Чекає</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}catch(e){$('aev').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
+ $('aev').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Раз на добу, на закритті США. Якщо США закрились сильно вгору, тренд монети вгору, а Європа була широкою → лонг-ліміт на половині відкату, 3 год. Стоп 5 %, вихід за 12 год. Перевірка на чужих даних: 2018–2022 PF 1,31, 70 інших монет 1,27, їхній останній рік 0,98. Ще 571 контракт разом зі знятими: лише 1,07, останні два роки 0,98 — схоже, перевага слабка. Рішення — після ${need} закритих по твоїх 30: <b>${a.n||0} з ${need}</b>. Наступний розрахунок ${tm(d.next)}.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>Чекає</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає — перший розрахунок після закриття США.</p>'}`}catch(e){$('aev').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 /* Викид позицій (23.12): дно доби + різке падіння OI → лонг. Лише спостереження. */
 async function flLoad(){try{const d=await J(SRV+'/flush'),f=x=>x==null?'—':rdS(x),tm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),need=(d.rules||{}).need||100,a=(d.summary||[])[0]||{};
  $('aflt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
@@ -1134,7 +1108,7 @@ async function flLoad(){try{const d=await J(SRV+'/flush'),f=x=>x==null?'—':rdS
   return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir L">лонг</span><span class="stg">${w?'чекає ліміт до '+tm(e.till):done?'закрита':'відкрита'}</span><span class="mut sm">${tm(e.tS)}</span></div>
   <div class="lv"><div><span>${w?'Ліміт':'Вхід'}</span><b>${rdPx(p)}</b></div><div><span>Ціль</span><b>${rdPx(w?p*1.1:e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(w?p*.95:e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how):w?'ще не вхід':'до 24 год'}</b></div></div>
   <ul><li>Нове дно доби ${rdPx(e.low)}, OI за 30 хв −${String(Math.abs(e.oi)).replace('.',',')} %${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
- $('afl').innerHTML=`${prg(a,need)}${L||'<p class="mut">Сетапів ще немає — з’являються на різких падіннях.</p>'}<details class="hp"><summary>Правило і всі числа</summary><p style="margin:0 0 8px">Ціна робить нове дно доби, а відкритий інтерес за 30 хв падає на 3 % або більше: лонги вибило. Ліміт біля дна цієї свічки на 3 год, стоп 5 %, ціль 10 %, вихід за 24 год. Не доведено: на 70 інших монетах за 2023–2025 PF 1,32, але на 2022 році лише 0,83. Рішення — після ${need} закритих: <b>${a.n||0} з ${need}</b>.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>Чекає</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div></details>`}catch(e){$('afl').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
+ $('afl').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Ціна робить нове дно доби, а відкритий інтерес за 30 хв падає на 3 % або більше: лонги вибило. Ліміт біля дна цієї свічки на 3 год, стоп 5 %, ціль 10 %, вихід за 24 год. Не доведено: на 70 інших монетах за 2023–2025 PF 1,32, але на 2022 році лише 0,83. Рішення — після ${need} закритих: <b>${a.n||0} з ${need}</b>.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>Чекає</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає — з’являються на різких падіннях.</p>'}`}catch(e){$('afl').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
 async function mwLoad(){try{const d=await J(SRV+'/mg-wall'),el=$('amw'),f=x=>x==null?'—':rdS(x);$('amwt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
  const L=(d.last||[]).filter(e=>e.ok).slice(0,40).map(e=>{const done=e.st==='done',sg=e.side==='L'?1:-1,p0=e.p0||e.p;
@@ -1164,8 +1138,8 @@ function anOpen(){if(Date.now()-AN.t>6e4)anLoad();if(!AN.tm)AN.tm=setInterval(()
 /* оновлення: кнопка і свайп вниз */
 let RF=0;
 async function refreshNow(){if(RF)return;window.verCheck&&verCheck(true);RF=1;$('rf').classList.add('spin');$('ptr').classList.add('spin');
- const v=VIEWS.find(x=>!$('v-'+x).hidden)||'now';
- try{if(v==='now')await nowLoad();else if(v==='home')await load();
+ const v=VIEWS.find(x=>!$('v-'+x).hidden)||'home';
+ try{if(v==='home')await load();
   else if(v==='chart'){await load();await loadChart(st.coin)}
   else if(v==='etf')await loadEtf();
   else if(v==='traders'){TR.posT=0;await trLoad()}
@@ -1277,18 +1251,13 @@ function rdCard(x){
  <div class="ln">CVD 1 год${RD.d&&!RD.d.flFull?' (неповна година)':''} · ${cv(x.cvdS,'спот')}<br>${cv(x.cvdP,'перп')}</div>
  <div class="ln">${sf(x.shelf.a,'Полиця продавця','rp')}<br>${sf(x.shelf.b,'Полиця покупця','gp')}</div>
  <div class="ln">Живі ф'ючерсні (Binance): ${x.live.a?`продавець <b class="rp">${rdPx(x.live.a.p)}</b> (${rdU(x.live.a.u)}, ${x.live.a.age} хв)`:'продавець —'} · ${x.live.b?`покупець <b class="gp">${rdPx(x.live.b.p)}</b> (${rdU(x.live.b.u)}, ${x.live.b.age} хв)`:'покупець —'}</div></div>`}
-const RDO=new Set();document.addEventListener('toggle',e=>{const c=e.target.dataset&&e.target.dataset.rc;if(c)e.target.open?RDO.add(c):RDO.delete(c)},true);
-const rdWord=v=>v==null?'нема даних':v>=.65?'сильно купують':v>=.55?'більше купують':v>.45?'порівну':v>.35?'більше продають':'сильно продають';
-function rdRow(x){const v=x.sh1,c=v==null||(v>.45&&v<.55)?'':v>=.5?'gp':'rp';return`<details class="rw" data-rc="${x.c}"${RDO.has(x.c)?' open':''}><summary><b>${x.c}</b><span class="mut">${rdPx(x.mid)}</span><span class="w ${c}">${rdWord(v)}</span><span class="rbar"><i style="width:${v==null?50:(v*100).toFixed(1)}%"></i></span></summary>${rdCard(x)}</details>`}
-function rdTop(d){const k=d.coins.filter(x=>x.sh1!=null),b=k.filter(x=>x.sh1>=.55).length,s=k.filter(x=>x.sh1<=.45).length,st=k.filter(x=>x.sh1>=.65||x.sh1<=.35).map(x=>x.c);
- $('rdtop').innerHTML=`<b>${b>s*1.5?(b*2>=k.length?'Б':'Трохи б')+'ільше покупців':s>b*1.5?(s*2>=k.length?'Б':'Трохи б')+'ільше продавців':'Покупців і продавців порівну'}</b><span>Купують у ${b} монетах, продають у ${s}, порівну в ${k.length-b-s}.${st.length?' Сильний перекіс: '+st.join(', ')+'.':''} Натисни на монету, щоб побачити біржі.</span>`}
 function rdRender(){
  const d=RD.d;if(!d)return;
  for(const b of $('rdf').children)b.classList.toggle('on',b.dataset.f===RD.f);
  let L=d.coins.slice().sort((a,b)=>(!!b.side-!!a.side)||Math.abs((b.sh1??.5)-.5)-Math.abs((a.sh1??.5)-.5));
  if(RD.f==='an')L=L.filter(x=>x.side);else if(RD.f==='L')L=L.filter(x=>x.lean==='L');else if(RD.f==='S')L=L.filter(x=>x.lean==='S');
- $('rdst').textContent=`· ${new Date(d.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}`;
- rdTop(d);$('rdl').innerHTML=L.length?L.map(rdRow).join(''):'<div class="card sm mut">Зараз таких немає.</div>';
+ $('rdst').textContent=`· ${new Date(d.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})} · ${d.coins.length} монет · аномалій ${d.coins.filter(x=>x.side).length}`;
+ $('rdl').innerHTML=L.length?L.map(rdCard).join(''):'<div class="card sm mut">Зараз таких немає.</div>';
 }
 function rdP3(){const p=RD.d&&RD.d.p3,el=$('rdp3');if(!el)return;if(!p){el.textContent='Сервер ще не оновився (до ~10 хв після змін).';return}
  const S=p.summary,nm={A:'A · TP +5 % / SL −5 %',B:'B · 30/40/30 на +3/+6/+10 %, 7 г 45 хв'},sd={L:'лонги','S':'шорти','*':'усі'};
@@ -1371,42 +1340,6 @@ $('rtb').addEventListener('click',e=>{const tr=e.target.closest('tr[data-c]');if
 $('rbtn').onclick=radar;
 
 st.hist[st.coin]=lget('lpi_h_'+st.coin,[]);drawH();
-/* ===== 24.12.2026: проста версія (Богдан: «дуже багато надписів… на кожній вкладці все зрозуміло максимально») =====
-   П'ять кнопок. Угорі кожної сторінки — одна відповідь словами; подробиці під «Докладніше». Нічого не видалено. */
-const NOW={t:0,tm:null,d:{}};
-function nowOpen(){if(Date.now()-NOW.t>3e4)nowLoad();if(!NOW.tm)NOW.tm=setInterval(()=>{if(!$('v-now').hidden&&!document.hidden)nowLoad()},6e4)}
-async function nowLoad(){NOW.t=Date.now();const k=['squeeze','crowd','quiet','news','radar'],r=await Promise.allSettled(k.map(x=>J(SRV+'/'+x)));r.forEach((x,i)=>{if(x.status==='fulfilled')NOW.d[k[i]]=x.value;NOW.d[k[i]+'_e']=x.status!=='fulfilled'});
- const op=nowOps();if(op.some(e=>e.st==='open')){try{const a=await J('https://fapi.binance.com/fapi/v1/ticker/price');NOW.px=new Map(a.map(x=>[x.symbol,+x.price]))}catch(e){}}nowRender()}
-const nowOps=()=>[['squeeze','Затиснуті шорти'],['crowd','Натовп у пастці'],['quiet','Тихий злам']].flatMap(([k,n])=>((NOW.d[k]||{}).list||[]).filter(e=>k!=='quiet'||e.slot).map(e=>({...e,sys:n}))).sort((a,b)=>b.tS-a.tS);
-function meter(v,thr,dir,max){const p=x=>Math.max(0,Math.min(100,x/max*100)),ok=dir==='le'?v<=thr:v>=thr;return`<div class="mtr"><div class="zn" style="${dir==='le'?`left:0;width:${p(thr)}%`:`left:${p(thr)}%;right:0`}"></div><i class="${ok?'ok':''}" style="left:${p(v)}%"></i></div>`}
-function nowRender(){const D=NOW.d,now=Date.now(),P=x=>Math.round(x*100),tm=(t,o)=>new Date(t).toLocaleString('uk-UA',{timeZone:'Europe/Kyiv',hour:'2-digit',minute:'2-digit',...o}),ops=nowOps(),op=ops.filter(e=>e.st==='open'),fr=op.filter(e=>now-e.tS<45*6e4);
- if(!D.squeeze&&!D.crowd&&!D.quiet&&!D.news){$('nw1').innerHTML='<div class="ans"><b>Сервер не відповідає</b><span>Онови за кілька хвилин. Якщо не допоможе, спробуй іншу мережу: ця може його блокувати.</span></div>';return}
- const h=+new Date().toLocaleString('en-GB',{timeZone:'America/New_York',hour:'2-digit',hour12:false})+new Date().getMinutes()/60,us=h>=9.5&&h<16,wd=new Date().toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short'}),we=/Sat|Sun/.test(wd);
- const top=fr.length?`<div class="big1 ${fr[0].side==='L'?'L':'S'}"><b>${fr[0].side==='L'?'Лонг':'Шорт'} ${fr.filter(e=>e.side===fr[0].side).slice(0,4).map(e=>esc(e.c)).join(', ')}</b><span>Новий тестовий сигнал, ${tm(fr[0].tS)}. Без грошей.</span></div>`:`<div class="big1"><b>Входу немає</b><span>Чекаємо. Системи перевіряють ринок щогодини.</span></div>`;
- const card=(nm,side,ok,line,mt,cnt,e)=>`<button class="sy" data-go="an"><div class="h"><span class="ar ${side}">${side==='L'?'↑':'↓'}</span><b>${nm}</b><span class="st1 ${ok?'on':''}">${cnt?`відкрито ${cnt}`:ok?'умова є':'чекаємо'}</span></div><p>${e?'Сервер ще не дав відповіді.':line}</p>${e?'':mt}</button>`;
- const q=D.squeeze&&D.squeeze.mk,c=D.crowd&&D.crowd.br,b=D.quiet&&D.quiet.mk,cn=n=>op.filter(e=>e.sys===n).length,late=us?'':we?' Сьогодні вихідний, у будні з 16:30.':' Працює в сесію США, з 16:30.',late2=us?'':' Працює в сесію США, з 16:30.';
- const S=[];
- S.push(q&&q.mc!=null?(ok=>card('Затиснуті шорти','L',ok&&q.cand.length,ok?(q.cand.length?`Є кандидати: ${q.cand.map(esc).join(', ')}.`:'Натовп уже в шортах. Чекаємо сильну монету.'):`Натовп ще в лонгах: ${P(q.mc)} %. Для лонга треба 47 % або менше.`,meter(P(q.mc),47,'le',100),cn('Затиснуті шорти')))(q.mc<=D.squeeze.rules.crowd):card('Затиснуті шорти','L',0,'','',0,1));
- S.push(c&&c.br!=null?(ok=>card('Натовп у пастці','S',ok,ok?'Ринок ламається, шукаємо шорти.':`Ринок не ламається: ${P(c.br)} % монет. Для шорта треба 20 % або більше.${late}`,meter(P(c.br),20,'ge',60),cn('Натовп у пастці')))(c.br>=.2):card('Натовп у пастці','S',0,'','',0,1));
- S.push(b&&b.br!=null?(ok=>card('Тихий злам','S',ok&&us,ok?`Ринок тихий${us?', шукаємо слабкі монети.':'.'+late2}`:`Ринок неспокійний: падає ${P(b.br)} % монет. Для шорта треба 10 % або менше.${late2}`,meter(P(b.br),10,'le',60),cn('Тихий злам')))(b.br<=D.quiet.rules.broad):card('Тихий злам','S',0,'','',0,1));
- const pl=e=>{const p=NOW.px&&NOW.px.get(e.s||e.c+'USDT');if(!p)return'';const v=(e.side==='L'?p/e.p-1:1-p/e.p)*100;return`<b class="${v>=0?'gp':'rp'}">${(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')} %</b>`};
- const rows=op.slice(0,8).map(e=>`<div class="lr1"><span class="dir ${e.side}">${e.side==='L'?'лонг':'шорт'}</span><b>${esc(e.c)}</b><span class="mut">вхід ${rdPx(e.p)}, стоп ${rdPx(e.sl)}</span>${pl(e)}</div>`).join('');
- const dn=ops.filter(e=>e.st==='done'&&now-(e.tEnd||0)<864e5),sr=dn.reduce((a,e)=>a+(e.R||0),0);
- const N=((D.news||{}).next||[]).filter(x=>x.t>now-9e5),ev=N.find(x=>x.imp>=2&&x.t-now<2*864e5)||N[0],dt=ev?ev.t-now:0,wh=ev?(new Date(ev.t).toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})===new Date().toLocaleDateString('uk-UA',{timeZone:'Europe/Kyiv'})?'Сьогодні о '+tm(ev.t):tm(ev.t,{weekday:'long',day:'numeric',month:'long'})):'';
- const B=((D.radar||{}).coins||[]).find(x=>x.c==='BTC'),rg=typeof RG!=='undefined'&&RG.d&&RG.d.k?{range:'боковик',up:'тренд угору',down:'тренд униз',mixed:'без напряму'}[RG.d.k]:'';
- $('nw1').innerHTML=top+(op.length||dn.length?`<h3 class="mh">Тестові угоди</h3><section class="card">${rows||'<p class="mut" style="margin:0">Відкритих немає.</p>'}${op.length>8?`<p class="mut sm" style="margin:8px 0 0">І ще ${op.length-8}.</p>`:''}${dn.length?`<p class="mut sm" style="margin:8px 0 0">За добу закрито ${dn.length}: <b class="${sr>=0?'gp':'rp'}">${(sr>=0?'+':'−')+Math.abs(sr*4.725).toFixed(2).replace('.',',')} $</b> на твій депозит.</p>`:''}</section>`:'')
- +`<h3 class="mh">Чого чекаємо</h3><p class="hint">Коли крапка зайде в зелене, умова виконана.</p><div class="sys">${S.join('')}</div><h3 class="mh">Фон</h3><section class="card fon">${B?`<button data-coin="BTC"><span>BTC</span><b>${rdPx(B.mid)}</b><em>${[rg,{'порівну':'у стакані порівну'}[rdWord(B.sh1)]||'у стакані '+rdWord(B.sh1)].filter(Boolean).join(', ')}</em></button>`:''}${ev?`<button data-go="news"><span>Звіт</span><b>${esc(ev.title)}</b><em>${wh}${ev.imp===3?', важливо':ev.imp===1?', слабкий вплив':''}</em></button>`:''}</section>`}
-$('nw1').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),c=e.target.closest('[data-coin]');if(g)goV(g.dataset.go);else if(c){pick(c.dataset.coin);goV('home')}});
-/* Монета: чотири рядки простими словами */
-function cnow(){const m=st.pm;if(!m||m.c!==st.coin)return;const W=PB2.walls&&PB2.walls.coins&&PB2.walls.coins[m.c],px=m.price,R=[],P=x=>Math.round(x*100),row=(n,t,c,x='')=>R.push(`<div class="cr"><span>${n}</span><b class="${c}">${t}</b>${x}</div>`),w3=(v,a,b)=>v>=.53?[a,'g']:v<=.47?[b,'r']:['порівну',''];
- if(m.sh!=null){const[t,c]=w3(m.sh,'більше покупців','більше продавців');row('Заявки поруч',t,c,`<div class="rbar"><i style="width:${P(m.sh)}%"></i></div>`)}
- const f=x=>x&&!x.err&&x.sh!=null?x.sh:null,a=f(m.dS),b=f(m.dP),v=a!=null&&b!=null?(a+b)/2:a??b;if(v!=null){const[t,c]=w3(v,'більше купують','більше продають');row('Угоди за годину',t,c,`<div class="rbar"><i style="width:${P(v)}%"></i></div>`)}
- if(W&&px){const g=(W.walls||[]).filter(x=>x.r>=5),d=g.filter(x=>x.s==='b'&&x.p<px).sort((x,y)=>y.p-x.p)[0],u=g.filter(x=>x.s==='a'&&x.p>px).sort((x,y)=>x.p-y.p)[0],k=x=>x?`${fpx(x.p)} <em>${(x.p>px?'+':'−')+Math.abs((x.p/px-1)*100).toFixed(1).replace('.',',')} %</em>`:'немає поруч';row('Стіна зверху',k(u),'r');row('Стіна знизу',k(d),'g')}
- const op=nowOps().filter(e=>e.st==='open'&&e.c===m.c);row('Наш сигнал',op.length?`${op[0].side==='L'?'лонг':'шорт'} від ${rdPx(op[0].p)}`:'немає',op.length?(op[0].side==='L'?'g':'r'):'');
- $('cnow').innerHTML=R.join('')}
-document.addEventListener('click',e=>{const t=e.target.closest('.rj tr'),n=t&&t.nextElementSibling;if(n&&n.classList.contains('why'))n.classList.toggle('on')});
-$('mohc').addEventListener('toggle',()=>{try{drawH()}catch(e){}});
-setTimeout(()=>{if(!NOW.t)nowLoad()},3000);
 tick(true);setInterval(tick,15000);show(location.hash.slice(1));
 setTimeout(radar,4000);setInterval(radar,180000);
 }
