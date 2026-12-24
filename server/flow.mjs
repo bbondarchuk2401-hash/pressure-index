@@ -50,7 +50,7 @@ export function startFlow({ LIST, F, log, J, sleep, fs }) {
     for (;;) {
       const t0 = Date.now();
       await tick();
-      try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^flow-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
+      // з 24.12.2026 flow-*.jsonl не стираємо (≈ 1,3 МБ/добу): потік спот/перп і OI потрібні «Мозку» для навчання
       await sleep(Math.max(30e3, 5 * 60e3 - (Date.now() - t0)));
     }
   })();

@@ -27,6 +27,7 @@ import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (2
 import { startSqueeze } from './squeeze.mjs'; // «затиснуті шорти», лонг (24.12.2026)
 import { startQuiet } from './quiet.mjs'; // «тихий злам», шорт (24.12.2026)
 import { startCompass } from './compass.mjs'; // «Компас 3», лонг і шорт + шанс дійти до рівня (24.12.2026)
+import { startBrain } from './brain.mjs'; // «Мозок»: вчиться обирати монету, розбирає кожну угоду (24.12.2026)
 import { startEvening } from './evening.mjs'; // «вечір США» (23.12.2026)
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
@@ -40,7 +41,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -54,12 +55,14 @@ const nice = x => { const e = 10 ** Math.floor(Math.log10(x)), m = x / e; return
 
 // ---------- мережа ----------
 // Binance: після 429/418 пауза (Retry-After, мін. 2 хв) — щоб не отримати бан IP
-const PAUSE = {};
+const PAUSE = {}, WT = { m: 0, u: 0, peak: 0, day: '' }; // WT — вага запитів fapi за хвилину (заголовок Binance, на весь IP): понад 1 800 з 2 400 чекаємо наступної хвилини (24.12.2026: о 21:02 UTC ліміт зірвав годинний розрахунок компаса)
 async function J(url, ms = 15000) {
   const host = new URL(url).host;
   if (PAUSE[host] && Date.now() < PAUSE[host]) throw new Error('пауза після ліміту до ' + new Date(PAUSE[host]).toISOString().slice(11, 16) + ' UTC');
+  const fw = host === 'fapi.binance.com' && !url.includes('/futures/data/'); if (fw && WT.m === Math.floor(Date.now() / 6e4) && WT.u > 1800) await sleep(6e4 - Date.now() % 6e4 + 300);
   const r = await fetch(url, { headers: { 'User-Agent': 'pressure-index/1.0', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
   if (r.status === 429 || r.status === 418) { const ra = +r.headers.get('retry-after') || 0; PAUSE[host] = Date.now() + Math.max(120, ra) * 1000; log('ліміт', host, r.status, 'пауза', Math.max(120, ra), 'с'); }
+  const w = fw && +r.headers.get('x-mbx-used-weight-1m'); if (w) { const d = new Date().toISOString().slice(0, 10); WT.m = Math.floor(Date.now() / 6e4); WT.u = w; if (WT.day !== d) { WT.day = d; WT.peak = 0; } WT.peak = Math.max(WT.peak, w); }
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -276,6 +279,8 @@ http.createServer(async (req, res) => {
     if (u === '/news') return NEWS ? send(res, 200, NEWS.get()) : send(res, 503, { ok: false, err: 'новини не працюють' });
     if (u === '/squeeze') return SQZ ? send(res, 200, SQZ.get()) : send(res, 503, { ok: false, err: '«затиснуті шорти» не працює' });
     if (u === '/compass') return CPS ? send(res, 200, CPS.get()) : send(res, 503, { ok: false, err: '«компас» не працює' });
+    if (u === '/brain') return BRN ? send(res, 200, BRN.get()) : send(res, 503, { ok: false, err: '«мозок» не працює' });
+    if (u === '/brain-review') return BRN ? send(res, 200, BRN.review(Math.min(400, Math.max(1, +(new URL(req.url, 'http://x').searchParams.get('days')) || 7)))) : send(res, 503, { ok: false, err: '«мозок» не працює' }); // посилка для тижневої незалежної перевірки
     if (u === '/reach') { const j = CPS && CPS.reach(); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'ще рахується' }); }
     if (u === '/quiet') return QBK ? send(res, 200, QBK.get()) : send(res, 503, { ok: false, err: '«тихий злам» не працює' });
     if (u === '/crowd') return CRW ? send(res, 200, CRW.get()) : send(res, 503, { ok: false, err: '«натовп у пастці» не працює' });
@@ -307,8 +312,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(brain-rows|brain-lab|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(brain-rows|brain-lab|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -340,6 +345,7 @@ try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pus
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
 try { SQZ = startSqueeze({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('затиснуті шорти не стартували', e.message); }
 try { CPS = startCompass({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('компас не стартував', e.message); }
+try { BRN = startBrain({ LIST, F, log, J, readJ, writeJ, sleep, MODEL: new URL('../brain/model.json', import.meta.url), NORM: new URL('../brain/norm.json', import.meta.url).pathname }); } catch (e) { log('мозок не стартував', e.message); }
 try { QBK = startQuiet({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('тихий злам не стартував', e.message); }
 try { CRW = startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('натовп не стартував', e.message); }
 try { EVE = startEvening({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('вечір США не стартував', e.message); }
@@ -355,7 +361,7 @@ function SYS() {
   if (sysPeak.day !== d) Object.assign(sysPeak, { day: d, load1: 0, memUsedMB: 0 });
   sysPeak.load1 = Math.max(sysPeak.load1, l[0]); sysPeak.memUsedMB = Math.max(sysPeak.memUsedMB, used);
   let disk = null; try { const f = fs.statfsSync(DIR); disk = { totalGB: +(f.blocks * f.bsize / 1e9).toFixed(1), freeGB: +(f.bavail * f.bsize / 1e9).toFixed(1) }; } catch {}
-  return { cpus: os.cpus().length, load: l.map(x => +x.toFixed(2)), memTotalMB: Math.round(tot / 1048576), memUsedMB: used, disk, peak: { ...sysPeak, load1: +sysPeak.load1.toFixed(2) }, node: process.version };
+  return { cpus: os.cpus().length, load: l.map(x => +x.toFixed(2)), memTotalMB: Math.round(tot / 1048576), memUsedMB: used, disk, peak: { ...sysPeak, load1: +sysPeak.load1.toFixed(2) }, fapi: { now: WT.u, peak: WT.peak, max: 2400 }, node: process.version };
 }
 setInterval(SYS, 60e3);
 

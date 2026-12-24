@@ -46,7 +46,16 @@ const stat = { pid: process.pid, since: Date.now(), msg: {}, perMin: {}, reconne
 // gaps[v] = { n: пропусків, miss: угод пропущено, got: дозавантажено, fail: не вдалось, last: 'ГГ:ХХ:СС монета скільки' }
 const gapStat = v => stat.gaps[v] || (stat.gaps[v] = { n: 0, miss: 0, got: 0, fail: 0, last: '' });
 const errLog = (where, e) => { const m = `${new Date().toISOString().slice(11, 19)} ${where}: ${e && e.message || e}`; stat.err.unshift(m); stat.err.length = Math.min(stat.err.length, 20); log(m); };
-const out = { tape: [], big: [], liq: [], book: [], wev: [] };
+const out = { tape: [], big: [], liq: [], book: [] }; // події стін wev з 24.12.2026 не пишемо (170 МБ/добу без користі)
+// СТИСЛИЙ ЗАПИС (24.12.2026, Богдан: «не розумію навіщо ти записуєш… не розуміючи як на ньому працювати»): dig-РРРР-ММ.jsonl, раз на 5 хв по монеті, НЕ СТИРАЄТЬСЯ (≈ 1–2 МБ/добу).
+//   Питання, заради якого пишемо: чи допомагають великі угоди, ліквідації і стіни обирати монету краще, ніж це вже робить «Мозок». Перевірка — 1.05.2027 або після 320 угод «Мозку».
+//   [t, монета, [спот купили, продали], [перп купили, продали], [великі ≥ 25 000 $: спот к, п, перп к, п], [ліквідовано лонгів, шортів], угод, [знімків стакану, mid, біди ±0,25 %, аски ±0,25 %, біди ±1 %, аски ±1 %], найбільша стіна знизу [ціна, $, вік с], зверху]
+//   суми — тис. $; стакан — Binance ф'ючерси, середнє за 5 хв. Рядки з однаковим [t, монета] (перезапуск) треба СУМУВАТИ.
+const DG = new Map(), D5 = 300e3, k3 = x => +(x / 1e3).toPrecision(4), SPOT = new Set(['bs', 'os', 'cb']);
+const dgOf = (c, T) => { const t = Math.floor(T / D5) * D5; if (Date.now() - t > D5 + 90e3) return null; const k = t + '|' + c; let d = DG.get(k); if (!d) DG.set(k, d = { t, c, f: [0, 0, 0, 0], g: [0, 0, 0, 0], l: [0, 0], n: 0, b: [0, 0, 0, 0, 0, 0] }); return d; };
+function dgFlush(all) { const by = {}, now = Date.now(); for (const [k, d] of DG) if (all || now - d.t > D5 + 90e3) { DG.delete(k); const m = d.b[0], w = LW[d.c] && now - LW[d.c].t < 300e3 ? LW[d.c].w : [], top = s => { const x = w.filter(q => q[0] === s).sort((a, b) => b[2] - a[2])[0]; return x ? [x[1], k3(x[2]), x[3]] : 0; }; (by[new Date(d.t).toISOString().slice(0, 7)] ||= []).push(JSON.stringify([d.t, d.c, d.f.slice(0, 2).map(k3), d.f.slice(2).map(k3), d.g.map(k3), d.l.map(k3), d.n, m ? [m, +(d.b[1] / m).toPrecision(7), ...d.b.slice(2).map(x => k3(x / m))] : 0, top('b'), top('a')])); }
+  for (const [q, L] of Object.entries(by)) fs.appendFileSync(F(`dig-${q}.jsonl`), L.join('\n') + '\n'); }
+setInterval(() => { try { dgFlush(false); } catch (e) { errLog('стислий запис', e); } }, 20e3);
 const CAP = startCapit({ F, LIST, log }); // тіньова модель «капітуляція → відскок» (16.12.2026)
 const SML = startSmall({ F, LIST, log }); // тіньовий журнал «проти дрібних» (22.12.2026)
 
@@ -74,10 +83,11 @@ function trade(c, v, T, price, usd, sell, bf) {
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
   fm(c, v, T, usd, sell);
+  { const d = dgOf(c, T); if (d) { const i = (SPOT.has(v) ? 0 : 2) + (sell ? 1 : 0); d.f[i] += usd; d.n++; if (usd >= BIG) d.g[i] += usd; } }
   try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
-function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
+function liq(c, v, T, side, price, usd) { stat.msg[v + 'L'] = (stat.msg[v + 'L'] || 0) + 1; out.liq.push([T, c, v, side, price, Math.round(usd)]); { const d = dgOf(c, T); if (d) d.l[side === 'L' ? 0 : 1] += usd; } try { CAP.onLiq(c, side, T, usd); } catch (e) { errLog('capit liq', e); } }
 
 // ---------- websocket з автоперепідключенням ----------
 function socket(name, url, { onOpen, onMsg, onClose, ping, pingMs = 10e3, staleMs = 20e3 }) {
@@ -316,8 +326,8 @@ function liveBook(c) {
     }
     for (const [k, w] of B.walls) if (!now.has(k)) {
       const crossed = w.s === 'b' ? bb < w.p : ba > w.p;
-      const far = Math.abs(w.p / mid - 1) > BOOK_WIN;
-      if (t - w.t0 >= minLife || crossed) out.wev.push([t, c, w.s, w.p, Math.round(w.max), t - w.t0, crossed ? 'eaten' : far ? 'away' : 'pulled', +w.d0.toFixed(3)]);
+      
+      if (t - w.t0 >= minLife || crossed) { /* wev більше не пишемо */ }
       else B.flick[w.s === 'b' ? 0 : 1]++;
       B.walls.delete(k);
     }
@@ -332,7 +342,7 @@ function liveBook(c) {
     const sumB = bands.map(b => { let s = 0; for (const [p, q] of B.bids) if (p >= mid * (1 - b)) s += p * q; return Math.round(s); });
     const sumA = bands.map(b => { let s = 0; for (const [p, q] of B.asks) if (p <= mid * (1 + b)) s += p * q; return Math.round(s); });
     const top = (mp, side) => [...mp].filter(([p]) => side === 'b' ? p >= mid * 0.98 : p <= mid * 1.02).map(([p, q]) => [p, Math.round(p * q)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
-    out.book.push([Date.now(), c, +mid.toPrecision(7), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0];
+    out.book.push([Date.now(), c, +mid.toPrecision(7), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0]; { const d = dgOf(c, Date.now()); if (d) { d.b[0]++; d.b[1] += mid; d.b[2] += sumB[0]; d.b[3] += sumA[0]; d.b[4] += sumB[2]; d.b[5] += sumA[2]; } }
     for (const p of B.bids.keys()) if (p < mid * (1 - BOOK_WIN)) B.bids.delete(p);
     for (const p of B.asks.keys()) if (p > mid * (1 + BOOK_WIN)) B.asks.delete(p);
     S.lv = B.bids.size + B.asks.size;
@@ -379,7 +389,7 @@ setInterval(() => {
   try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
   try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);
-process.once('SIGTERM', () => { try { flush(true); } catch {} process.exit(0); });
+process.once('SIGTERM', () => { try { flush(true); } catch {} try { dgFlush(true); } catch {} process.exit(0); });
 process.on('uncaughtException', e => errLog('uncaught', e));
 process.on('unhandledRejection', e => errLog('rejection', e));
 

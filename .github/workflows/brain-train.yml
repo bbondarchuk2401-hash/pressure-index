@@ -1,0 +1,22 @@
+name: brain-train
+# «Мозок»: 1-го числа щомісяця довчити на оцінках із сервера, скласти іспит проти чинної моделі, замінити, якщо не гірша. Правила — у brain/train.py.
+on:
+  schedule:
+    - cron: '17 3 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q lightgbm==4.7.0 numpy
+      - run: python3 brain/train.py --server https://165-22-69-27.sslip.io
+      - name: save
+        run: |
+          git add brain/model.json brain/exams.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="brain-bot" -c user.email="brain-bot@users.noreply.github.com" commit -qm "Мозок: щомісячне навчання й іспит"
+          git push -q
