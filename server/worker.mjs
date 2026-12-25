@@ -27,6 +27,7 @@ import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (2
 import { startSqueeze } from './squeeze.mjs'; // «затиснуті шорти», лонг (24.12.2026)
 import { startQuiet } from './quiet.mjs'; // «тихий злам», шорт (24.12.2026)
 import { startCompass } from './compass.mjs'; // «Компас 3», лонг і шорт + шанс дійти до рівня (24.12.2026)
+import { startSide } from './side.mjs'; // «Бік BTC»: усі дані разом → один прогноз (25.12.2026)
 import { startBrain } from './brain.mjs'; // «Мозок»: вчиться обирати монету, розбирає кожну угоду (24.12.2026)
 import { startEvening } from './evening.mjs'; // «вечір США» (23.12.2026)
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
@@ -41,7 +42,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -279,6 +280,7 @@ http.createServer(async (req, res) => {
     if (u === '/news') return NEWS ? send(res, 200, NEWS.get()) : send(res, 503, { ok: false, err: 'новини не працюють' });
     if (u === '/squeeze') return SQZ ? send(res, 200, SQZ.get()) : send(res, 503, { ok: false, err: '«затиснуті шорти» не працює' });
     if (u === '/compass') return CPS ? send(res, 200, CPS.get()) : send(res, 503, { ok: false, err: '«компас» не працює' });
+    if (u === '/side') return SDE ? send(res, 200, SDE.get()) : send(res, 503, { ok: false, err: '«бік BTC» не працює' });
     if (u === '/brain') return BRN ? send(res, 200, BRN.get()) : send(res, 503, { ok: false, err: '«мозок» не працює' });
     if (u === '/brain-review') return BRN ? send(res, 200, BRN.review(Math.min(400, Math.max(1, +(new URL(req.url, 'http://x').searchParams.get('days')) || 7)))) : send(res, 503, { ok: false, err: '«мозок» не працює' }); // посилка для тижневої незалежної перевірки
     if (u === '/reach') { const j = CPS && CPS.reach(); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'ще рахується' }); }
@@ -312,8 +314,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(brain-rows|brain-lab|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(brain-rows|brain-lab|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(brain-rows|brain-lab|side-rows|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
+      if (!/^(brain-rows|brain-lab|side-rows|dig)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
@@ -345,6 +347,7 @@ try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pus
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
 try { SQZ = startSqueeze({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('затиснуті шорти не стартували', e.message); }
 try { CPS = startCompass({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('компас не стартував', e.message); }
+try { SDE = startSide({ F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('бік BTC не стартував', e.message); }
 try { BRN = startBrain({ LIST, F, log, J, readJ, writeJ, sleep, MODEL: new URL('../brain/model.json', import.meta.url), NORM: new URL('../brain/norm.json', import.meta.url).pathname }); } catch (e) { log('мозок не стартував', e.message); }
 try { QBK = startQuiet({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('тихий злам не стартував', e.message); }
 try { CRW = startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('натовп не стартував', e.message); }
