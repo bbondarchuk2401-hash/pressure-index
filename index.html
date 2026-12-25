@@ -241,6 +241,19 @@ header h1{font-size:20px;margin:0}
 <details class="hp"><summary>Що означають лінії</summary><div class="mut sm" id="chn" style="margin-top:6px">Свічки — Bybit Perp, час київський. Лінії — по 3 найбільші скупчення заявок з кожного боку в межах ±1% зі зведеного стакану всіх 7 майданчиків (рівні зведені в кошики по 0,05% ціни): зелені — біди (покупці), червоні — аски (продавці). ×N — у скільки разів більше за медіану стакану: від ×2 — суцільна лінія, від ×3 і ×5 — товща; нижче ×2 — пунктир (звичайний рівень, не стіна). Далекі полки (довгий пунктир) — найбільші скупчення в межах ±15% поза ±1%, кошики по 0,5% ціни, з глибоких стаканів Binance Spot (5000 рівнів), OKX Spot (5000) і Coinbase; оновлюються раз на 5 хв. Вони не розтягують шкалу — щоб побачити, віддали графік або вибери 4 год. Стрілки «А $…» — айсберги на Binance Perp (сервер, 48 год): зелена під свічкою — продавці били в бід, а він поповнювався й устояв; червона над свічкою — те саме з асками. Це ознака поглинання, не сигнал входу; у картки «Аналізу» не входить, доки не буде бектесту.</div></details>
 </section>
 </main>
+<main id="v-spot" hidden>
+<style>
+#spc{margin:0 0 14px}#spc svg{display:block;width:100%;height:170px;touch-action:pan-y}#spc .cap{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}
+#spl .rw{margin:0 0 8px}#spl .rw>summary{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}#spl .rw>summary em{display:block;font-style:normal;color:var(--mut);font-size:13px}#spl .spz{min-width:70px;text-align:end;font-weight:600}#spl .bd{padding:0 14px 12px}
+#spt{width:100%;min-height:230px;font:14px/1.5 var(--mono);color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:16px}
+</style>
+<div id="spa" class="ans"><b>Мій спот</b><span>Завантаження…</span></div>
+<section class="card" id="spc" hidden></section>
+<div id="spl"></div>
+<details class="mo" id="spe" hidden><summary><b>Змінити список</b><span>монета, кількість, скільки вкладено</span></summary><div>
+<p class="mut sm" style="margin:0 0 8px">Кожна монета з нового рядка: назва, кількість, вкладено в USDT. Наприклад: SOL 2,5 400</p>
+<textarea id="spt" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-label="Список монет"></textarea><button id="sps" class="btm">Зберегти</button><div id="spm" class="sm mut" style="margin-top:8px" role="status"></div></div></details>
+</main>
 <main id="v-etf" hidden>
 <style>
 #ea{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
@@ -865,9 +878,9 @@ function drAttach(){if(DR.prim||!CS||!CS.attachPrimitive)return;
 $('v-an').addEventListener('click',e=>{const m=e.target.closest('button.mgc');if(m)mgToChart(m.dataset.id)});
 
 /* вкладки */
-const VIEWS=['now','home','chart','etf','traders','moves','news','radar','jr','an'];
-const GRP=[{t:'Зараз',v:['now'],n:['']},{t:'Монета',v:['home','chart'],n:['Огляд','Графік']},{t:'Ринок',v:['radar','moves','traders','etf'],n:['Стакани','Кити','Топ-30','Фонди']},{t:'Новини',v:['news'],n:['']},{t:'Перевірка',v:['an','jr'],n:['Системи','Старі журнали']}],LASTV={};
-function show(v){if(!VIEWS.includes(v))v='now';const gr=GRP.find(g=>g.v.includes(v));LASTV[gr.v[0]]=v;$('ttl').textContent=gr.t;$('sub').hidden=gr.v.length<2;$('sub').innerHTML=gr.v.map((x,i)=>`<button data-v="${x}" class="${x===v?'on':''}">${gr.n[i]}</button>`).join('');$('upd').hidden=v!=='home'&&v!=='chart';if(v==='now')nowOpen();if(v==='home')rchGo();for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===gr.v[0]);const nx=v==='now'||v==='etf'||v==='traders'||v==='moves'||v==='an'||v==='radar'||v==='jr'||v==='news';if(v==='news')nwOpen();if(v==='jr')jrOpen();else jrStop();if(v==='an')anOpen();if(v==='radar')rdOpen();else rdStop();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
+const VIEWS=['now','home','chart','spot','etf','traders','moves','news','radar','jr','an'];
+const GRP=[{t:'Зараз',v:['now'],n:['']},{t:'Монета',v:['home','chart','spot'],n:['Огляд','Графік','Мій спот']},{t:'Ринок',v:['radar','moves','traders','etf'],n:['Стакани','Кити','Топ-30','Фонди']},{t:'Новини',v:['news'],n:['']},{t:'Перевірка',v:['an','jr'],n:['Системи','Старі журнали']}],LASTV={};
+function show(v){if(!VIEWS.includes(v))v='now';const gr=GRP.find(g=>g.v.includes(v));LASTV[gr.v[0]]=v;$('ttl').textContent=gr.t;$('sub').hidden=gr.v.length<2;$('sub').innerHTML=gr.v.map((x,i)=>`<button data-v="${x}" class="${x===v?'on':''}">${gr.n[i]}</button>`).join('');$('upd').hidden=v!=='home'&&v!=='chart';if(v==='now')nowOpen();if(v==='home')rchGo();for(const x of VIEWS)$('v-'+x).hidden=x!==v;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.v===gr.v[0]);if(v==='spot')spOpen();const nx=v==='now'||v==='spot'||v==='etf'||v==='traders'||v==='moves'||v==='an'||v==='radar'||v==='jr'||v==='news';if(v==='news')nwOpen();if(v==='jr')jrOpen();else jrStop();if(v==='an')anOpen();if(v==='radar')rdOpen();else rdStop();$('chips').hidden=nx;$('px').hidden=nx;if(v==='traders')trOpen();if(v==='moves')mvOpen();else ltStop();if(v==='etf'){initEtfChart();if(!EF)loadEtf();setTimeout(()=>ECH&&ECH.timeScale().fitContent(),80)}if(v==='chart'){chKey='';requestAnimationFrame(()=>loadChart(st.coin).catch(e=>{$('chn').textContent='Графік: '+e.message}))}$('scr').scrollTop=0}
 const goV=v=>{if((location.hash.slice(1)||'now')===v)show(v);else location.hash=v};
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const g=b.dataset.v;goV(LASTV[g]&&!b.classList.contains('on')?LASTV[g]:g)}});$('sub').addEventListener('click',e=>{const b=e.target.closest('button');if(b)goV(b.dataset.v)});
 window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -1199,6 +1212,7 @@ async function refreshNow(){if(RF)return;window.verCheck&&verCheck(true);RF=1;$(
   else if(v==='moves'){for(const a in MX.d)MX.d[a].t-=3e5;await trLoad();$('mst').textContent=$('trs').textContent;trMoves();mvCycle()}
   else if(v==='an'){AN.t=0;await anLoad()}
   else if(v==='news')await nwLoad();
+  else if(v==='spot')await spLoad();
  }catch(e){}finally{RF=0;$('rf').classList.remove('spin');$('ptr').classList.remove('spin');ptrSet(0)}}
 $('rf').addEventListener('click',refreshNow);
 let PY=null,PD=0;const ptrSet=d=>{const p=$('ptr');p.style.transition=d?'none':'transform .2s,opacity .2s';p.style.transform=`translateY(${Math.min(d,90)-60}px) rotate(${d*3}deg)`;p.style.opacity=d?Math.min(1,d/70):0};
@@ -1357,6 +1371,38 @@ function keyRender(){const el=$('kst');if(!el)return;
  :`<span class="r">${KEYST==='bad'?'Ключ на цьому пристрої не підходить.':'На цьому пристрої немає ключа'}</span> — лише перегляд. Відкрий тут посилання з ключем, яке покаже інший твій пристрій («Підключити інший пристрій»), або встав ключ: <input id="kin" style="font:inherit;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;min-height:36px;width:100%;margin-top:6px" placeholder="ключ"><button id="kset" class="tochart" style="margin:6px 0 0">Зберегти ключ</button>`;
  const sh=$('kshow');if(sh)sh.onclick=()=>{const url=location.origin+location.pathname+'#key='+KEY;$('klink').innerHTML=`<div style="margin-top:8px">Відкрий це посилання на іншому своєму пристрої (наприклад, надішли собі в «Збережене» і відкрий у Safari, а на iPad — у програмі з іконки). Нікому його не пересилай — з ним можна змінювати твої дані.</div><input readonly value="${esc(url)}" style="font:inherit;font-size:12px;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;width:100%;margin-top:6px" onclick="this.select()"><button id="kcopy" class="tochart" style="margin:6px 0 0">Копіювати</button>`;$('kcopy').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('kcopy').textContent='Скопійовано'}catch(_){}}};
  const ks=$('kset');if(ks)ks.onclick=()=>{const v=($('kin').value||'').trim().replace(/^.*#key=/,'');if(v.length>=20){KEY=v;lset('lpi_key',v);keyInit()}}}
+/* «Мій спот» (25.12.2026): приватний портфель. Дані — лише з сервера і лише з ключем; на пристрої та в коді не зберігаються */
+const SP={d:null,tm:null,ed:0};
+const spN=(x,d=2)=>x.toLocaleString('uk-UA',{minimumFractionDigits:d,maximumFractionDigits:d}),spS=x=>(x>0?'+':x<0?'−':'')+spN(Math.abs(x)),spP=x=>(x>0?'+':x<0?'−':'')+spN(Math.abs(x),1)+' %',spC=x=>x>0?'gp':x<0?'rp':'';
+function spMsg(h,t){$('spa').innerHTML=`<b>${h}</b><span>${t}</span>`;$('spc').hidden=true;$('spl').innerHTML='';$('spe').hidden=true}
+async function spLoad(){let r;if(!KEY)return spMsg('Потрібен твій ключ','Цей розділ бачиш лише ти. На пристрої з ключем відкрий Перевірка → Сповіщення і сервер → «Підключити інший пристрій».');
+ try{r=await fetch(SRV+'/spot',{headers:KH(),cache:'no-store',signal:AbortSignal.timeout(12000)})}catch(e){if(!SP.d)spMsg('Сервер не відповідає','Спробуй оновити за хвилину.');return}
+ if(r.status===403){SP.d=null;return spMsg('Ключ не підходить','Підключи цей пристрій посиланням із пристрою, де ключ працює.')}
+ if(!r.ok){if(!SP.d)spMsg(r.status===404?'Сервер ще оновлюється':'Розділ тимчасово не працює',r.status===404?'Це триває до 10 хвилин.':'Спробуй трохи згодом.');return}
+ SP.d=await r.json();spRender()}
+function spRender(){const d=SP.d,I=d.items;$('spe').hidden=false;if(!SP.ed)$('spt').value=I.map(x=>`${x.c} ${x.q} ${x.u}`).join('\n');
+ if(!I.length){$('spa').innerHTML='<b>Список порожній</b><span>Встав свої монети нижче і натисни «Зберегти».</span>';$('spe').open=true;$('spc').hidden=true;$('spl').innerHTML='';return}
+ const ok=I.filter(x=>x.p>0),no=I.filter(x=>!(x.p>0)),V=ok.reduce((s,x)=>s+x.q*x.p,0),U=ok.reduce((s,x)=>s+x.u,0),R=V-U;
+ $('spa').innerHTML=ok.length?`<b>${spN(V)} USDT</b><span><span class="${spC(R)}">${spS(R)} USDT${U?` (${spP(R/U*100)})`:''}</span> від вкладених ${spN(U)} USDT.${no.length?` Без ${no.map(x=>esc(x.c)).join(', ')}: ціни ще немає.`:''} ${d.t?'Ціни Bybit, '+new Date(d.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+'.':''}</span>`:'<b>Рахую…</b><span>Ціни з’являться за хвилину.</span>';
+ if(!ok.length||d.busy&&no.length)setTimeout(()=>{if(!$('v-spot').hidden)spLoad()},8000);
+ const op=new Set([...$('spl').querySelectorAll('details[open]')].map(x=>x.dataset.c)),tr=t=>t==null?'<span class="mut">мало даних</span>':t>0?'<span class="gp">вгору</span>':t<0?'<span class="rp">вниз</span>':'без напряму',wl=(w,p)=>w?`${fpx(w[0])} <em>${spP((w[0]/p-1)*100)}, ${fm(w[1]).replace('+','')}, ×${spN(w[2],1)}${w[3]>=5?`, стоїть ${w[3]>=60?Math.floor(w[3]/60)+' год':w[3]+' хв'}`:''}</em>`:'<span class="mut">немає в межах 5 %</span>';
+ $('spl').innerHTML=I.slice().sort((a,b)=>b.q*(b.p||0)-a.q*(a.p||0)).map(x=>{const v=x.q*(x.p||0),a=x.u/x.q,g=x.u?(v/x.u-1)*100:0,h=x.p>0;return`<details class="rw" data-c="${esc(x.c)}"${op.has(x.c)?' open':''}><summary><b>${esc(x.c)}<em>${h?`${fpx(x.p)}${x.d!=null?` · ${spP(x.d)} за добу`:''}`:'ціни немає'}</em></b><span>${h?spN(v):'—'}</span><span class="spz ${h&&x.u?spC(g):''}">${h&&x.u?spP(g):''}</span></summary><div class="bd">
+ <div class="cr"><span>Середня ціна</span><b>${fpx(a)}</b></div><div class="cr"><span>Вкладено</span><b>${spN(x.u)} USDT</b></div>${h?`<div class="cr"><span>Результат</span><b class="${spC(v-x.u)}">${spS(v-x.u)} USDT</b></div>
+ <div class="cr"><span>До нуля</span><b>${a>x.p?`має вирости у ${spN(a/x.p,1)} раза <em>+${spN((a/x.p-1)*100,0)} %</em>`:'вже в плюсі'}</b></div>
+ <div class="cr"><span>Тренд</span><b>1D ${tr(x.t1)} · 4h ${tr(x.t4)}</b></div><div class="cr"><span>Покупці стоять</span><b>${wl(x.b,x.p)}</b></div><div class="cr"><span>Продавці стоять</span><b>${wl(x.a,x.p)}</b></div>`:''}</div></details>`}).join('');
+ spChart(d.hist||[],V)}
+function spChart(h,V){const el=$('spc');if(h.length<5){el.hidden=true;return}el.hidden=false;const D=[...h,[Date.now(),V]],f=t=>new Date(t).toLocaleDateString('uk-UA',{day:'numeric',month:'short',year:'numeric'}),cap=(t,v)=>`<span>${f(t)}</span><b style="color:var(--ink)">${spN(v)} USDT</b>`;
+ el.innerHTML=`<h2>Вартість цих монет за рік</h2><div class="cap"></div><svg role="img" aria-label="Графік вартості портфеля"></svg><p class="mut sm" style="margin:8px 0 0">Сьогоднішні кількості за цінами кожного дня. Проведи по графіку, щоб побачити дату.</p>`;
+ const s=el.querySelector('svg'),c=el.querySelector('.cap'),W=Math.max(200,el.clientWidth-30),HH=170,v=D.map(x=>x[1]),hi=Math.max(...v),lo=Math.min(...v),X=i=>i/(D.length-1)*W,Y=y=>18+(1-(y-lo)/((hi-lo)||1))*(HH-40),cl=v[v.length-1]>=v[0]?'var(--g)':'var(--r)',pt=D.map((x,i)=>X(i).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' '),e=v.indexOf(hi),l=v.lastIndexOf(lo),tx=(i,y,q)=>`<text x="${Math.max(0,Math.min(W,X(i)))}" y="${y}" text-anchor="${X(i)<60?'start':X(i)>W-60?'end':'middle'}" fill="#8592a3" font-size="12">${q}</text>`;
+ s.setAttribute('viewBox',`0 0 ${W} ${HH}`);s.innerHTML=`<polygon points="0,${HH-16} ${pt} ${W},${HH-16}" fill="${cl}" opacity=".1"/><polyline points="${pt}" fill="none" stroke="${cl}" stroke-width="2" stroke-linejoin="round"/>${tx(e,12,spN(hi,0))}${tx(l,HH-3,spN(lo,0))}<line y1="16" y2="${HH-16}" stroke="#8592a3" stroke-dasharray="3 3" visibility="hidden"/>`;
+ const ln=s.querySelector('line'),L=D[D.length-1],off=()=>{ln.setAttribute('visibility','hidden');c.innerHTML=cap(L[0],L[1])};off();
+ const mv=ev=>{const b=s.getBoundingClientRect(),i=Math.max(0,Math.min(D.length-1,Math.round((ev.clientX-b.left)/b.width*(D.length-1))));ln.setAttribute('x1',X(i));ln.setAttribute('x2',X(i));ln.setAttribute('visibility','visible');c.innerHTML=cap(D[i][0],D[i][1])};s.onpointermove=mv;s.onpointerdown=mv;s.onpointerleave=off;s.onpointercancel=off}
+function spParse(t){const I=[],seen={};for(const [i,l]of t.split('\n').entries()){if(!l.trim())continue;const m=l.trim().toUpperCase().match(/^([A-Z0-9]{1,12})[\s;:]+(\d+(?:[.,]\d+)?)[\s;:]+(\d+(?:[.,]\d+)?)$/),q=m&&+m[2].replace(',','.'),u=m&&+m[3].replace(',','.');if(!m||!(q>0))throw new Error(`Рядок ${i+1} не зрозумів: «${l.trim()}». Має бути назва, кількість, вкладено.`);if(seen[m[1]])throw new Error(m[1]+' є у списку двічі.');seen[m[1]]=1;I.push({c:m[1],q,u})}return I}
+$('spt').addEventListener('input',()=>{SP.ed=1});
+$('sps').addEventListener('click',async()=>{const m=$('spm');let I;try{I=spParse($('spt').value)}catch(e){m.textContent=e.message;return}
+ if(!I.length&&SP.d&&SP.d.items.length&&!$('sps').dataset.z){$('sps').dataset.z=1;m.textContent='Список порожній. Натисни «Зберегти» ще раз, щоб усе прибрати.';return}delete $('sps').dataset.z;m.textContent='Зберігаю…';
+ try{const r=await fetch(SRV+'/spot',{method:'POST',headers:{'Content-Type':'application/json',...KH()},body:JSON.stringify({items:I})});if(!r.ok)throw new Error(r.status===403?'ключ не підходить':'сервер не прийняв список');SP.ed=0;m.textContent='Збережено.';if(I.length)$('spe').open=false;await spLoad();$('scr').scrollTop=0}catch(e){m.textContent='Не збережено: '+e.message}});
+function spOpen(){spLoad();if(!SP.tm)SP.tm=setInterval(()=>{if(!$('v-spot').hidden&&!document.hidden)spLoad()},6e4)}
 const b64u=x=>{const p='='.repeat((4-x.length%4)%4),r=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
 async function pushState(){const el=$('pst');if(!el)return;
  if(!('serviceWorker'in navigator)||!('PushManager'in window)){el.innerHTML='Тут сповіщення недоступні. На iPad/iPhone — лише з іконки «Тиск» на головному екрані (iOS 16.4+).';return}

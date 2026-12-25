@@ -32,6 +32,7 @@ import { startBrain } from './brain.mjs'; // «Мозок»: вчиться об
 import { startEvening } from './evening.mjs'; // «вечір США» (23.12.2026)
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
+import { startSpot } from './spot.mjs'; // «Мій спот»: приватний портфель, лише з ключем (25.12.2026)
 import zlib from 'node:zlib';
 import { fork } from 'node:child_process';
 import os from 'node:os';
@@ -42,7 +43,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -302,6 +303,13 @@ http.createServer(async (req, res) => {
       if (!KEYH) { KEYH = { h: hk(k), t: Date.now() }; writeJ(F('key.json'), KEYH); log('ключ власника встановлено'); return send(res, 200, { ok: true, claimed: true }); }
       return hk(k) === KEYH.h ? send(res, 200, { ok: true }) : send(res, 403, { ok: false, err: 'ключ уже встановлено іншим пристроєм' });
     }
+    // «Мій спот»: і читання, і запис — лише з ключем власника
+    if (u === '/spot') {
+      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
+      if (!SPT) return send(res, 503, { ok: false, err: '«мій спот» не працює' });
+      if (req.method === 'POST') return SPT.set(await readBody(req)) ? send(res, 200, { ok: true }) : send(res, 400, { ok: false, err: 'перевір список' });
+      return send(res, 200, SPT.get());
+    }
     // малюнки на графіку — спільні для всіх пристроїв (останній запис перемагає, окремо для кожної монети)
     if (u === '/drawings' && req.method === 'GET') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); const all = DRAW; return send(res, 200, c ? (all[c] || { t: 0, items: [] }) : Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.t]))); }
     if (u === '/drawings' && req.method === 'POST') {
@@ -354,6 +362,7 @@ try { CRW = startCrowd({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE })
 try { EVE = startEvening({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('вечір США не стартував', e.message); }
 try { FLU = startFlush({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('викид не стартував', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
+try { SPT = startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }); } catch (e) { log('мій спот не стартував', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
