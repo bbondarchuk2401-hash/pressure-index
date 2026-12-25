@@ -16,9 +16,9 @@ export function picker(R = WH_RULES) { const G = { K: [], T: [], L: [] }, key = 
   const cut = g => { G[g].sort((x, y) => key[g](x) - key[g](y)); G[g].length = Math.min(G[g].length, R.n); }, put = (g, x) => { G[g].push(x); if (G[g].length > 300) cut(g); };
   return { add(x) { n++; if (!(x.av > 0) || !(x.v / x.av < R.turn)) return; if (x.av >= R.big) put('K', x); if (x.av >= R.min && x.m > 0 && x.all > 0) put('T', x); if (x.av >= R.min && x.m < 0 && x.all < 0) put('L', x); }, done() { for (const g in G) cut(g); return { n, G }; } }; }
 export async function scanBoard(body, P) { // ≈ 48 тис. рядків: читаємо потоком, у пам'яті лише поточний шматок
-  const D = new TextDecoder(), mark = '{"ethAddress"'; let b = '', on = false, head = '';
-  for await (const ch of body) { b += D.decode(ch, { stream: true }); if (head.length < 200) head = b.slice(0, 200); let i = on ? 0 : b.indexOf(mark); if (i < 0) { b = b.slice(-mark.length); continue; } on = true; let j; while ((j = b.indexOf(mark, i + 1)) > 0) { P.add(row(b.slice(i, j).replace(/[\s,]+$/, ''))); i = j; } b = b.slice(i); }
-  b += D.decode(); if (on) { const e = b.lastIndexOf(']'); P.add(row(b.slice(0, e).trim())); } const q = P.done(); if (!q.n) throw new Error('рейтинг: немає рядків, початок «' + head + '»'); return q; }
+  const D = new TextDecoder(), mark = '"ethAddress"'; let b = '', on = false, head = '';
+  for await (const ch of body) { b += D.decode(ch, { stream: true }); if (head.length < 200) head = b.slice(0, 200); let i = on ? 0 : b.indexOf(mark); if (i < 0) { b = b.slice(-mark.length); continue; } on = true; let j; while ((j = b.indexOf(mark, i + 1)) > 0) { P.add(row('{' + b.slice(i, j).replace(/\s*,\s*\{\s*$/, ''))); i = j; } b = b.slice(i); }
+  b += D.decode(); if (on) { const e = b.lastIndexOf(']'); P.add(row('{' + b.slice(0, e).trim())); } const q = P.done(); if (!q.n) throw new Error('рейтинг: немає рядків, початок «' + head + '»'); return q; }
 const sg = v => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v));
 export function onFill(W, x, R = WH_RULES) { // угода гаманця → серія; повертає серію, якщо саме зараз набрано поріг нової позиції
   if (!okC(x.coin)) return null; const sz = +x.sz, px = +x.px, s0 = +x.startPosition, e = s0 + (x.side === 'B' ? sz : -sz), k = x.coin; let s = W.s[k];
