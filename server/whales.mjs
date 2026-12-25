@@ -11,14 +11,14 @@ import fs from 'node:fs';
 export const WH_RULES = { n: 30, big: 1e6, min: 5e4, turn: 300, gap: 30 * 6e4, open: 1e5, move: 5e4, late: 15 * 6e4, hold: 4 * 36e5, stop: 1.5, fee: 0.2, need: 200, days: 30, need2: 400, good: 1.3, bad: 1 };
 const HL = 'https://api.hyperliquid.xyz/info', LB = 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard', H = 36e5, M1 = 6e4;
 const okC = c => /^[A-Za-z0-9]+$/.test(c || ''); // без спота (@N, A/B) і чужих ринків (xyz:…)
-export function row(txt) { const r = JSON.parse(txt), w = Object.fromEntries(r.windowPerformances.map(([k, v]) => [k, { pnl: +v.pnl, vlm: +v.vlm }])); return { a: r.ethAddress.toLowerCase(), av: +r.accountValue, m: w.month.pnl, all: w.allTime.pnl, v: w.month.vlm }; }
+export function row(txt) { let r; try { r = JSON.parse(txt); } catch (e) { throw new Error('рядок рейтингу: ' + e.message + ' «' + txt.slice(0, 160) + '…' + txt.slice(-60) + '»'); } const w = Object.fromEntries(r.windowPerformances.map(([k, v]) => [k, { pnl: +v.pnl, vlm: +v.vlm }])); return { a: r.ethAddress.toLowerCase(), av: +r.accountValue, m: w.month.pnl, all: w.allTime.pnl, v: w.month.vlm }; }
 export function picker(R = WH_RULES) { const G = { K: [], T: [], L: [] }, key = { K: x => -x.av, T: x => -x.m, L: x => x.m }; let n = 0;
   const cut = g => { G[g].sort((x, y) => key[g](x) - key[g](y)); G[g].length = Math.min(G[g].length, R.n); }, put = (g, x) => { G[g].push(x); if (G[g].length > 300) cut(g); };
   return { add(x) { n++; if (!(x.av > 0) || !(x.v / x.av < R.turn)) return; if (x.av >= R.big) put('K', x); if (x.av >= R.min && x.m > 0 && x.all > 0) put('T', x); if (x.av >= R.min && x.m < 0 && x.all < 0) put('L', x); }, done() { for (const g in G) cut(g); return { n, G }; } }; }
 export async function scanBoard(body, P) { // ≈ 48 тис. рядків: читаємо потоком, у пам'яті лише поточний шматок
-  const D = new TextDecoder(), mark = '{"ethAddress"'; let b = '', on = false;
-  for await (const ch of body) { b += D.decode(ch, { stream: true }); let i = on ? 0 : b.indexOf(mark); if (i < 0) { b = b.slice(-mark.length); continue; } on = true; let j; while ((j = b.indexOf(mark, i + 1)) > 0) { P.add(row(b.slice(i, j).replace(/[\s,]+$/, ''))); i = j; } b = b.slice(i); }
-  b += D.decode(); if (on) { const e = b.lastIndexOf(']'); P.add(row(b.slice(0, e).trim())); } return P.done(); }
+  const D = new TextDecoder(), mark = '{"ethAddress"'; let b = '', on = false, head = '';
+  for await (const ch of body) { b += D.decode(ch, { stream: true }); if (head.length < 200) head = b.slice(0, 200); let i = on ? 0 : b.indexOf(mark); if (i < 0) { b = b.slice(-mark.length); continue; } on = true; let j; while ((j = b.indexOf(mark, i + 1)) > 0) { P.add(row(b.slice(i, j).replace(/[\s,]+$/, ''))); i = j; } b = b.slice(i); }
+  b += D.decode(); if (on) { const e = b.lastIndexOf(']'); P.add(row(b.slice(0, e).trim())); } const q = P.done(); if (!q.n) throw new Error('рейтинг: немає рядків, початок «' + head + '»'); return q; }
 const sg = v => (Math.abs(v) < 1e-9 ? 0 : Math.sign(v));
 export function onFill(W, x, R = WH_RULES) { // угода гаманця → серія; повертає серію, якщо саме зараз набрано поріг нової позиції
   if (!okC(x.coin)) return null; const sz = +x.sz, px = +x.px, s0 = +x.startPosition, e = s0 + (x.side === 'B' ? sz : -sz), k = x.coin; let s = W.s[k];
@@ -35,12 +35,13 @@ export function digest(L, f) { const D = L.filter(e => e.st === 'done' && f(e)),
   return { n: D.length, open: L.filter(e => e.st === 'open' && f(e)).length, win: D.length ? +(w.length / D.length).toFixed(3) : null, pf: z > 0 ? +(s(w, e => e.R) / z).toFixed(2) : null, sumR: +S.toFixed(2), usd: +(S * 4.725).toFixed(2), n24: a.length, r24: a.length ? +(s(a, e => e.r24) / a.length).toFixed(2) : null, over24: a.length ? +(s(a, e => e.r24 - (e.side === 'L' ? 1 : -1) * e.b24) / a.length).toFixed(2) : null }; }
 
 export function startWhales({ F, log, readJ, writeJ, sleep, fetchFn = fetch, step = 2500 }) {
-  const R = WH_RULES, S = readJ(F('whales.json'), { since: Date.now(), day: '', set: [], w: {}, list: [], pos: null, posH: 0 }); let err = null, wt = { m: 0, u: 0, peak: 0 }, pause = 0, cyc = null, tryAt = 0, moves = 0;
+  const R = WH_RULES, S = readJ(F('whales.json'), { since: Date.now(), day: '', set: [], w: {}, list: [], pos: null, posH: 0 }); let err = null, wt = { m: 0, u: 0, peak: 0 }, pause = 0, pickErr = null, cyc = null, tryAt = 0, moves = 0;
   const ym = t => new Date(t).toISOString().slice(0, 7), add = (n, L) => { if (L.length) fs.appendFileSync(F(`whale-${n}-${ym(Date.now())}.jsonl`), L.map(x => JSON.stringify(x)).join('\n') + '\n'); };
   async function hl(q, w) { if (Date.now() < pause) await sleep(pause - Date.now()); const m = Math.floor(Date.now() / M1); if (wt.m !== m) Object.assign(wt, { m, u: 0 }); if (wt.u + w > 900) { await sleep(M1 - Date.now() % M1 + 300); Object.assign(wt, { m: Math.floor(Date.now() / M1), u: 0 }); } // ліміт біржі 1 200 на хвилину
     wt.u += w; const r = await fetchFn(HL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q), signal: AbortSignal.timeout(20e3) }); if (r.status === 429) { pause = Date.now() + 12e4; throw new Error('ліміт Hyperliquid, пауза 2 хв'); } if (!r.ok) throw new Error('Hyperliquid HTTP ' + r.status);
     const j = await r.json(); if (Array.isArray(j)) wt.u += Math.floor(j.length / (q.type === 'candleSnapshot' ? 60 : 20)); wt.peak = Math.max(wt.peak, wt.u); return j; }
-  async function pick() { const day = new Date().toISOString().slice(0, 10); if (S.day === day || Date.now() < tryAt) return; tryAt = Date.now() + 10 * M1;
+  async function pick() { const day = new Date().toISOString().slice(0, 10); if (S.day === day || Date.now() < tryAt) return; tryAt = Date.now() + 3 * M1; pickErr = 'читаю рейтинг'; try { await pick2(day); pickErr = null; } catch (e) { pickErr = new Date().toISOString().slice(11, 16) + ' UTC ' + e.message + (e.cause ? ' · ' + (e.cause.code || e.cause.message) : ''); throw e; } }
+  async function pick2(day) {
     const r = await fetchFn(LB, { signal: AbortSignal.timeout(12e4) }); if (!r.ok) throw new Error('рейтинг HTTP ' + r.status); const { n, G } = await scanBoard(r.body, picker(R)); if (n < 5000 || G.K.length < R.n || G.T.length < R.n || G.L.length < R.n) throw new Error('рейтинг неповний: ' + n);
     const m = new Map(), now = Date.now(); for (const g of 'KTL') for (const x of G[g]) m.set(x.a, (m.get(x.a) || '') + g); for (const a in S.w) if (!m.has(a)) { S.w[a].out.push(...Object.values(S.w[a].s)); flush(a, true); delete S.w[a]; }
     S.set = [...m].map(([a, g]) => ({ a, g })); for (const x of S.set) if (S.w[x.a]) S.w[x.a].g = x.g; else S.w[x.a] = { g: x.g, t: now, ids: [], s: {}, out: [] }; S.day = day; S.rows = n;
@@ -57,7 +58,7 @@ export function startWhales({ F, log, readJ, writeJ, sleep, fetchFn = fetch, ste
       if (e.st === 'open' && now >= e.t + R.hold + 90e3) { const K = await kl(e.c, e.t, e.t + R.hold); if (K.length) settle(e, K, R); else if (now > e.t + R.hold + 6 * H) e.st = 'без свічок'; }
       if (e.st === 'done' && e.r24 == null && !e.no24 && now >= e.t + 24 * H + 90e3) { const g = e.side === 'L' ? 1 : -1, z = e.t + 24 * H, x = await kl(e.c, z - 30 * M1, z), b = await kl('BTC', z - 30 * M1, z); if (x.length && b.length) { e.r24 = +(g * (x.at(-1)[3] / e.p - 1) * 100).toFixed(3); e.b24 = +((b.at(-1)[3] / e.b - 1) * 100).toFixed(3); } else if (now > z + 6 * H) e.no24 = 1; } } catch (x) { err = x.message; } }
     if (S.list.length > 6000) S.list = S.list.slice(-6000); }
-  async function positions() { const h = Math.floor(Date.now() / H) * H; if (S.posH >= h) return; const G = { K: [0, {}], T: [0, {}], L: [0, {}] }; let bad = 0;
+  async function positions() { const h = Math.floor(Date.now() / H) * H; if (S.posH >= h || !S.set.length) return; const G = { K: [0, {}], T: [0, {}], L: [0, {}] }; let bad = 0;
     for (const { a, g } of S.set) { try { const j = await hl({ type: 'clearinghouseState', user: a }, 2); for (const q of g) { G[q][0]++; for (const { position: p } of j.assetPositions || []) { if (!okC(p.coin)) continue; const v = +p.positionValue, o = G[q][1][p.coin] || (G[q][1][p.coin] = [0, 0, 0, 0]); if (+p.szi > 0) { o[0] += v; o[2]++; } else { o[1] += v; o[3]++; } } } } catch (e) { if (++bad > 10) throw e; } await sleep(200); }
     const t = Date.now(), L = Object.entries(G).map(([q, [n, m]]) => [t, q, n, Object.fromEntries(Object.entries(m).filter(([, o]) => o[0] + o[1] >= R.open).map(([c, o]) => [c, [Math.round(o[0]), Math.round(o[1]), o[2], o[3]]]))]); add('pos', L); S.pos = L; S.posH = h; }
   async function loop() { for (;;) { const t0 = Date.now(); let ok = 0, bad = null;
@@ -65,5 +66,5 @@ export function startWhales({ F, log, readJ, writeJ, sleep, fetchFn = fetch, ste
       for (const { a } of S.set) { try { await wallet(a); ok++; } catch (e) { bad = e.message; } await sleep(step); }
       try { await check(); } catch (e) { bad = e.message; } err = bad; writeJ(F('whales.json'), S); if (S.set.length) cyc = { t: Date.now(), sec: Math.round((Date.now() - t0) / 1000), ok, of: S.set.length }; await sleep(Math.max(5e3, 24e4 - (Date.now() - t0))); } }
   setTimeout(() => loop().catch(e => { err = e.message; log('великі гаманці: цикл зупинився', e.message); }), 18e4);
-  return { get: () => { const L = S.list, f = { M: e => e.cnt.M, K: e => e.cnt.M && /K/.test(e.g), T: e => e.cnt.M && /T/.test(e.g), L: e => e.cnt.L }; return { since: S.since, now: Date.now(), rules: R, err, cycle: cyc, weight: { peak: wt.peak, max: 1200 }, day: S.day, wallets: S.set.length, rows: S.rows, moves, sum: Object.fromEntries(Object.entries(f).map(([k, q]) => [k, digest(L, q)])), pos: S.pos, list: L.slice(-60).reverse() }; } };
+  return { get: () => { const L = S.list, f = { M: e => e.cnt.M, K: e => e.cnt.M && /K/.test(e.g), T: e => e.cnt.M && /T/.test(e.g), L: e => e.cnt.L }; return { since: S.since, now: Date.now(), rules: R, err, pickErr, cycle: cyc, weight: { peak: wt.peak, max: 1200 }, day: S.day, wallets: S.set.length, rows: S.rows, moves, sum: Object.fromEntries(Object.entries(f).map(([k, q]) => [k, digest(L, q)])), pos: S.pos, list: L.slice(-60).reverse() }; } };
 }
