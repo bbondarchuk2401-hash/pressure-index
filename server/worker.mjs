@@ -257,6 +257,24 @@ function mgDraw() {
   if (ch) { writeJ(F('drawings.json'), DRAW); log('магніт за трендом: малюнки змінено, монет', ch); }
 }
 
+// ---------- тестові позиції систем на графіку (25.12.2026, Богдан: «хай заодно малює позиції на графіку. Так ще і я буду дивитись») ----------
+// Відкриті угоди «Мозку», «Компаса 3», «Затиснутих шортів», «Натовпу в пастці» і прогноз «Бік BTC» по монетах списку. Позначка sy:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (sys-drawn.json).
+let SY_DONE = new Set(readJ(F('sys-drawn.json'), []));
+function sysItem(e, name) { const L = e.side === 'L', sd = e.id.startsWith('SD-'), done = e.st === 'done', R = done ? (sd ? (e.win ? 1 : -1) : e.R) : null;
+  return { k: 'pos', side: e.side, tu: sec(e.tIn), entry: +e.p, stop: +(sd ? (L ? e.dn : e.up) : e.sl), tp1: null, tp2: +(sd ? (L ? e.up : e.dn) : e.tp), c: e.c || 'BTC', lbl: name, from: e.id, sy: 1, st: done ? 'closed' : 'open', endu: null, tfu: sec(e.tIn), ttp1u: null,
+    tcu: done ? sec(e.tEnd) : null, exit: done ? +(sd ? (e.hit === 'L' ? e.up : e.hit === 'S' ? e.dn : L ? e.dn : e.up) : e.exitP) : null, res: done ? (sd ? (e.win ? 'влучив' : 'промах') : e.how) : null, R: R == null ? null : +(+R).toFixed(2) }; }
+function sysDraw() {
+  const now = Date.now(), keep = new Map(), own = new Set(LIST);
+  for (const [S, name] of [[BRN, 'Мозок'], [CPS, 'Компас'], [SQZ, 'Затиснуті шорти'], [CRW, 'Натовп у пастці'], [SDE, 'прогноз']]) { let L = []; try { L = S ? S.get().list : []; } catch {} for (const e of L || []) if (own.has(e.c || 'BTC') && e.id && e.tIn && (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3))) keep.set(e.id, sysItem(e, name)); }
+  const coins = new Set([...keep.values()].map(x => x.c)); for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.sy)) coins.add(c);
+  let ch = 0; for (const c of coins) { const old = (DRAW[c] && DRAW[c].items) || [], items = old.filter(x => !x.sy || keep.has(x.from)).map(x => x.sy ? keep.get(x.from) : x);
+    for (const [id, x] of keep) if (x.c === c && !SY_DONE.has(id) && !items.some(q => q.from === id)) items.push(x);
+    if (JSON.stringify(items) !== JSON.stringify(old)) { DRAW[c] = { t: Date.now(), items }; ch++; } }
+  const done = [...keep.keys()]; if (done.length !== SY_DONE.size || done.some(id => !SY_DONE.has(id))) { SY_DONE = new Set(done); writeJ(F('sys-drawn.json'), done); }
+  if (ch) { writeJ(F('drawings.json'), DRAW); log('позиції систем на графіку: змінено монет', ch); }
+}
+setTimeout(() => setInterval(() => { try { sysDraw(); } catch (e) { log('sysDraw', e.message); } }, 60e3), 200e3);
+
 // ---------- HTTP ----------
 const STARTED = Date.now();
 function send(res, code, obj) { res.statusCode = code; res.end(typeof obj === 'string' ? obj : JSON.stringify(obj)); }
