@@ -112,6 +112,7 @@ header h1{font-size:20px;margin:0}
 .tabs{display:flex;gap:6px;margin:14px 0 6px}.tabs button{padding:6px 10px;border-radius:7px;color:var(--mut);font-size:12px}.tabs button.on{background:#232c3a;color:var(--ink)}
 #hc{width:100%;height:130px;display:block}
 </style>
+<section class="card" id="kask" hidden style="margin-bottom:12px"></section>
 <main id="v-now" hidden><div id="nw1"></div></main>
 <main id="v-home">
 <style>
@@ -248,17 +249,18 @@ header h1{font-size:20px;margin:0}
 #spt{width:100%;min-height:230px;font:14px/1.5 var(--mono);color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:10px;font-size:16px}
 </style>
 <style>#v-spot .f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#v-spot .f2 input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:8px;min-height:44px}#v-spot .f2 label{font-size:13px;color:var(--mut)}</style>
-<h3 class="mh" style="margin-top:0">Ф’ючерси</h3>
-<section class="card" id="acc"><div class="ans" id="aca"></div><div class="f2"><label>Депозит, $<input id="acd" inputmode="decimal" autocomplete="off"></label><label>Ризик на угоду, %<input id="acr1" inputmode="decimal" autocomplete="off"></label></div><button id="acb" class="btm">Зберегти рахунок</button><div id="acm" class="sm mut" role="status" style="margin-top:6px"></div>
-<h2 style="margin-top:16px">Скільки брати в угоду</h2><div class="f2"><label>Вхід<input id="ace" inputmode="decimal" autocomplete="off"></label><label>Стоп<input id="acs" inputmode="decimal" autocomplete="off"></label></div><p id="aco" class="mut sm" style="margin:10px 0 0" role="status"></p>
-<p class="mut sm" style="margin:10px 0 0">Програма нічого не купує і не має доступу до біржі. Її сигнали поки тестові.</p></section>
-<h3 class="mh">Спот</h3>
+<div id="kwho"></div>
+<h3 class="mh" style="margin-top:0">Спот</h3>
 <div id="spa" class="ans"><b>Мій спот</b><span>Завантаження…</span></div>
 <section class="card" id="spc" hidden></section>
 <div id="spl"></div>
 <details class="mo" id="spe" hidden><summary><b>Змінити список</b><span>монета, кількість, скільки вкладено</span></summary><div>
 <p class="mut sm" style="margin:0 0 8px">Кожна монета з нового рядка: назва, кількість, вкладено в USDT. Наприклад: SOL 2,5 400</p>
 <textarea id="spt" spellcheck="false" autocapitalize="characters" autocomplete="off" aria-label="Список монет"></textarea><button id="sps" class="btm">Зберегти</button><div id="spm" class="sm mut" style="margin-top:8px" role="status"></div></div></details>
+<h3 class="mh">Ф’ючерси</h3>
+<section class="card" id="acc"><div class="ans" id="aca"></div><div class="f2"><label>Депозит, $<input id="acd" inputmode="decimal" autocomplete="off"></label><label>Ризик на угоду, %<input id="acr1" inputmode="decimal" autocomplete="off"></label></div><button id="acb" class="btm">Зберегти рахунок</button><div id="acm" class="sm mut" role="status" style="margin-top:6px"></div>
+<h2 style="margin-top:16px">Скільки брати в угоду</h2><div class="f2"><label>Вхід<input id="ace" inputmode="decimal" autocomplete="off"></label><label>Стоп<input id="acs" inputmode="decimal" autocomplete="off"></label></div><p id="aco" class="mut sm" style="margin:10px 0 0" role="status"></p>
+<p class="mut sm" style="margin:10px 0 0">Програма нічого не купує і не має доступу до біржі. Її сигнали поки тестові.</p></section>
 </main>
 <main id="v-etf" hidden>
 <style>
@@ -1365,8 +1367,12 @@ function rdOpen(){if(!$('rdf').dataset.ok){$('rdf').dataset.ok=1;$('rdf').onclic
 function rdStop(){if(RD.tm){clearInterval(RD.tm);RD.tm=null}}
 /* ключ власника: перший пристрій займає його на сервері, інші підключаються посиланням …#key=… */
 let KEY=lget('lpi_key','');
-function keyFromHash(){const m=location.hash.match(/^#key=([A-Za-z0-9_-]{20,})/);if(!m)return false;KEY=m[1];lset('lpi_key',KEY);history.replaceState(null,'',location.pathname+'#an');return true}
+function keyFromHash(){const m=location.hash.match(/^#key=([A-Za-z0-9_-]{20,})/);if(!m)return false;const ask=KEY&&KEY!==m[1];if(ask)setTimeout(()=>keyAsk(m[1]),0);else{KEY=m[1];lset('lpi_key',KEY)}history.replaceState(null,'',location.pathname+'#an');return true}
 keyFromHash();
+/* на пристрої вже є ключ: чужий кабінет не відкриваємо мовчки, а попередній ключ запам'ятовуємо (25.12: посилання товариша підмінило б ключ власника) */
+function keySwap(k){lset('lpi_key_prev',KEY&&KEY!==k?{k:KEY,n:ROLE==='user'?UNAME:''}:null);KEY=k;lset('lpi_key',k);$('kask').hidden=true;keyInit().then(()=>show('spot'))}
+function keyAsk(k){const el=$('kask');el.hidden=false;el.innerHTML='<div class="ans"><b>Це посилання в інший кабінет</b><span>На цьому пристрої вже відкрито твій. Якщо посилання для товариша, відкривати його тут не треба: просто надішли.</span></div><button class="btm" id="kn">Залишитись у своєму</button><button class="btm" id="ky">Перейти в інший кабінет</button>';$('kn').onclick=()=>{el.hidden=true};$('ky').onclick=()=>keySwap(k);$('scr').scrollTop=0}
+function keyWho(){const el=$('kwho'),p=lget('lpi_key_prev',null),u=KEYST==='mine'&&ROLE==='user';el.innerHTML=u||p&&p.k!==KEY?`<section class="card" style="margin-bottom:12px"><div class="ans"><b>${u?'Кабінет: '+esc(UNAME||'без імені'):'Твій кабінет'}</b><span>${u?'Тут окремі гроші й малюнки цього кабінету.':'На пристрої є ще один кабінет.'}</span></div>${p&&p.k!==KEY?`<button class="btm" id="kback">${p.n?'Перейти в кабінет: '+esc(p.n):'Повернутися у свій кабінет'}</button>`:''}</section>`:'';if($('kback'))$('kback').onclick=()=>keySwap(p.k)}
 window.addEventListener('hashchange',()=>{if(keyFromHash()){keyInit();show('an')}});
 const KH=()=>KEY?{'X-Key':KEY}:{};
 const rndKey=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
@@ -1375,12 +1381,12 @@ let KEYST='?',ROLE=null,UNAME='';
 function keyRole(j){ROLE=j.role||'owner';UNAME=j.name||'';const id=j.uid||'own',was=lget('lpi_uid',null);if(was?was!==id:id!=='own'){try{for(const k of Object.keys(localStorage))if(/^lpi_drt?_/.test(k))localStorage.removeItem(k)}catch(_){}ACC=null;SP.d=null;SP.ed=0;$('spt').value='';DR.items=[];drUpd()}lset('lpi_uid',id);if(j.acct){ACC=j.acct;lset('lpi_acc',ACC)}accRender();if(ROLE==='user'&&!j.acct)show('spot')}
 async function keyInit(){try{const j=await (await fetch(SRV+'/claim',{headers:KH(),cache:'no-store'})).json();
  if(j.mine){KEYST='mine';keyRole(j)}else if(!j.claimed){const k=rndKey();const r=await fetch(SRV+'/claim',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k})});if(r.ok){KEY=k;lset('lpi_key',k);KEYST='mine'}else KEYST='none'}else KEYST=KEY?'bad':'none'}catch(e){KEYST='off'}keyRender();drSyncTxt();if(KEYST==='mine'&&DR.c)drPull(DR.c)}
-function keyRender(){const el=$('kst');if(!el)return;
+function keyRender(){keyWho();if(KEYST==='mine'&&!$('v-spot').hidden)spLoad();const el=$('kst');if(!el)return;
  el.innerHTML=KEYST==='mine'?`<span class="g">${ROLE==='user'?'Це твій кабінет'+(UNAME?', '+esc(UNAME):'')+'</span>. Твої гроші й малюнки бачиш лише ти.':'Ключ власника є на цьому пристрої</span>. Тут можна малювати й вмикати сповіщення.'} <button id="kshow" class="tochart" style="margin:8px 0 0">Підключити інший пристрій</button><div id="klink"></div>${ROLE==='owner'?'<div id="kus" style="margin-top:16px"></div>':''}`
  :KEYST==='off'?'Сервер недоступний — стан ключа невідомий.'
  :`<span class="r">${KEYST==='bad'?'Ключ на цьому пристрої не підходить.':'На цьому пристрої немає ключа'}</span> — лише перегляд. Відкрий тут посилання з ключем, яке покаже інший твій пристрій («Підключити інший пристрій»), або встав ключ: <input id="kin" style="font:inherit;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;min-height:36px;width:100%;margin-top:6px" placeholder="ключ"><button id="kset" class="tochart" style="margin:6px 0 0">Зберегти ключ</button>`;
  if($('kus'))usLoad();const sh=$('kshow');if(sh)sh.onclick=()=>{const url=location.origin+location.pathname+'#key='+KEY;$('klink').innerHTML=`<div style="margin-top:8px">Відкрий це посилання на іншому своєму пристрої (наприклад, надішли собі в «Збережене» і відкрий у Safari, а на iPad — у програмі з іконки). Нікому його не пересилай — з ним можна змінювати твої дані.</div><input readonly value="${esc(url)}" style="font:inherit;font-size:12px;color:var(--ink);background:#10151c;border:1px solid var(--ln);border-radius:8px;padding:6px;width:100%;margin-top:6px" onclick="this.select()"><button id="kcopy" class="tochart" style="margin:6px 0 0">Копіювати</button>`;$('kcopy').onclick=async()=>{try{await navigator.clipboard.writeText(url);$('kcopy').textContent='Скопійовано'}catch(_){}}};
- const ks=$('kset');if(ks)ks.onclick=()=>{const v=($('kin').value||'').trim().replace(/^.*#key=/,'');if(v.length>=20){KEY=v;lset('lpi_key',v);keyInit()}}}
+ const ks=$('kset');if(ks)ks.onclick=()=>{const v=($('kin').value||'').trim().replace(/^.*#key=/,'');if(v.length>=20&&v!==KEY)keySwap(v)}}
 /* кабінети інших людей: створює і прибирає лише власник */
 async function usCall(b){const r=await fetch(SRV+'/users',{method:b?'POST':'GET',headers:{'Content-Type':'application/json',...KH()},body:b?JSON.stringify(b):undefined,cache:'no-store'}),j=await r.json();if(!j.ok)throw new Error(r.status===404&&!j.err?'сервер ще оновлюється, спробуй за 10 хвилин':j.err||'сервер відмовив');return j}
 async function usLoad(){try{usRender((await usCall()).users)}catch(e){const el=$('kus');if(el)el.textContent='Кабінети: '+e.message}}
@@ -1410,7 +1416,7 @@ async function spLoad(){let r;if(!KEY)return spMsg('Потрібен твій к
  if(!r.ok){if(!SP.d)spMsg(r.status===404?'Сервер ще оновлюється':'Розділ тимчасово не працює',r.status===404?'Це триває до 10 хвилин.':'Спробуй трохи згодом.');return}
  SP.d=await r.json();spRender()}
 function spRender(){const d=SP.d,I=d.items;$('spe').hidden=false;if(!SP.ed)$('spt').value=I.map(x=>`${x.c} ${x.q} ${x.u}`).join('\n');
- if(!I.length){$('spa').innerHTML='<b>Список порожній</b><span>Встав свої монети нижче і натисни «Зберегти».</span>';$('spe').open=true;$('spc').hidden=true;$('spl').innerHTML='';return}
+ if(!I.length){$('spa').innerHTML=`<b>Список порожній</b><span>${ROLE==='user'?'У цьому кабінеті споту ще немає.':'На сервері твого списку немає.'} Встав монети нижче і натисни «Зберегти».</span>`;$('spe').open=true;$('spc').hidden=true;$('spl').innerHTML='';return}
  const ok=I.filter(x=>x.p>0),no=I.filter(x=>!(x.p>0)),V=ok.reduce((s,x)=>s+x.q*x.p,0),U=ok.reduce((s,x)=>s+x.u,0),R=V-U;
  $('spa').innerHTML=ok.length?`<b>${spN(V)} USDT</b><span><span class="${spC(R)}">${spS(R)} USDT${U?` (${spP(R/U*100)})`:''}</span> від вкладених ${spN(U)} USDT.${no.length?` Без ${no.map(x=>esc(x.c)).join(', ')}: ціни ще немає.`:''} ${d.t?'Ціни Bybit, '+new Date(d.t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})+'.':''}</span>`:'<b>Рахую…</b><span>Ціни з’являться за хвилину.</span>';
  if(!ok.length||d.busy&&no.length)setTimeout(()=>{if(!$('v-spot').hidden)spLoad()},8000);
