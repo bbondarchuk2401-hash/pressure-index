@@ -34,6 +34,7 @@ import { startEvening } from './evening.mjs'; // «вечір США» (23.12.20
 import { startFlush } from './flush.mjs'; // «викид позицій» (23.12.2026)
 import { startGdiv } from './gdiv.mjs';
 import { startSpot } from './spot.mjs'; // «Мій спот»: приватний портфель, лише з ключем (25.12.2026)
+import { startUsers, isSys } from './users.mjs'; // кабінети інших людей (25.12.2026)
 import zlib from 'node:zlib';
 import { fork } from 'node:child_process';
 import os from 'node:os';
@@ -44,7 +45,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -220,9 +221,9 @@ let DRAW = readJ(F('drawings.json'), {});
 let KEYH = readJ(F('key.json'), null);
 const hk = k => crypto.createHash('sha256').update(String(k)).digest('hex');
 const keyOk = req => { const k = req.headers['x-key']; if (!KEYH || !k) return false; const a = Buffer.from(hk(k)), b = Buffer.from(KEYH.h); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-async function pushAll(payload) {
+async function pushAll(payload, only) { // only — лише пристрої однієї людини (тест)
   const body = JSON.stringify(payload); let sent = 0;
-  for (const s of SUBS.slice()) {
+  for (const s of SUBS.slice()) { if (only && (s.u || 'own') !== only) continue;
     try { await webpush.sendNotification(s, body, { TTL: 3600 }); sent++; }
     catch (e) { log('push', e.statusCode || e.message); if (e.statusCode === 404 || e.statusCode === 410) SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); }
   }
@@ -289,6 +290,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, '');
   const u = req.url.split('?')[0];
   try {
+    const who = req.headers['x-key'] ? (USR ? USR.who(req) : keyOk(req) ? 'own' : null) : null; // own — власник, id — людина з кабінетом, null — гість
     if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
@@ -316,7 +318,7 @@ http.createServer(async (req, res) => {
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
     if (u === '/etf-funds') { if (!ETFF) return send(res, 503, { ok: false }); const a = new URL(req.url, 'http://x').searchParams.get('a') || 'bitcoin'; return send(res, 200, ETFF.get(a)); }
     if (u === '/icebergs') { if (!ICE) return send(res, 503, { ok: false, err: 'детектор айсбергів не працює' }); const q = new URL(req.url, 'http://x').searchParams; const c = (q.get('c') || '').toUpperCase(); if (q.get('near')) return send(res, 200, { status: ICE.status(), near: ICE.near() }); return send(res, 200, c ? ICE.get(c) : { status: ICE.status(), last24h: ICE.summary() }); }
-    if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: keyOk(req) });
+    if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: !!who, role: who === 'own' ? 'owner' : who ? 'user' : null, uid: who, name: who && who !== 'own' ? USR.name(who) : null, acct: who ? USR.acct(who) : null });
     if (u === '/claim' && req.method === 'POST') {
       const b = await readBody(req); const k = b && String(b.key || '');
       if (k.length < 20) return send(res, 400, { ok: false });
@@ -325,18 +327,30 @@ http.createServer(async (req, res) => {
     }
     // «Мій спот»: і читання, і запис — лише з ключем власника
     if (u === '/spot') {
-      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
-      if (!SPT) return send(res, 503, { ok: false, err: '«мій спот» не працює' });
-      if (req.method === 'POST') return SPT.set(await readBody(req)) ? send(res, 200, { ok: true }) : send(res, 400, { ok: false, err: 'перевір список' });
-      return send(res, 200, SPT.get());
+      if (!who) return send(res, 403, { ok: false, err: 'потрібен ключ' });
+      const SPX = who === 'own' ? SPT : USR.spot(who); if (!SPX) return send(res, 503, { ok: false, err: '«мій спот» не працює' });
+      if (req.method === 'POST') return SPX.set(await readBody(req)) ? send(res, 200, { ok: true }) : send(res, 400, { ok: false, err: 'перевір список' });
+      return send(res, 200, SPX.get());
+    }
+    // ф'ючерсний рахунок: депозит і ризик на угоду — кожному свій
+    if (u === '/acct') {
+      if (!who || !USR) return send(res, 403, { ok: false, err: 'потрібен ключ' });
+      if (req.method === 'POST') { const a = USR.setAcct(who, await readBody(req)); return a ? send(res, 200, { ok: true, acct: a }) : send(res, 400, { ok: false, err: 'депозит має бути більший за нуль, ризик від 0,05 до 5 %' }); }
+      return send(res, 200, { ok: true, acct: USR.acct(who) });
+    }
+    // кабінети: лише власник
+    if (u === '/users') {
+      if (who !== 'own' || !USR) return send(res, 403, { ok: false, err: 'лише власник' });
+      if (req.method === 'POST') { const b = await readBody(req) || {}; if (b.del) return USR.del(b.del) ? send(res, 200, { ok: true, users: USR.list() }) : send(res, 404, { ok: false, err: 'такого кабінету немає' }); const x = USR.add(b.name); return x ? send(res, 200, { ok: true, ...x, users: USR.list() }) : send(res, 400, { ok: false, err: 'впиши ім’я; кабінетів може бути не більше 5' }); }
+      return send(res, 200, { ok: true, users: USR.list() });
     }
     // малюнки на графіку — спільні для всіх пристроїв (останній запис перемагає, окремо для кожної монети)
-    if (u === '/drawings' && req.method === 'GET') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); const all = DRAW; return send(res, 200, c ? (all[c] || { t: 0, items: [] }) : Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.t]))); }
+    if (u === '/drawings' && req.method === 'GET') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); if (/[?&]me=1/.test(req.url) && who !== 'own' && USR && /^[A-Z0-9]{1,12}$/.test(c)) return send(res, 200, USR.draw(who, c)); const all = DRAW; return send(res, 200, c ? (all[c] || { t: 0, items: [] }) : Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v.t]))); }
     if (u === '/drawings' && req.method === 'POST') {
-      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
+      if (!who) return send(res, 403, { ok: false, err: 'потрібен ключ' });
       const b = await readBody(req, 3e5); const c = b && String(b.c || '').toUpperCase();
       if (!c || !/^[A-Z0-9]{1,12}$/.test(c) || !Array.isArray(b.items) || b.items.length > 300) return send(res, 400, { ok: false });
-      const t = +b.t || Date.now(); if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
+      const t = Math.min(+b.t || Date.now(), Date.now() + 6e4); if (who !== 'own') { const r = USR.setDraw(who, c, b.items, t); return send(res, r.ok ? 200 : 409, r); } if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
       DRAW[c] = { t, items: b.items }; writeJ(F('drawings.json'), DRAW); return send(res, 200, { ok: true, t });
     }
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
@@ -348,12 +362,12 @@ http.createServer(async (req, res) => {
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
-      if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' });
+      if (!who) return send(res, 403, { ok: false, err: 'потрібен ключ' });
       const s = await readBody(req); if (!s || !s.endpoint || !s.keys) return send(res, 400, { ok: false });
-      SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); SUBS.push({ endpoint: s.endpoint, keys: s.keys }); writeJ(F('subs.json'), SUBS);
+      SUBS = SUBS.filter(x => x.endpoint !== s.endpoint); if (who !== 'own' && SUBS.filter(x => x.u === who).length >= 5) return send(res, 400, { ok: false, err: 'не більше 5 пристроїв' }); SUBS.push({ endpoint: s.endpoint, keys: s.keys, ...(who !== 'own' ? { u: who } : {}) }); writeJ(F('subs.json'), SUBS);
       return send(res, 200, { ok: true, subs: SUBS.length });
     }
-    if (u === '/test-push' && req.method === 'POST') { if (!keyOk(req)) return send(res, 403, { ok: false, err: 'потрібен ключ' }); const n = await pushAll({ title: 'Індекс тиску', body: `Сповіщення працюють. Сервер стежить за ${LIST.length} монетами.`, url: PAGE + '#an', tag: 'test' }); return send(res, 200, { ok: true, sent: n }); }
+    if (u === '/test-push' && req.method === 'POST') { if (!who) return send(res, 403, { ok: false, err: 'потрібен ключ' }); const n = await pushAll({ title: 'Індекс тиску', body: `Сповіщення працюють. Сервер стежить за ${LIST.length} монетами.`, url: PAGE + '#an', tag: 'test' }, who); return send(res, 200, { ok: true, sent: n }); }
     send(res, 404, { ok: false });
   } catch (e) { send(res, 500, { ok: false, err: e.message }); }
 }).listen(+ENV.PORT || 8080, '127.0.0.1', () => log('http', +ENV.PORT || 8080));
@@ -384,6 +398,8 @@ try { EVE = startEvening({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE 
 try { FLU = startFlush({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('викид не стартував', e.message); }
 try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('ДИВ золота не стартував', e.message); }
 try { SPT = startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }); } catch (e) { log('мій спот не стартував', e.message); }
+try { USR = startUsers({ F, log, readJ, writeJ, ownerOk: keyOk, sysDraws: c => ({ t: DRAW[c] ? DRAW[c].t : 0, items: ((DRAW[c] || {}).items || []).filter(isSys) }), dropSubs: id => { SUBS = SUBS.filter(x => x.u !== id); writeJ(F('subs.json'), SUBS); },
+  makeSpot: (file, delay) => startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice, file, delay }) }); } catch (e) { log('кабінети не стартували', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),

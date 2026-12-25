@@ -2,8 +2,8 @@
 // (POST /spot) і лежать у /var/lib/pi/spot.json; у відкритому коді, /status, /walls і журналі їх немає. Читання — теж лише з ключем.
 // Раз на 5 хв: ціна Bybit Spot, тренд 1D і 4h (ціна > EMA20 > EMA50 — вгору, навпаки — вниз, лише закриті свічки),
 // найближчі полки покупців і продавців на споті (Binance, OKX, Bybit, Coinbase; ±5 %, ≥ ×3 звичайного рівня), вартість портфеля по днях за рік.
-export function startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }) {
-  let S = readJ(F('spot.json'), { t: 0, items: [] }), D = {}, HIST = [], T = 0, busy = null, again = false;
+export function startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice, file = 'spot.json', delay = 20e3 }) {
+  let S = readJ(F(file), { t: 0, items: [] }), D = {}, HIST = [], T = 0, busy = null, again = false;
   const K = {}, AGE = {}, MISS = {}; // свічки 1D (кеш 1 год); вік полиць; біржі без лістингу (кеш 1 доба)
   const num = a => a.map(x => [+x[0], +x[1]]), H = 36e5;
   const by = r => { if (!r.result || !r.result.b || !r.result.b.length) throw new Error('нема лістингу'); return { b: num(r.result.b), a: num(r.result.a) }; };
@@ -49,14 +49,15 @@ export function startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }) 
     HIST = [...M].filter(([t, m]) => m[1] === items.length && t + day <= T).sort((x, y) => x[0] - y[0]).map(([t, m]) => [t, +m[0].toFixed(2)]);
   }
   const upd = () => { if (busy) { again = true; return busy; } busy = run().catch(e => log('мій спот', e.message)).finally(() => { busy = null; if (again) { again = false; upd(); } }); return busy; };
-  setTimeout(upd, 20e3); setInterval(upd, 5 * 6e4);
+  const tm1 = setTimeout(upd, delay), tm2 = setInterval(upd, 5 * 6e4);
   return {
+    stop() { clearTimeout(tm1); clearInterval(tm2); S = { t: 0, items: [] }; },
     get: () => ({ ok: true, t: T, saved: S.t, busy: !!busy, items: S.items.map(x => ({ ...x, ...(D[x.c] || {}) })), hist: HIST }),
     set(b) {
       if (!b || !Array.isArray(b.items) || b.items.length > 40) return false;
       const items = [], seen = new Set();
       for (const x of b.items) { const c = String(x && x.c || '').toUpperCase(), q = +x.q, u = +x.u; if (!/^[A-Z0-9]{1,12}$/.test(c) || seen.has(c) || !(q > 0 && q < 1e15) || !(u >= 0 && u < 1e9)) return false; seen.add(c); items.push({ c, q, u }); }
-      S = { t: Date.now(), items }; writeJ(F('spot.json'), S); upd(); return true;
+      S = { t: Date.now(), items }; writeJ(F(file), S); upd(); return true;
     },
   };
 }
