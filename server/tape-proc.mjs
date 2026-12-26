@@ -65,6 +65,7 @@ const bucket = u => (u < EDGES[0] ? 0 : u < EDGES[1] ? 1 : u < EDGES[2] ? 2 : u 
 const acc = new Map();
 // підсумок за годину: hn — [з'їли, зняли, частково, хвилин спостереження]; h — останні 8 з'їдених / частково і 4 зняті (зняті йдуть десятками й витісняли б решту)
 function hitSum(B, t) { B.hist = B.hist.filter(x => t - x[5] < 36e5).slice(-3000); const n = { e: 0, p: 0, m: 0 }; for (const x of B.hist) n[x[6]]++; return { hn: [n.e, n.p, n.m, Math.min(60, Math.round((t - stat.since) / 6e4))], h: [...B.hist.filter(x => x[6] !== 'p').slice(-8), ...B.hist.filter(x => x[6] === 'p').slice(-4)].sort((a, b) => a[5] - b[5]) }; }
+const MHL = {}; // монета -> [[хвилина, хай, лоу]…] Binance ф'ючерси, останні 20 хв (полиці: відбої й торкання)
 const BKS = {}; // монета -> живий стакан Binance ф'ючерсів (для «Ударів по стіні», 26.12.2026)
 // ринкова угода рівно по ціні живої стіни: продаж б'є в стіну покупців, купівля — у стіну продавців
 function hitWall(c, price, usd, sell) { const B = BKS[c], w = B && B.walls.get((sell ? 'b' : 'a') + price); if (w) { w.hit = (w.hit || 0) + usd; w.nh = (w.nh || 0) + 1; } }
@@ -88,7 +89,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
   fm(c, v, T, usd, sell);
-  if (v === 'bp' && !bf) hitWall(c, price, usd, sell);
+  if (v === 'bp' && !bf) { hitWall(c, price, usd, sell); const mi = Math.floor(T / 6e4), h = MHL[c] || (MHL[c] = []), z = h[h.length - 1]; if (!z || mi > z[0]) { h.push([mi, price, price]); if (h.length > 20) h.shift(); } else if (mi === z[0]) { if (price > z[1]) z[1] = price; if (price < z[2]) z[2] = price; } }
   { const d = dgOf(c, T); if (d) { const i = (SPOT.has(v) ? 0 : 2) + (sell ? 1 : 0); d.f[i] += usd; d.n++; if (usd >= BIG) d.g[i] += usd; } }
   try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
@@ -263,7 +264,7 @@ async function coinbase() {
 // diff-потік 500 мс; знімок REST (1000 рівнів, вага 20) — при старті і при пропуску оновлень, не частіше 1/хв на монету,
 // загальна черга знімків — 1 на 2,5 с. Знімок замінює лише рівні в межах свого діапазону; далекі рівні, що прийшли з diff-потоку,
 // лишаються (саме там далекі полиці — як у TradeFuck). Рівні далі ±5 % від ціни прибираються.
-const BOOK_WIN = 0.05, SNAP_MIN_MS = 60e3;
+const BOOK_WIN = 0.08, WALL_WIN = 0.05, SNAP_MIN_MS = 60e3;
 const minUsd = c => (OLD3.has(c) ? 1e5 : 2e4);
 const LW = {}; // c -> поточні стіни (для livewalls.json)
 const SQ = []; let sBusy = false;
@@ -320,8 +321,8 @@ function liveBook(c) {
   function walls() {
     if (!B.ready) return; const m = bestMid(); if (!m) return;
     const { bb, ba, mid } = m, t = Date.now(), lvl = [], near = [];
-    for (const [p, q] of B.bids) if (p >= mid * (1 - BOOK_WIN)) { const u = p * q; lvl.push(['b', p, u]); if (p >= mid * 0.9975) near.push(u); }
-    for (const [p, q] of B.asks) if (p <= mid * (1 + BOOK_WIN)) { const u = p * q; lvl.push(['a', p, u]); if (p <= mid * 1.0025) near.push(u); }
+    for (const [p, q] of B.bids) if (p >= mid * (1 - WALL_WIN)) { const u = p * q; lvl.push(['b', p, u]); if (p >= mid * 0.9975) near.push(u); }
+    for (const [p, q] of B.asks) if (p <= mid * (1 + WALL_WIN)) { const u = p * q; lvl.push(['a', p, u]); if (p <= mid * 1.0025) near.push(u); }
     if (lvl.length < 20) return;
     const src = near.length >= 10 ? near : lvl.map(x => x[2]); src.sort((x, y) => x - y);
     const med = src[src.length >> 1], thr = Math.max(5 * med, minUsd(c));
@@ -357,6 +358,8 @@ function liveBook(c) {
     for (const p of B.asks.keys()) if (p > mid * (1 + BOOK_WIN)) B.asks.delete(p);
     S.lv = B.bids.size + B.asks.size;
   }, SL);
+  // кошики 0,05 % (логарифмічна сітка shelf.mjs) у ±8 %: [кошик, сума $, найбільша заявка $, її ціна]
+  B.binned = () => { if (!B.ready) return null; const m = bestMid(); if (!m) return null; const f = (M, side) => { const o = new Map(); for (const [p, q] of M) { if (side === 'b' ? p < m.mid * (1 - BOOK_WIN) : p > m.mid * (1 + BOOK_WIN)) continue; const k = Math.floor(Math.log(p) / 0.0005), u = p * q, x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); }; return { t: Date.now(), mid: +m.mid.toPrecision(8), b: f(B.bids, 'b'), a: f(B.asks, 'a') }; };
   return B;
 }
 function liveBooks() {
@@ -369,6 +372,7 @@ function liveBooks() {
       onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = BK[e.s]; if (B) B.onDiff(e); },
     });
   }
+  setInterval(() => { try { const o = {}; for (const c of BOOK_COINS) { const x = BKS[c] && BKS[c].binned(); if (x) o[c] = x; } fs.writeFileSync(F('livebook.json') + '.tmp', JSON.stringify({ t: Date.now(), hl: MHL, coins: o })); fs.renameSync(F('livebook.json') + '.tmp', F('livebook.json')); } catch (e) { errLog('livebook', e); } }, 60e3);
   setInterval(() => { try { fs.writeFileSync(F('livewalls.json') + '.tmp', JSON.stringify({ t: Date.now(), coins: LW })); fs.renameSync(F('livewalls.json') + '.tmp', F('livewalls.json')); } catch (e) { errLog('livewalls', e); } }, 30e3);
 }
 

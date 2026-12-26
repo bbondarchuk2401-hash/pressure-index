@@ -20,6 +20,7 @@ import { startTape } from './tape.mjs';
 import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
+import { startShelf } from './shelf.mjs'; // полиці з оцінкою, тривалість перекосу, повтор дня (26.12.2026)
 import { startIdx2 } from './idx2.mjs'; // наш індекс і «як у Liquidar» поруч + журнал (26.12.2026)
 import { startSweeps } from './sweep.mjs';
 import { startMetricsBf } from './metrics-bf.mjs';
@@ -46,7 +47,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null, SHF = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -110,7 +111,7 @@ const VEN = [
   { k: 'Binance Perp', f: async c => { const j = await J(`https://fapi.binance.com/fapi/v1/depth?symbol=${c}USDT&limit=1000`); return { b: num(j.bids), a: num(j.asks) }; } },
   { k: 'OKX Spot', f: async c => { const j = await J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT&sz=5000`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); return { b: num(d.bids), a: num(d.asks) }; } },
   // 16.12.2026: OKX Perp (своп), 400 рівнів, розмір у контрактах × ctVal
-  { k: 'OKX Perp', f: async c => { const cv = await okxCt(c); if (!cv) throw new Error('нема лістингу'); const j = await J(`https://www.okx.com/api/v5/market/books?instId=${c}-USDT-SWAP&sz=400`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); const m = a => a.map(x => [+x[0], +x[1] * cv]); return { b: m(d.bids), a: m(d.asks) }; } },
+  { k: 'OKX Perp', f: async c => { const cv = await okxCt(c); if (!cv) throw new Error('нема лістингу'); const j = await J(`https://www.okx.com/api/v5/market/books-full?instId=${c}-USDT-SWAP&sz=5000`); const d = j.data && j.data[0]; if (!d) throw new Error('нема лістингу'); const m = a => a.map(x => [+x[0], +x[1] * cv]); const deep = { b: m(d.bids), a: m(d.asks) }; return { b: deep.b.slice(0, 400), a: deep.a.slice(0, 400), deep }; } }, // 26.12: 5 000 рівнів для полиць (deep); старі показники — ті самі 400
   { k: 'Bybit Perp', f: async c => { const j = await J(`https://api.bybit.com/v5/market/orderbook?category=linear&symbol=${c}USDT&limit=500`); if (!j.result || !j.result.b || !j.result.b.length) throw new Error('нема лістингу'); return { b: num(j.result.b), a: num(j.result.a) }; } },
   { k: 'Coinbase Spot', f: async c => { const j = await J(`https://api.exchange.coinbase.com/products/${c}-USD/book?level=2`, 20000); if (!j.bids) throw new Error('нема лістингу'); return { b: num(j.bids), a: num(j.asks) }; } },
 ];
@@ -189,6 +190,7 @@ async function scanCoin(c) {
     if (sp.length) Object.assign(WALLS.coins[c], { sw: mkt(c + '|S', sp, mid, bs, now), shS: share1(sp), vS: sp.map(o => o.k) });
     if (pp.length) Object.assign(WALLS.coins[c], { pw: mkt(c + '|P', pp, mid, bs, now), shP: share1(pp), vP: pp.map(o => o.k) });
   } catch (e) { log('mkt', c, e.message); }
+  try { if (SHF) await SHF.scan(c, ok); } catch (e) { log('полиці', c, e.message); }
   // історія для бектесту (файл на день UTC)
   // з 15.12.2026 — ще й стіни окремо спот (sw) і перп (pw), частка бідів ±1% (sh спільна, shS, shP) і зниклі сильні стіни (gS, gP)
   try {
@@ -296,6 +298,8 @@ http.createServer(async (req, res) => {
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/shelves') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), x = SHF && SHF.get(c || null); return x ? send(res, 200, x) : send(res, 503, { ok: false, err: 'полиці ще збираються' }); }
+    if (u === '/replay') { const q = new URL(req.url, 'http://x').searchParams, x = SHF && await SHF.replay((q.get('c') || '').toUpperCase(), +q.get('from'), +q.get('to')); return x ? send(res, 200, { rows: x }) : send(res, 400, { ok: false, err: 'монета або час' }); }
     if (u === '/idx2') return IX2 ? send(res, 200, IX2.get()) : send(res, 503, { ok: false, err: 'два індекси не працюють' });
     // «Удари по стіні» (26.12): живі стіни ф'ючерсів Binance [бік, ціна, $, вік с, ×, найбільший $, з'їдено угодами $, ударів] і зниклі за годину
     if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [], hn: x.hn || null }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
@@ -404,6 +408,7 @@ try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE });
 try { SPT = startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }); } catch (e) { log('мій спот не стартував', e.message); }
 try { USR = startUsers({ F, log, readJ, writeJ, ownerOk: keyOk, sysDraws: c => ({ t: DRAW[c] ? DRAW[c].t : 0, items: ((DRAW[c] || {}).items || []).filter(isSys) }), dropSubs: id => { SUBS = SUBS.filter(x => x.u !== id); writeJ(F('subs.json'), SUBS); },
   makeSpot: (file, delay) => startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice, file, delay }) }); } catch (e) { log('кабінети не стартували', e.message); }
+try { SHF = startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }); } catch (e) { log('полиці не стартували', e.message); }
 try { IX2 = startIdx2({ LIST, F, log, readJ, writeJ, WALLS, fs }); } catch (e) { log('два індекси не стартували', e.message); }
 try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs, onMin: rows => IX2 && IX2.onMin(rows) }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
