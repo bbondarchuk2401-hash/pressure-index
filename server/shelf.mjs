@@ -20,7 +20,7 @@ export function shelves(venues, mid, max = 8) {
     for (const v of venues) { const M = v[side]; for (const [k, x] of M) { const y = T.get(k); if (!y) T.set(k, x.slice()); else { y[0] += x[0]; if (x[1] > y[1]) { y[1] = x[1]; y[2] = x[2]; } } } }
     const W = [...T.keys()].map(k => [k, ...win(T, k)]), base = med(W.map(w => w[1])) || 1, used = new Set(), L = [];
     for (const [k, s, m, p] of W.sort((a, b) => b[1] - a[1])) {
-      if (L.length >= max) break; let ov = false; for (let j = k; j < k + WINB; j++) if (used.has(j)) ov = true; if (ov || !p || (side === 'b' ? p >= mid : p <= mid)) continue;
+      if (L.length >= max) break; let ov = false; for (let j = k; j < k + WINB; j++) if (used.has(j)) ov = true; if (ov || !p || m < 0.15 * s || (side === 'b' ? p >= mid : p <= mid)) continue;
       for (let j = k; j < k + WINB; j++) used.add(j);
       let n = 0, c = 0; venues.forEach(v => { if (side === 'b' ? p < v.lo : p > v.hi) return; n++; if (win(v[side], k)[0] > 0) c++; });
       L.push({ s: side, p, u: Math.round(s), m: Math.round(m), v: c, n, r: +(s / base).toFixed(1) });
@@ -49,7 +49,7 @@ export function answer(e, HL) { const up = e.s === 'b' ? 1 : -1, W = e.P * (1 + 
 
 export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
   const WS = require('./vendor/ws.cjs');
-  const S = readJ(F('shelf-state2.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() });
+  const S = readJ(F('shelf-state3.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() });
   const CUR = {}, UP = Date.now(); let LB = null, LBt = 0;
   const live = () => { if (Date.now() - LBt > 20e3) { LB = readJ(F('livebook.json'), null); LBt = Date.now(); } return LB; };
   // Bybit: 1 000 рівнів — лише через потік: підписка → знімок → відписка
@@ -90,7 +90,7 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
     S.skew[c] = o && o.d === d ? { ...o, t: now } : { d, t0: now, t: now, st: !o ? 1 : 0 };
     const q = S.skew[c]; return { sh: sh == null ? null : +sh.toFixed(3), d, min: Math.round((now - q.t0) / 6e4), least: q.st || 0, psh: psh == null ? null : +psh.toFixed(3) };
   }
-  setInterval(() => { const now = Date.now(); for (const k in S.hit) if (now - S.hit[k].t > SH_RULES.again * 36e5) delete S.hit[k]; writeJ(F('shelf-state2.json'), S); }, 60e3);
+  setInterval(() => { const now = Date.now(); for (const k in S.hit) if (now - S.hit[k].t > SH_RULES.again * 36e5) delete S.hit[k]; writeJ(F('shelf-state3.json'), S); }, 60e3);
   setTimeout(() => { try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^shelf-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {} }, 90e3);
 
   // повтор дня: [t, ціна, спот [[бік, ціна, $, найбільша $, оцінка|null]…], ф'ючерси […]]
