@@ -298,7 +298,7 @@ http.createServer(async (req, res) => {
     if (u === '/walls') return send(res, 200, WALLS);
     if (u === '/idx2') return IX2 ? send(res, 200, IX2.get()) : send(res, 503, { ok: false, err: 'два індекси не працюють' });
     // «Удари по стіні» (26.12): живі стіни ф'ючерсів Binance [бік, ціна, $, вік с, ×, найбільший $, з'їдено угодами $, ударів] і зниклі за годину
-    if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [] }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
+    if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [], hn: x.hn || null }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
