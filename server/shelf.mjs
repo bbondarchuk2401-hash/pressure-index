@@ -8,19 +8,21 @@ export const SH_RULES = { x: 0.007, hz: 8, hi: 60, minAge: 10, again: 4, top: 5,
 const kOf = p => Math.floor(Math.log(p) / G);
 const med = a => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
 // рівні [ціна, к-сть] → Map(кошик → [сума $, найбільша заявка $, її ціна])
-export function bins(L, mid, side) { const M = new Map(), lo = mid * (1 - WIDE), hi = mid * (1 + WIDE); for (const [p, q] of L) { if (side === 'b' ? p < lo : p > hi) break; if (!(q > 0)) continue; const k = kOf(p), u = p * q, x = M.get(k); if (!x) M.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return M; }
+// беремо лише ВЕЛИКІ заявки: від 1/6 середнього з 10 найбільших рівнів цього боку біржі в межах ±8 % — інакше першою стає гуща дрібних заявок біля ціни (26.12, перший живий знімок: 937 BTC, найбільша 43)
+export function big(L, lo, hi, side) { const T = []; for (const [p, q] of L) { if (p < lo || p > hi) { if (side) break; continue; } const u = p * q; if (T.length < 10) { T.push(u); if (T.length === 10) T.sort((a, b) => a - b); } else if (u > T[0]) { T[0] = u; for (let i = 0; i < 9 && T[i] > T[i + 1]; i++) { const z = T[i]; T[i] = T[i + 1]; T[i + 1] = z; } } } return T.length ? T.reduce((a, x) => a + x, 0) / T.length / 6 : Infinity; }
+export function bins(L, mid, side) { const M = new Map(), lo = mid * (1 - WIDE), hi = mid * (1 + WIDE), thr = big(L, lo, hi, side); for (const [p, q] of L) { if (side === 'b' ? p < lo : p > hi) break; const u = p * q; if (!(u >= thr)) continue; const k = kOf(p), x = M.get(k); if (!x) M.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return M; }
 const win = (M, k) => { let s = 0, m = 0, p = 0; for (let j = k; j < k + WINB; j++) { const x = M.get(j); if (x) { s += x[0]; if (x[1] > m) { m = x[1]; p = x[2]; } } } return [s, m, p]; };
 // venues: [{ k, b: Map, a: Map, lo, hi }] → полиці: { s, p, u, m, v, n, r }
 export function shelves(venues, mid, max = 8) {
   const out = [];
   for (const side of ['b', 'a']) {
-    const T = new Map(), VM = [];
-    for (const v of venues) { const M = v[side]; for (const [k, x] of M) { const y = T.get(k); if (!y) T.set(k, x.slice()); else { y[0] += x[0]; if (x[1] > y[1]) { y[1] = x[1]; y[2] = x[2]; } } } VM.push(med([...M.keys()].map(k => win(M, k)[0]))); }
+    const T = new Map();
+    for (const v of venues) { const M = v[side]; for (const [k, x] of M) { const y = T.get(k); if (!y) T.set(k, x.slice()); else { y[0] += x[0]; if (x[1] > y[1]) { y[1] = x[1]; y[2] = x[2]; } } } }
     const W = [...T.keys()].map(k => [k, ...win(T, k)]), base = med(W.map(w => w[1])) || 1, used = new Set(), L = [];
     for (const [k, s, m, p] of W.sort((a, b) => b[1] - a[1])) {
       if (L.length >= max) break; let ov = false; for (let j = k; j < k + WINB; j++) if (used.has(j)) ov = true; if (ov || !p || (side === 'b' ? p >= mid : p <= mid)) continue;
       for (let j = k; j < k + WINB; j++) used.add(j);
-      let n = 0, c = 0; venues.forEach((v, i) => { if (side === 'b' ? p < v.lo : p > v.hi) return; n++; if (win(v[side], k)[0] >= 2 * VM[i] && VM[i] > 0) c++; });
+      let n = 0, c = 0; venues.forEach(v => { if (side === 'b' ? p < v.lo : p > v.hi) return; n++; if (win(v[side], k)[0] > 0) c++; });
       L.push({ s: side, p, u: Math.round(s), m: Math.round(m), v: c, n, r: +(s / base).toFixed(1) });
     }
     out.push(...L);
@@ -47,8 +49,8 @@ export function answer(e, HL) { const up = e.s === 'b' ? 1 : -1, W = e.P * (1 + 
 
 export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
   const WS = require('./vendor/ws.cjs');
-  const S = readJ(F('shelf-state.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() });
-  const CUR = {}; let LB = null, LBt = 0;
+  const S = readJ(F('shelf-state2.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() });
+  const CUR = {}, UP = Date.now(); let LB = null, LBt = 0;
   const live = () => { if (Date.now() - LBt > 20e3) { LB = readJ(F('livebook.json'), null); LBt = Date.now(); } return LB; };
   // Bybit: 1 000 рівнів — лише через потік: підписка → знімок → відписка
   let bw = null, bready = null; const wait = new Map();
@@ -68,7 +70,8 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
     const HA = (L && L.hl && L.hl[c]) || [], from = S.last[c] || 0, HL = HA.filter(x => x[0] > from && x[0] < Math.floor(now / 6e4)); if (HL.length) S.last[c] = HL[HL.length - 1][0];
     if (from && HA.length && HA[0][0] > from + 3) { const n = S.touch.length; S.touch = S.touch.filter(e => e.c !== c); S.lost = (S.lost || 0) + n - S.touch.length; } // розрив у хвилинах (перезапуск) — торкання без відповіді викидаємо
     const pm = pp.length ? pp[0].m : null, sm = sp.length ? sp[0].m : null, R = { t: now, mid: pm || sm, sm, spot: null, perp: null };
-    for (const [nm, V, m] of [['spot', sp, sm], ['perp', pp, pm]]) {
+    const skip = !fresh && now - UP < 6 * 6e4; // після перезапуску живий стакан збирається ≈ 1–2 хв: ф'ючерси пропускаємо, щоб не втратити вік далеких полиць
+    for (const [nm, V, m] of [['spot', sp, sm], ['perp', skip ? [] : pp, pm]]) {
       if (!V.length) continue; const key = c + '|' + nm, f = pm && m ? pm / m : 1, old = S.mem[key] || [];
       // торкання — за полицями, що були ДО цих хвилин; рахуємо до track(), бо пробій обнуляє вік
       for (const sd of ['b', 'a']) for (const w of old.filter(w => w.s === sd && !w.off).sort((x, y) => y.u - x.u).slice(0, SH_RULES.top)) { if (now - w.t0 < SH_RULES.minAge * 6e4) continue; const P = w.p * f, h = HL.find(([mi, hi, lo]) => sd === 'b' ? lo <= P * 1.0005 : hi >= P * 0.9995); if (!h) continue; const near = Object.values(S.hit).some(z => z.k === key + sd && Math.abs(z.p / w.p - 1) < 0.002 && now - z.t < SH_RULES.again * 36e5); if (near) continue; S.hit[key + sd + w.p] = { k: key + sd, p: w.p, t: now }; S.touch.push({ t: now, mi: h[0], c, mk: nm, s: sd, P, sc: w.sc, v: w.v, n: w.n, u: w.u, b: w.b, h: +((now - w.t0) / 36e5).toFixed(1) }); }
@@ -87,7 +90,7 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
     S.skew[c] = o && o.d === d ? { ...o, t: now } : { d, t0: now, t: now, st: !o ? 1 : 0 };
     const q = S.skew[c]; return { sh: sh == null ? null : +sh.toFixed(3), d, min: Math.round((now - q.t0) / 6e4), least: q.st || 0, psh: psh == null ? null : +psh.toFixed(3) };
   }
-  setInterval(() => { const now = Date.now(); for (const k in S.hit) if (now - S.hit[k].t > SH_RULES.again * 36e5) delete S.hit[k]; writeJ(F('shelf-state.json'), S); }, 60e3);
+  setInterval(() => { const now = Date.now(); for (const k in S.hit) if (now - S.hit[k].t > SH_RULES.again * 36e5) delete S.hit[k]; writeJ(F('shelf-state2.json'), S); }, 60e3);
   setTimeout(() => { try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^shelf-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {} }, 90e3);
 
   // повтор дня: [t, ціна, спот [[бік, ціна, $, найбільша $, оцінка|null]…], ф'ючерси […]]

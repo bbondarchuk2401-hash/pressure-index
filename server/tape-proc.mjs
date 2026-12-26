@@ -30,6 +30,7 @@ const require = createRequire(import.meta.url);
 const WS = require('./vendor/ws.cjs');
 import { startCapit } from './capit.mjs';
 import { startSmall } from './small.mjs';
+import { big } from './shelf.mjs';
 
 const DIR = process.env.DATA_DIR || '/var/lib/pi';
 const F = n => `${DIR}/${n}`;
@@ -359,7 +360,7 @@ function liveBook(c) {
     S.lv = B.bids.size + B.asks.size;
   }, SL);
   // кошики 0,05 % (логарифмічна сітка shelf.mjs) у ±8 %: [кошик, сума $, найбільша заявка $, її ціна]
-  B.binned = () => { if (!B.ready) return null; const m = bestMid(); if (!m) return null; const f = (M, side) => { const o = new Map(); for (const [p, q] of M) { if (side === 'b' ? p < m.mid * (1 - BOOK_WIN) : p > m.mid * (1 + BOOK_WIN)) continue; const k = Math.floor(Math.log(p) / 0.0005), u = p * q, x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); }; return { t: Date.now(), mid: +m.mid.toPrecision(8), b: f(B.bids, 'b'), a: f(B.asks, 'a') }; };
+  B.binned = () => { if (!B.ready) return null; const m = bestMid(); if (!m) return null; const lo = m.mid * (1 - BOOK_WIN), hi = m.mid * (1 + BOOK_WIN), f = (M, side) => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { if (side === 'b' ? p < m.mid * (1 - BOOK_WIN) : p > m.mid * (1 + BOOK_WIN)) continue; const u = p * q; if (u < thr) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); }; return { t: Date.now(), mid: +m.mid.toPrecision(8), b: f(B.bids, 'b'), a: f(B.asks, 'a') }; };
   return B;
 }
 function liveBooks() {
