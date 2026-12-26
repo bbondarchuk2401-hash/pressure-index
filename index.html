@@ -1552,7 +1552,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!
    Індекс «як у Liquidar» рахує сервер (/idx2), формулу відновлено з кадру — приблизно. Журнал порівняння: правила в claude/plan-2026-12-26-index-vs-liquidar.md. */
 function sp2(a,b){const l=(n,v)=>v==null?'':`<span>${n}</span><span class="rbar"><i style="width:${(v*100).toFixed(1)}%"></i></span><em>${Math.round(v*100)} / ${100-Math.round(v*100)}</em>`;return a==null&&b==null?'':`<div class="sp2">${l('спот',a)}${l("ф'ючерси",b)}</div>`}
 async function ix2Load(){try{IX.d=await J(SRV+'/idx2')}catch(e){}ix2Render();try{cnow()}catch(e){}}
-function ix2Render(){const x=IX.d&&IX.d.coins&&IX.d.coins[st.coin],ok=x&&Date.now()-IX.d.t<10*6e4;$('ix2').innerHTML=ok?`Як у Liquidar: <b style="color:${x.l>60?'var(--g)':x.l<40?'var(--r)':'var(--ink)'}">${Math.round(x.l)}</b> · ${zoneLab(x.l).toLowerCase()}`:''}
+function ix2Render(){const x=IX.d&&IX.d.coins&&IX.d.coins[st.coin],ok=x&&Date.now()-IX.d.t<10*6e4;$('ix2').innerHTML=ok&&!x.full?'Як у Liquidar: збираю годину угод':ok?`Як у Liquidar: <b style="color:${x.l>60?'var(--g)':x.l<40?'var(--r)':'var(--ink)'}">${Math.round(x.l)}</b> · ${zoneLab(x.l).toLowerCase()}`:''}
 function ai2Render(){const el=$('ai2'),d=IX.d;if(!d||!d.journal){el.textContent='Сервер ще не оновився (до ~10 хв після змін).';return}
  const R=d.rules,n=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',')+' %',r=(nm,x)=>`<tr><td>${nm}</td><td>${x.n}</td><td>${x.win==null?'—':Math.round(x.win*100)+' %'}</td><td>${n(x.adj)}</td><td>${x.days?x.daysUp+' з '+x.days:'—'}</td></tr>`;
  $('ai2t').textContent='· огляд 10.01.2027';
