@@ -5,7 +5,7 @@
 //   раз на 5 хв (біржі самі оновлюють ці дані раз на 5 хв; 4 запити на монету, ≈1 запит/с):
 //     [t, 'r', монета, частка лонг-рахунків Binance, частка лонг-позицій топ-трейдерів Binance, частка покупців Bybit, фандинг OKX]
 // Частки — 0…1. null — біржа не віддала / монети там немає. OI Binance 5m уже пишеться у flow-*.jsonl. Зберігаємо 60 днів.
-export function startDeriv({ LIST, F, log, J, sleep, fs }) {
+export function startDeriv({ LIST, F, log, J, sleep, fs, onMin }) {
   const st = { m: 0, r: 0, err: {}, lastM: 0, lastR: 0 };
   const day = t => new Date(t).toISOString().slice(0, 10);
   const n = x => (x == null || x === '' || !isFinite(+x) ? null : +x);
@@ -28,7 +28,7 @@ export function startDeriv({ LIST, F, log, J, sleep, fs }) {
         yx ? n(yx.fundingRate) : null, yx ? (n(yx.openInterestValue) != null ? Math.round(+yx.openInterestValue) : null) : null,
         ox ? (n(ox.oiUsd) != null ? Math.round(+ox.oiUsd) : null) : null]);
     }
-    write(rows); st.m += rows.length; st.lastM = Date.now();
+    write(rows); try { onMin && onMin(rows); } catch (e) { bad('onMin', e); } st.m += rows.length; st.lastM = Date.now();
   }
 
   async function five() {

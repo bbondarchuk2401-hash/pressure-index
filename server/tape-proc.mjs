@@ -63,6 +63,9 @@ const SML = startSmall({ F, LIST, log }); // тіньовий журнал «п�
 const EDGES = [100, 1e3, 1e4, 1e5];
 const bucket = u => (u < EDGES[0] ? 0 : u < EDGES[1] ? 1 : u < EDGES[2] ? 2 : u < EDGES[3] ? 3 : 4);
 const acc = new Map();
+const BKS = {}; // монета -> живий стакан Binance ф'ючерсів (для «Ударів по стіні», 26.12.2026)
+// ринкова угода рівно по ціні живої стіни: продаж б'є в стіну покупців, купівля — у стіну продавців
+function hitWall(c, price, usd, sell) { const B = BKS[c], w = B && B.walls.get((sell ? 'b' : 'a') + price); if (w) { w.hit = (w.hit || 0) + usd; w.nh = (w.nh || 0) + 1; } }
 // 17.12.2026 (Радар): купівлі/продажі $ за останні 60 хв по монеті й біржі — хвилинні кошики, flow1h.json раз на 30 с
 const FM = new Map(); // c|v -> Map(хвилина -> [купили, продали])
 function fm(c, v, T, usd, sell) { const k = c + '|' + v; let m = FM.get(k); if (!m) FM.set(k, m = new Map()); const mi = Math.floor(T / 60e3), x = m.get(mi) || [0, 0]; x[sell ? 1 : 0] += usd; m.set(mi, x); }
@@ -83,6 +86,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   if (sell) { a.s += usd; a.ns++; a.sb[q] += usd; } else { a.b += usd; a.nb++; a.bb[q] += usd; }
   if (usd >= BIG) out.big.push([T, c, v, sell ? 's' : 'b', price, Math.round(usd)]);
   fm(c, v, T, usd, sell);
+  if (v === 'bp' && !bf) hitWall(c, price, usd, sell);
   { const d = dgOf(c, T); if (d) { const i = (SPOT.has(v) ? 0 : 2) + (sell ? 1 : 0); d.f[i] += usd; d.n++; if (usd >= BIG) d.g[i] += usd; } }
   try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
@@ -275,7 +279,8 @@ async function sRun() {
 }
 function liveBook(c) {
   const sym = c + 'USDT';
-  const B = { c, bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0], lastSnap: 0, snapQ: false, inSnap: false };
+  const B = { c, bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0], lastSnap: 0, snapQ: false, inSnap: false, hist: [] };
+  BKS[c] = B;
   const S = stat.books[c] = { ready: false, gaps: 0, snaps: 0, lv: 0 };
   B.snapshot = async () => {
     B.inSnap = true; B.buf = [];
@@ -329,11 +334,14 @@ function liveBook(c) {
       
       if (t - w.t0 >= minLife || crossed) { /* wev більше не пишемо */ }
       else B.flick[w.s === 'b' ? 0 : 1]++;
+      // «Удари по стіні»: стояла ≥ 60 с, зникла в межах ±1 % і на рівні лишилось ≤ половини — з'їли (угод ≥ 50 %), зняли (< 20 %) чи частково
+      if (t - w.t0 >= 60e3 && Math.abs(w.p / mid - 1) <= 0.01) { const left = ((w.s === 'b' ? B.bids : B.asks).get(w.p) || 0) * w.p, e = (w.hit || 0) / w.max; if (left <= w.max / 2) B.hist.push([w.s, w.p, Math.round(w.max), Math.round(w.hit || 0), Math.round((t - w.t0) / 1000), t, e >= 0.5 ? 'e' : e < 0.2 ? 'p' : 'm']); }
       B.walls.delete(k);
     }
     // для livewalls.json: стоять ≥ 60 с, по 15 найбільших на бік: [бік, ціна, $ зараз, вік с, ×медіани]
     const cur = [...B.walls.values()].filter(w => t - w.t0 >= 60e3);
-    LW[c] = { t, mid: +mid.toPrecision(7), med: Math.round(med), w: ['b', 'a'].flatMap(s => cur.filter(w => w.s === s).sort((x, y) => y.u - x.u).slice(0, 15)).map(w => [w.s, w.p, Math.round(w.u), Math.round((t - w.t0) / 1000), +(w.u / med).toFixed(1)]) };
+    LW[c] = { t, mid: +mid.toPrecision(7), med: Math.round(med), w: ['b', 'a'].flatMap(s => cur.filter(w => w.s === s).sort((x, y) => y.u - x.u).slice(0, 15)).map(w => [w.s, w.p, Math.round(w.u), Math.round((t - w.t0) / 1000), +(w.u / med).toFixed(1), Math.round(w.max), Math.round(w.hit || 0), w.nh || 0]),
+      h: (B.hist = B.hist.filter(x => t - x[5] < 36e5).slice(-20)) };
   }
   setInterval(() => { try { walls(); } catch (e) { errLog('стіни ' + c, e); } }, 2000 + Math.floor(Math.random() * 300));
   setInterval(() => {

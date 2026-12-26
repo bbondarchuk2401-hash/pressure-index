@@ -20,6 +20,7 @@ import { startTape } from './tape.mjs';
 import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
+import { startIdx2 } from './idx2.mjs'; // наш індекс і «як у Liquidar» поруч + журнал (26.12.2026)
 import { startSweeps } from './sweep.mjs';
 import { startMetricsBf } from './metrics-bf.mjs';
 import { startNews } from './news.mjs'; // макро й новини монет (23.12.2026)
@@ -45,7 +46,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -295,6 +296,9 @@ http.createServer(async (req, res) => {
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
     if (u === '/walls') return send(res, 200, WALLS);
+    if (u === '/idx2') return IX2 ? send(res, 200, IX2.get()) : send(res, 503, { ok: false, err: 'два індекси не працюють' });
+    // «Удари по стіні» (26.12): живі стіни ф'ючерсів Binance [бік, ціна, $, вік с, ×, найбільший $, з'їдено угодами $, ударів] і зниклі за годину
+    if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [] }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
     if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
@@ -400,7 +404,8 @@ try { GDV = startGdiv({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE });
 try { SPT = startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice }); } catch (e) { log('мій спот не стартував', e.message); }
 try { USR = startUsers({ F, log, readJ, writeJ, ownerOk: keyOk, sysDraws: c => ({ t: DRAW[c] ? DRAW[c].t : 0, items: ((DRAW[c] || {}).items || []).filter(isSys) }), dropSubs: id => { SUBS = SUBS.filter(x => x.u !== id); writeJ(F('subs.json'), SUBS); },
   makeSpot: (file, delay) => startSpot({ F, log, J, readJ, writeJ, sleep, bookWalls, nice, file, delay }) }); } catch (e) { log('кабінети не стартували', e.message); }
-try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
+try { IX2 = startIdx2({ LIST, F, log, readJ, writeJ, WALLS, fs }); } catch (e) { log('два індекси не стартували', e.message); }
+try { DERIV = startDeriv({ LIST, F, log, J, sleep, fs, onMin: rows => IX2 && IX2.onMin(rows) }); } catch (e) { log('фандинг/лонг-шорт не стартували', e.message); }
 
 // Навантаження всього сервера (15.12.2026: рішення, чи потрібен тариф 12 $): середнє завантаження CPU за 1/5/15 хв (1,0 = ядро зайняте повністю),
 // пам'ять, диск. Пік за добу — sysPeak (скидається о 00:00 UTC).
