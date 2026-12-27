@@ -453,7 +453,8 @@ setInterval(() => {
   try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
   try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);
-process.once('SIGTERM', () => { try { flush(true); } catch {} try { dgFlush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });
+// 27.12.2026: саме on, а не once — systemd при перезапуску шле SIGTERM двічі, і після once другий сигнал обривав запис (зник рядок dig- за 10:00 UTC 27.12). dig- пишемо першим: його не відновити.
+process.on('SIGTERM', () => { try { dgFlush(true); } catch {} try { flush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });
 process.on('uncaughtException', e => errLog('uncaught', e));
 process.on('unhandledRejection', e => errLog('rejection', e));
 
