@@ -373,8 +373,57 @@ function liveBooks() {
       onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = BK[e.s]; if (B) B.onDiff(e); },
     });
   }
-  setInterval(() => { try { const o = {}; for (const c of BOOK_COINS) { const x = BKS[c] && BKS[c].binned(); if (x) o[c] = x; } fs.writeFileSync(F('livebook.json') + '.tmp', JSON.stringify({ t: Date.now(), hl: MHL, coins: o })); fs.renameSync(F('livebook.json') + '.tmp', F('livebook.json')); } catch (e) { errLog('livebook', e); } }, 60e3);
+  setInterval(() => { try { const o = {}; for (const c of BOOK_COINS) { const x = BKS[c] && BKS[c].binned(); if (x) o[c] = x; } const sp = {}; for (const c in SBK) { const x = SBK[c].binned(); if (x) sp[c] = x; } fs.writeFileSync(F('livebook.json') + '.tmp', JSON.stringify({ t: Date.now(), hl: MHL, coins: o, spot: sp })); fs.renameSync(F('livebook.json') + '.tmp', F('livebook.json')); } catch (e) { errLog('livebook', e); } }, 60e3);
   setInterval(() => { try { fs.writeFileSync(F('livewalls.json') + '.tmp', JSON.stringify({ t: Date.now(), coins: LW })); fs.renameSync(F('livewalls.json') + '.tmp', F('livewalls.json')); } catch (e) { errLog('livewalls', e); } }, 30e3);
+}
+
+// ---------- живий стакан Binance СПОТ, лише BTC і ETH (27.12.2026, Богдан: «Давай. Починай») ----------
+// REST дає 5 000 рівнів: у BTC це ≈ ±2,5 %, у ETH ≈ ±7 % (решті монет вистачає на ±8 %). Далекі рівні беремо з diff-потоку (1 с), знімок REST — при старті,
+// при пропуску оновлень і раз на 30 хв. full — книга збирається ≥ 1 год (або відновлена з диска після перезапуску), тоді вважаємо, що бачимо всі ±8 %.
+// Лише для полиць (shelf.mjs); частки ±1 %, старі стіни й інші журнали як були.
+const SPOT_BOOK = ['BTC', 'ETH'], SBK = {}, SP_SAVE = 'spotbook.json';
+function spotBook(c, old) {
+  const B = { c, bids: new Map(old ? old.b : []), asks: new Map(old ? old.a : []), t0: old ? old.t0 : Date.now(), last: 0, ready: false, inSnap: false, buf: [], lastSnap: 0, snapQ: false, lv: 0 };
+  SBK[c] = B; const S = stat.books[c + ' спот'] = { ready: false, gaps: 0, snaps: 0, lv: 0 };
+  const put = (M, L) => { for (const [p, q] of L) { if (+q === 0) M.delete(+p); else M.set(+p, +q); } };
+  const apply = e => { put(B.bids, e.b); put(B.asks, e.a); };
+  B.snapshot = async () => {
+    B.inSnap = true; B.buf = [];
+    try {
+      const s = await J(`https://api.binance.com/api/v3/depth?symbol=${c}USDT&limit=5000`);
+      if (!s.bids.length || !s.asks.length) throw new Error('порожній знімок');
+      const lo = +s.bids[s.bids.length - 1][0], hi = +s.asks[s.asks.length - 1][0];
+      for (const p of B.bids.keys()) if (p >= lo) B.bids.delete(p);
+      for (const p of B.asks.keys()) if (p <= hi) B.asks.delete(p);
+      put(B.bids, s.bids); put(B.asks, s.asks);
+      for (const e of B.buf) if (e.u > s.lastUpdateId) apply(e);
+      B.ready = S.ready = true; S.snaps++;
+    } finally { B.inSnap = false; B.buf = []; }
+  };
+  B.onDiff = e => { if (B.inSnap) B.buf.push(e); if (B.last && e.U > B.last + 1) { S.gaps++; snapReq(B); } apply(e); B.last = e.u; };
+  B.onOpen = () => { B.last = 0; snapReq(B); };
+  B.binned = () => {
+    if (!B.ready) return null; let bb = -Infinity, ba = Infinity;
+    for (const p of B.bids.keys()) if (p > bb) bb = p; for (const p of B.asks.keys()) if (p < ba) ba = p;
+    if (!(bb < ba) || !isFinite(bb) || !isFinite(ba)) { snapReq(B); return null; }
+    const mid = (bb + ba) / 2, lo = mid * (1 - BOOK_WIN), hi = mid * (1 + BOOK_WIN);
+    for (const p of B.bids.keys()) if (p < lo) B.bids.delete(p); for (const p of B.asks.keys()) if (p > hi) B.asks.delete(p);
+    S.lv = B.bids.size + B.asks.size;
+    const f = M => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { const u = p * q; if (u < thr) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); };
+    return { t: Date.now(), mid: +mid.toPrecision(8), full: Date.now() - B.t0 >= 36e5, b: f(B.bids), a: f(B.asks) };
+  };
+  return B;
+}
+function spotSave() { const o = {}; for (const c of SPOT_BOOK) { const B = SBK[c]; if (B && B.ready) o[c] = { t0: B.t0, b: [...B.bids], a: [...B.asks] }; } if (Object.keys(o).length) fs.writeFileSync(F(SP_SAVE), JSON.stringify({ t: Date.now(), coins: o })); }
+function spotBooks() {
+  let old = null; try { const x = JSON.parse(fs.readFileSync(F(SP_SAVE), 'utf8')); if (Date.now() - x.t < 10 * 60e3) old = x.coins; } catch {}
+  try { fs.unlinkSync(F(SP_SAVE)); } catch {}
+  for (const c of SPOT_BOOK) spotBook(c, old && old[c]);
+  socket('стакан спот', 'wss://stream.binance.com:9443/stream?streams=' + SPOT_BOOK.map(c => c.toLowerCase() + 'usdt@depth').join('/'), {
+    onOpen: () => { for (const c of SPOT_BOOK) SBK[c].onOpen(); },
+    onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = SBK[e.s.replace(/USDT$/, '')]; if (B) B.onDiff(e); },
+  });
+  setInterval(() => { for (const c of SPOT_BOOK) if (SBK[c].ready) snapReq(SBK[c]); }, 30 * 60e3);
 }
 
 // ---------- запис ----------
@@ -404,10 +453,10 @@ setInterval(() => {
   try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
   try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
 }, 60e3);
-process.once('SIGTERM', () => { try { flush(true); } catch {} try { dgFlush(true); } catch {} process.exit(0); });
+process.once('SIGTERM', () => { try { flush(true); } catch {} try { dgFlush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });
 process.on('uncaughtException', e => errLog('uncaught', e));
 process.on('unhandledRejection', e => errLog('rejection', e));
 
 log('старт, монет', LIST.length);
 binance(); bybit(); okx(); coinbase();
-liveBooks();
+liveBooks(); spotBooks();

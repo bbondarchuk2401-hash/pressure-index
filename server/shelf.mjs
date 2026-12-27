@@ -63,8 +63,10 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
   const mkV = (k, o) => { const m = (o.b[0][0] + o.a[0][0]) / 2; return { k, m, b: bins(o.b, m, 'b'), a: bins(o.a, m, 'a'), lo: Math.max(m * (1 - WIDE), o.b[o.b.length - 1][0]), hi: Math.min(m * (1 + WIDE), o.a[o.a.length - 1][0]) }; };
   async function scan(c, ok) { // ok — стакани поточного скану стін; deep — повний стакан OKX свопу
     const now = Date.now(), L = live(), X = L && L.coins && L.coins[c], fresh = X && now - X.t < 3 * 6e4;
-    const sp = ok.filter(o => /Spot/.test(o.k)).map(o => mkV(o.k, o)), pp = [];
-    if (fresh) { const R = r => new Map(r.map(([k, u, m, p]) => [k, [u, m, p]])); pp.push({ k: 'Binance Perp', m: X.mid, b: R(X.b), a: R(X.a), lo: X.mid * (1 - WIDE), hi: X.mid * (1 + WIDE) }); } else { const o = ok.find(o => o.k === 'Binance Perp'); if (o) pp.push(mkV(o.k, o)); }
+    const RM = r => new Map(r.map(([k, u, m, p]) => [k, [u, m, p]])), Y = L && L.spot && L.spot[c], fs1 = Y && now - Y.t < 3 * 6e4;
+    // 27.12.2026: BTC і ETH — живий спот-стакан Binance (REST бачить лише ≈ ±2,5 % / ±7 %); поки книга не зібрана (full), межі — як у REST
+    const sp = ok.filter(o => /Spot/.test(o.k)).map(o => { const v = mkV(o.k, o); return fs1 && o.k === 'Binance Spot' ? { k: o.k, m: Y.mid, b: RM(Y.b), a: RM(Y.a), lo: Y.full ? Y.mid * (1 - WIDE) : v.lo, hi: Y.full ? Y.mid * (1 + WIDE) : v.hi } : v; }), pp = [];
+    if (fresh) { pp.push({ k: 'Binance Perp', m: X.mid, b: RM(X.b), a: RM(X.a), lo: X.mid * (1 - WIDE), hi: X.mid * (1 + WIDE) }); } else { const o = ok.find(o => o.k === 'Binance Perp'); if (o) pp.push(mkV(o.k, o)); }
     { const o = ok.find(o => o.k === 'OKX Perp'); if (o) pp.push(mkV(o.k, o.deep || o)); }
     { let o = null; try { o = await bybit(c); } catch (e) { o = ok.find(o => o.k === 'Bybit Perp'); } if (o) pp.push(mkV('Bybit Perp', o)); }
     const HA = (L && L.hl && L.hl[c]) || [], from = S.last[c] || 0, HL = HA.filter(x => x[0] > from && x[0] < Math.floor(now / 6e4)); if (HL.length) S.last[c] = HL[HL.length - 1][0];
