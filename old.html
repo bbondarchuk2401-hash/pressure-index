@@ -290,14 +290,13 @@ header h1{font-size:20px;margin:0}
 <p class="mut sm" style="margin:0 0 10px">Картка на кожну монету: частка заявок на покупку (бідів) у смузі ±1 % від ціни — сума по біржах і окремо по кожній, скільки бірж згодні, CVD за 1 год спот проти перпа, найближчі полиці. Аномалія — біди ≥ 65 % (лонг) або ≤ 35 % (шорт). Це картина стакану, не сигнал: за 4 дні після «підтверджених» аномалій ціна йшла в бік перекосу лише в 42 % випадків.</p>
 <div id="rdf"><button data-f="all">Усі</button><button data-f="an">Аномалії</button><button data-f="L">Лонг-перекіс</button><button data-f="S">Шорт-перекіс</button></div>
 <div id="rdl" class="sm mut">Завантаження…</div>
-<p class="sm mut" style="margin-top:12px">Журнали (магніт, копія P3) — на вкладці <b>Журнали</b>.</p>
+<p class="sm mut" style="margin-top:12px">Журнал копії P3 — на вкладці <b>Журнали</b>.</p>
 <details style="margin-top:12px" class="sm mut"><summary style="cursor:pointer">Правила (записані 17.12 до перевірки)</summary><p>Лонг — біди в ±1 % ≥ 65 %, шорт — ≤ 35 % (сума $ по біржах, чий стакан покриває смугу з обох боків). «Підтверджена» — CVD за 1 год і на споті (Binance, OKX, Coinbase), і на перпі (Binance, OKX, Bybit) у той самий бік, і згодні щонайменше 2/3 бірж. «Тонкий стакан» — у ±1 % разом менше 300 тис. $, окрема група. Стакан знімається раз на ~5 хв.</p></details>
 </main>
 <main id="v-jr" hidden>
 <style>.rj tr.why td{white-space:normal;color:var(--mut);font-size:11.5px;line-height:1.45;border-top:0;padding-top:0}.rj .gp{color:var(--g)}.rj .rp{color:var(--r)}</style>
 <h2 style="font-size:20px;color:var(--ink);margin:4px 0 6px">Журнали сетапів <span id="jrst" class="mut sm" style="font-weight:400"></span></h2>
 <p class="mut sm" style="margin:0 0 10px">Усі тіньові журнали в одному місці. Під кожним записом — <b>чому</b> програма його записала. Оновлення раз на хвилину. Висновки — не раніше ніж ≥ 30 закритих у групі.</p>
-<section class="card"><h2>Магніт — до ближчої ліквідності</h2><div id="jrm" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-top:12px"><h2>Копія Liga P3 · AI-PIT — перевірка їхньої «лонг-аномалії»</h2><div id="rdp3" class="sm mut">Завантаження…</div></section>
 </main>
 <main id="v-news" hidden>
@@ -332,15 +331,13 @@ header h1{font-size:20px;margin:0}
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button id="pon" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Увімкнути сповіщення</button><button id="ptest" style="border:1px solid var(--ln);border-radius:8px;padding:8px 12px;min-height:40px;background:#1c2230">Тест</button></div>
 <div id="pst" class="sm mut" style="margin-top:6px"></div>
 <div id="kst" class="sm mut" style="margin-top:10px"></div>
-<p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), пише угоди, ліквідації та OI. Сповіщення «ТЕСТ» зараз ідуть лише про «Магніт + стіна» і «ДИВ золота» — це спостереження, не вхід.</p></section>
+<p class="sm mut" style="margin:6px 0 0">Сервер працює цілодобово: раз на 5 хв знімає стакани по 30 монетах (Binance, OKX, Bybit, Coinbase), пише угоди, ліквідації та OI. Сповіщення «ТЕСТ» зараз ідуть лише про «ДИВ золота» — це спостереження, не вхід.</p></section>
 <section class="card" style="margin-bottom:12px"><h2>Затиснуті шорти — лонг, спостереження <span id="asqt" class="mut sm" style="font-weight:400"></span></h2><div id="asq" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Натовп у пастці — шорт, спостереження <span id="acrt" class="mut sm" style="font-weight:400"></span></h2><div id="acr" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Тихий злам — шорт, спостереження <span id="aqbt" class="mut sm" style="font-weight:400"></span></h2><div id="aqb" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Вечір США — спостереження <span id="aevt" class="mut sm" style="font-weight:400"></span></h2><div id="aev" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Викид позицій — спостереження <span id="aflt" class="mut sm" style="font-weight:400"></span></h2><div id="afl" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Магніт + стіна за спиною — спостереження <span id="amwt" class="mut sm" style="font-weight:400"></span></h2><div id="amw" class="sm mut">Завантаження…</div></section>
 <section class="card" style="margin-bottom:12px"><h2>Проти дрібних — тіньовий журнал <span id="asmt" class="mut sm" style="font-weight:400"></span></h2><div id="asm" class="sm mut">Завантаження…</div></section>
-<section class="card" style="margin-bottom:12px"><h2>Магніт за трендом BTC 1h — спостереження <span id="amgt" class="mut sm" style="font-weight:400"></span></h2><div id="amg" class="sm mut">Завантаження…</div></section>
 </main>
 </div></div>
 <style>
@@ -746,12 +743,12 @@ function drUpd(){if(DR.sel&&!DR.items.includes(DR.sel))DR.sel=DR.items.find(x=>x
 function drList(){const el=$('dpl');if(!el)return;const ps=DR.items.filter(x=>x.k==='pos').sort((a,b)=>b.t0-a.t0);
  const sig=JSON.stringify(ps.map(x=>[x.from,x.st,x.R,x.t0,x.entry]))+'|'+(DR.sel?DR.sel.from||DR.items.indexOf(DR.sel):'');if(el.dataset.sig===sig)return;el.dataset.sig=sig;
  if(!ps.length){el.innerHTML='';return}
- const sc=x=>{const m=/оцінка (\d+)/.exec(x.lbl||'');return m?' · оц. '+m[1]:x.lbl==='вручну'?' · вручну':x.mg?' · '+esc(x.lbl):''},fr=v=>(v>0?'+':'')+String(v).replace('.',','),hm=t=>t?fhm(t):'—';
+ const sc=x=>{const m=/оцінка (\d+)/.exec(x.lbl||'');return m?' · оц. '+m[1]:x.lbl==='вручну'?' · вручну':''},fr=v=>(v>0?'+':'')+String(v).replace('.',','),hm=t=>t?fhm(t):'—';
  el.innerHTML='<div class="ph">Позиції на графіку — тапни, щоб виділити</div>'+ps.map((x,k)=>{const L=x.side==='L',done=x.st==='closed',exp=x.st==='expired';
   const col=done?(x.R>0.05?'var(--g)':x.R<-0.05?'var(--r)':'var(--mut)'):exp?'#6e7681':x.st==='open'?'var(--a)':'var(--v)';
   const stt=done?`${esc(x.res||'')} <span style="color:${col}">${fr(x.R)}R</span>`:exp?'ліміт не спрацював':x.st==='open'?'відкрита':x.st==='pending'?'чекає входу':'';
   return`<button data-k="${DR.items.indexOf(x)}" class="${DR.sel===x?'on':''}"><span class="r1"><i style="background:${col}"></i><b>${L?'Лонг':'Шорт'}</b><span class="mut">${hm(x.t0)}${sc(x)}</span><span class="rs">${stt}</span></span>
-   <span class="r2">Вхід ${fpx(x.entry)} · стоп ${fpx(x.stop)}${x.tp1!=null?' · TP1 '+fpx(x.tp1):''} · ${x.mg?'тейк':'TP2'} ${fpx(x.tp2)}${x.st?`<br>Вхід узявся: ${hm(x.tF)} · TP1: ${hm(x.tT1)}${done?` · вихід ${hm(x.tC)} по ${fpx(x.exit)}`:''}`:''}</span></button>`}).join('')}
+   <span class="r2">Вхід ${fpx(x.entry)} · стоп ${fpx(x.stop)}${x.tp1!=null?' · TP1 '+fpx(x.tp1):''} · TP2 ${fpx(x.tp2)}${x.st?`<br>Вхід узявся: ${hm(x.tF)} · TP1: ${hm(x.tT1)}${done?` · вихід ${hm(x.tC)} по ${fpx(x.exit)}`:''}`:''}</span></button>`}).join('')}
 $('dpl')&&$('dpl').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;const it=DR.items[+b.dataset.k];if(!it)return;
  DR.sel=DR.sel===it?null:it;if(DR.sel&&CH){const g0=lgOf(it.t0),g1=lgOf(it.t1||(DR.T.length?DR.T[DR.T.length-1]:it.t0));if(g0!=null&&g1!=null){const pad=Math.max(10,(g1-g0)*.25);CH.timeScale().setVisibleLogicalRange({from:g0-pad,to:g1+pad})}}drUpd()})
 /* час ↔ логічний індекс (працює й за межами свічок) */
@@ -799,7 +796,7 @@ function drPaint(ctx,hr,vr,W){
     rtagL(`${L?'▲':'▼'} ${it.c||DR.c}${it.lbl&&/оцінка (\d+)/.test(it.lbl)?' · '+it.lbl.match(/оцінка (\d+)/)[1]:''} ${n2(it.entry)}`,xr,Y(ye),exp?'#444c56':L?'#1f5c41':'#6b2a2a');
     rtagL('SL '+n2(it.stop),xr,Y(ys),'rgba(107,42,42,.95)');
     if(y1!=null)rtagL('TP1 '+n2(it.tp1),xr,Y(y1),'rgba(31,92,65,.85)');
-    rtagL((y1==null&&it.mg?'TP ':'TP2 ')+n2(it.tp2),xr,Y(y2),'rgba(31,92,65,.95)')}
+    rtagL('TP2 '+n2(it.tp2),xr,Y(y2),'rgba(31,92,65,.95)')}
    /* події — маленькі кружки без тексту; подробиці — у списку під графіком */
    if(it.st){const dot=(t,p,col)=>{const x=xOf(t),y=yOf(p);if(x==null||y==null)return;ctx.fillStyle=col;ctx.strokeStyle='#0d1117';ctx.lineWidth=1.2*hr;ctx.beginPath();ctx.arc(X(x),Y(y),(sel?5:3.5)*hr,0,7);ctx.fill();ctx.stroke()};
     if(it.tF)dot(it.tF,it.entry,'#d29922');if(it.tT1)dot(it.tT1,it.tp1,'#2ea043');
@@ -835,7 +832,6 @@ function drAttach(){if(DR.prim||!CS||!CS.attachPrimitive)return;
  DR.prim={attached(p){DR.req=p.requestUpdate},detached(){DR.req=null},updateAllViews(){},
   paneViews(){return[{zOrder:()=>'top',renderer:()=>({draw(target){target.useBitmapCoordinateSpace(sc=>{try{drPaint(sc.context,sc.horizontalPixelRatio,sc.verticalPixelRatio,sc.bitmapSize.width)}catch(e){}})}})}]}};
  CS.attachPrimitive(DR.prim);CH.subscribeClick(drClick);CH.subscribeDblClick&&CH.subscribeDblClick(p=>{if(DR.a)drClick(p)});CH.subscribeCrosshairMove(drMove);drTb()}
-$('v-an').addEventListener('click',e=>{const m=e.target.closest('button.mgc');if(m)mgToChart(m.dataset.id)});
 
 /* вкладки */
 const VIEWS=['home','chart','etf','traders','moves','news','radar','jr','an'];
@@ -1022,10 +1018,7 @@ $('mvcs').addEventListener('change',e=>{MVF.c=e.target.value;lset('lpi_mvc',MVF.
 $('mvh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MVF.h=+b.dataset.h;lset('lpi_mvh',MVF.h);trMoves()});
 /* Аналіз: дані з гілки data (оновлює GitHub Actions раз на 15 хв) */
 const AN={t:0,tm:null};
-function anLoad(){AN.t=Date.now();return Promise.all([srvStatus(),mgLoad(),mwLoad(),smLoad(),sqLoad(),crLoad(),qbLoad(),flLoad(),evLoad()])}
-/* Магніт за трендом BTC 1h (21.12): сетапи магніту, що пройшли фільтр «злам 1h з підтвердженням / флет — від границь». Лише спостереження, сам малюється на графіку. */
-const MGT={d:null,all:false};
-/* Магніт + стіна за спиною (22.12): гілка «≥ 3 рази ближче» + своя стіна ≥ ×5, ≥ 60 хв, до 1 %. Лише спостереження. */
+function anLoad(){AN.t=Date.now();return Promise.all([srvStatus(),smLoad(),sqLoad(),crLoad(),qbLoad(),flLoad(),evLoad()])}
 async function smLoad(){try{const d=await J(SRV+'/small'),s=d.summary||{},n=x=>x==null?'—':String(x).replace('.',','),hm=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),nm=a=>a.map(x=>x[0]).join(', ');
  $('asmt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
  const o=d.open,l=(d.closed||[]).slice(-6).reverse();
@@ -1109,31 +1102,6 @@ async function flLoad(){try{const d=await J(SRV+'/flush'),f=x=>x==null?'—':rdS
   <div class="lv"><div><span>${w?'Ліміт':'Вхід'}</span><b>${rdPx(p)}</b></div><div><span>Ціль</span><b>${rdPx(w?p*1.1:e.tp)}</b></div><div><span>Стоп</span><b>${rdPx(w?p*.95:e.sl)}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(+e.R.toFixed(2))+' R · '+esc(e.how):w?'ще не вхід':'до 24 год'}</b></div></div>
   <ul><li>Нове дно доби ${rdPx(e.low)}, OI за 30 хв −${String(Math.abs(e.oi)).replace('.',',')} %${e.own?'':' · не з твого списку'}</li></ul></div>`}).join('');
  $('afl').innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Ціна робить нове дно доби, а відкритий інтерес за 30 хв падає на 3 % або більше: лонги вибило. Ліміт біля дна цієї свічки на 3 год, стоп 5 %, ціль 10 %, вихід за 24 год. Не доведено: на 70 інших монетах за 2023–2025 PF 1,32, але на 2022 році лише 0,83. Рішення — після ${need} закритих: <b>${a.n||0} з ${need}</b>.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>Чекає</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає — з’являються на різких падіннях.</p>'}`}catch(e){$('afl').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
-async function mwLoad(){try{const d=await J(SRV+'/mg-wall'),el=$('amw'),f=x=>x==null?'—':rdS(x);$('amwt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
- const rows=(d.summary||[]).map(r=>`<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
- const L=(d.last||[]).filter(e=>e.ok).slice(0,40).map(e=>{const done=e.st==='done',sg=e.side==='L'?1:-1,p0=e.p0||e.p;
-  return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir ${e.side}">${e.side==='L'?'лонг':'шорт'}</span><span class="stg">стіна ${rdPx(e.wall.p)}</span><span class="mut sm">${new Date(e.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
-  <div class="lv"><div><span>Вхід (ринок)</span><b>${rdPx(p0)}</b></div><div><span>Тейк · ${esc(e.tgtTyp||'')}</span><b>${rdPx(p0*(1+sg*e.tpPct/100))}</b></div><div><span>Стоп</span><b>${rdPx(p0*(1-sg*e.stopPct/100))}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(e.R)+' R · '+esc(e.how):'відкрита (до 8 год)'}</b></div></div>
-  <ul><li>${esc(e.why||'')}</li></ul></div>`}).join('');
- el.innerHTML=`<p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Ліквідність у ≥ 3 рази ближча + за спиною (до 1 %) своя стіна ≥ ×5, що стоїть ≥ 60 хв. Взяті сетапи самі малюються на графіку з підписом «магніт · стіна». Висновок — після 100 закритих.</p><div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${L||'<p class="mut">Сетапів ще немає.</p>'}`}catch(e){$('amw').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
-async function mgLoad(){try{MGT.d=await J(SRV+'/mg-trend');mgRender()}catch(e){$('amg').textContent='Сервер ще не оновився (до ~10 хв після змін) або недоступний.'}}
-function mgRender(){const d=MGT.d,el=$('amg');if(!d||!el)return;const f=x=>x==null?'—':rdS(x),us=u=>(u>=0?'+':'−')+Math.abs(u).toFixed(2).replace('.',',')+' $',T=d.trend||{};
- $('amgt').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
- const dir=T.dir==='L'?'<b class="gp">ЛОНГИ</b>':T.dir==='S'?'<b class="rp">ШОРТИ</b>':'<span class="mut">напряму немає</span>';
- const rows=(d.summary||[]).map(r=>`<tr><td>${r.name}</td><td>${r.n}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${us(r.usd)}</td></tr>`).join('');
- const X=d.retro,rt=X&&X.all&&X.all.n?`<p style="margin:8px 0 0">Дорахунок по журналі магніту${X.from?' з '+new Date(X.from).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'}):''} (що фільтр пропустив би на момент входу): <b>взяв би</b> ${X.ok.n} угод · ${f(X.ok.sumR)} R · ${us(X.ok.usd)}${X.ok.pf!=null?' · PF '+String(X.ok.pf).replace('.',','):''}; <b>відсіяв би</b> ${X.cut.n} · ${f(X.cut.sumR)} R · ${us(X.cut.usd)}; без фільтра ${X.all.n} · ${f(X.all.sumR)} R.</p>`:'';
- const L=(d.last||[]).filter(e=>MGT.all||e.ok).slice(0,40).map(e=>{const done=e.st==='done',sg=e.side==='L'?1:-1,p0=e.p0||e.p;
-  return`<div class="su"><div class="hd1"><b>${esc(e.c)}</b><span class="dir ${e.side}">${e.side==='L'?'лонг':'шорт'}</span><span class="stg">${e.mode==='flat'?'флет · від границі':e.mode==='trend'?'у бік тренду':'—'}</span>${e.ok?'':'<span class="stg">відсіяно</span>'}${e.ok?`<button class="tochart mgc" data-id="${esc(e.id)}">На графік</button>`:''}<span class="mut sm">${new Date(e.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>
-  <div class="lv"><div><span>Вхід (ринок)</span><b>${rdPx(p0)}</b></div><div><span>Тейк · ${esc(e.tgtTyp||'')}</span><b>${rdPx(p0*(1+sg*e.tpPct/100))}</b></div><div><span>Стоп</span><b>${rdPx(p0*(1-sg*e.stopPct/100))}</b></div><div><span>Результат</span><b class="${done?(e.R>0?'gp':'rp'):''}">${done?f(e.R)+' R · '+esc(e.how):'відкрита (до 8 год)'}</b></div></div>
-  <ul><li>${esc(e.why||'')}</li></ul></div>`}).join('');
- el.innerHTML=`<p style="margin:0 0 8px"><b>Напрям зараз:</b> ${dir} — ${esc(T.why||'ще не пораховано')}.</p>
- <p style="margin:0 0 8px">Не торгуємо — спостерігаємо. Сетап той самий, що в магніті (ціль — найближча незнята ліквідність, тейк до неї, стоп ≥ 1 %, 8 год), але береться лише в бік підтвердженого зламу BTC 1h (закриття за свінгом + наступна свічка теж за ним). Якщо ≥ 12 год після підтвердження BTC не оновлює екстремум — флет: лонг лише в нижній третині 12-годинного діапазону монети, шорт — у верхній. Кожен взятий сетап сам малюється на графіку. Висновки — від ≥ 30 закритих і з днями росту й падіння.</p>
- <div class="scroll"><table class="rj"><thead><tr><th>Група</th><th>Закрито</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>${rt}
- <div style="margin:10px 0 4px"><button id="mgall" class="tochart" style="margin:0">${MGT.all?'Показати лише взяті':'Показати й відсіяні'}</button></div>
- ${L||'<p class="mut">Сетапів ще немає — з’являться, коли магніт знайде ціль у бік тренду.</p>'}`;
- const b=$('mgall');if(b)b.onclick=()=>{MGT.all=!MGT.all;mgRender()}}
-function mgToChart(id){const e=((MGT.d||{}).last||[]).find(x=>x.id===id);if(!e)return;const off=-new Date().getTimezoneOffset()*60;
- DR.focus=Math.floor(e.t/1000)+off;chKey='';st.tf='15';lset('lpi_tf','15');markTf();if(st.coin!==e.c)pick(e.c);if(location.hash==='#chart')loadChart(st.coin).catch(()=>{});else location.hash='chart'}
 function anOpen(){if(Date.now()-AN.t>6e4)anLoad();if(!AN.tm)AN.tm=setInterval(()=>{if(!$('v-an').hidden&&!document.hidden)anLoad()},12e4)}
 /* оновлення: кнопка і свайп вниз */
 let RF=0;
@@ -1270,14 +1238,7 @@ function rdP3(){const p=RD.d&&RD.d.p3,el=$('rdp3');if(!el)return;if(!p){el.textC
  <div class="scroll" style="margin-top:10px"><table class="rj"><thead><tr><th>Час</th><th>Монета</th><th>Біди</th><th>A</th><th>B</th><th>Понад ринок</th></tr></thead><tbody>${last||'<tr><td colspan="6">Сигналів ще немає.</td></tr>'}</tbody></table></div>
  <p style="margin:8px 0 0">Висновки — від ≥ 30 закритих і з днями, коли ринок падав.</p>`}
 const JR={tm:null};
-async function jrMod(){const el=$('jrm');let d;try{d=await J(SRV+'/liq-model')}catch(e){el.textContent='Сервер ще не оновився (до ~10 хв після змін).';return}
- const f=x=>x==null?'—':rdS(x),nm={'*':'Магніт · усі',L:'лонги',S:'шорти'};
- const rows=(d.summary||[]).filter(r=>r.kind==='MG').map(r=>`<tr><td>${nm[r.side]}</td><td>${r.n}</td><td>${r.open}</td><td>${r.win==null?'—':Math.round(r.win*100)+' %'}</td><td>${f(r.sumR)} R</td><td>${r.pf==null?'—':String(r.pf).replace('.',',')}</td><td>${(r.usd>=0?'+':'−')+Math.abs(r.usd).toFixed(2).replace('.',',')} $</td></tr>`).join('');
- const last=(d.last||[]).filter(e=>e.kind==='MG').slice(0,40).map(e=>`<tr><td>${new Date(e.t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td><b>${e.c}</b> ${e.side==='L'?'<span class="gp">лонг</span>':'<span class="rp">шорт</span>'}</td><td>${rdPx(e.p0||e.p)}</td><td>+${String(e.tpPct).replace('.',',')} / −${String(e.stopPct).replace('.',',')} %</td><td>${e.st==='done'?`<b class="${e.R>0?'gp':'rp'}">${f(e.R)} R</b> · ${e.how}`:'відкрита'}</td></tr><tr class="why"><td colspan="5">Чому: ${e.why}</td></tr>`).join('');
- el.innerHTML=`<p style="margin:0 0 8px">Правила записані 18.12 і не змінювались. Ціль — найближчий незнятий рівень (свінг 15m, хай/лой доби, Азії). Напрям — якщо одна ціль у ≥ 3 рази ближча; якщо майже однаково — у бік від більших стін, інакше за золотою лінією Дельта +++. Ціль 0,8–4 %, тейк перед рівнем, стоп ≥ 1 % (½ відстані до цілі), 8 год. Ризик 0,5 % від 945 $ (1R = 4,73 $).</p>
- <div class="scroll"><table class="rj"><thead><tr><th>Тип</th><th>Закрито</th><th>Відкр.</th><th>У плюсі</th><th>Сума</th><th>PF</th><th>На 945 $</th></tr></thead><tbody>${rows}</tbody></table></div>
- <div class="scroll" style="margin-top:10px"><table class="rj"><thead><tr><th>Час</th><th>Монета</th><th>Вхід</th><th>Тейк / стоп</th><th>Результат</th></tr></thead><tbody>${last||'<tr><td colspan="5">Сетапів ще немає.</td></tr>'}</tbody></table></div>`}
-async function jrLoad(){try{RD.d=await J(SRV+'/radar');rdRender();rdP3()}catch(e){$('rdp3').textContent='Радар: '+e.message}jrMod();$('jrst').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}
+async function jrLoad(){try{RD.d=await J(SRV+'/radar');rdRender();rdP3()}catch(e){$('rdp3').textContent='Радар: '+e.message}$('jrst').textContent='· '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})}
 function jrOpen(){jrLoad();if(!JR.tm)JR.tm=setInterval(()=>{if(!$('v-jr').hidden&&!document.hidden)jrLoad()},60000)}
 function jrStop(){if(JR.tm){clearInterval(JR.tm);JR.tm=null}}
 async function rdLoad(){try{RD.d=await J(SRV+'/radar');rdRender()}catch(e){$('rdl').textContent='Радар: '+e.message+' (сервер оновлюється ~10 хв після змін)'}}

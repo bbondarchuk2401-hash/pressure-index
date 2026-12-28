@@ -22,7 +22,6 @@ import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
 import { startShelf } from './shelf.mjs'; // полиці з оцінкою, тривалість перекосу, повтор дня (26.12.2026)
 import { startIdx2 } from './idx2.mjs'; // наш індекс і «як у Liquidar» поруч + журнал (26.12.2026)
-import { startSweeps } from './sweep.mjs';
 import { startMetricsBf } from './metrics-bf.mjs';
 import { startNews } from './news.mjs'; // макро й новини монет (23.12.2026)
 import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (23.12.2026)
@@ -47,7 +46,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null, SCO = null, DERIV = null, RAD = null, SWP = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12) // SWP — магніт MG / MGF / MGW (sweep.mjs, з 18.12)
+let TAPE = null, SCO = null, DERIV = null, RAD = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12)
 let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null, SHF = null, SIM = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
@@ -210,7 +209,6 @@ async function scanLoop() {
     try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
     log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
     try { RAD && RAD.update(); } catch (e) { log('радар', e.message); }
-    try { if (SWP) { SWP.update().then(() => { try { mgDraw(); } catch (e) { log('mgDraw', e.message); } }).catch(e => log('магніт', e.message)); } } catch (e) { log('магніт', e.message); }
     await sleep(Math.max(10e3, SCAN_MIN * 6e4 - (Date.now() - t0)));
   }
 }
@@ -233,35 +231,13 @@ async function pushAll(payload, only) { // only — лише пристрої о
   }
   writeJ(F('subs.json'), SUBS); return sent;
 }
-// ---------- автомалювання магніту ----------
+// ---------- малюнки програми на графіку ----------
 const AUTO_KEEP_H = 72;
 const sec = ms => (ms ? Math.floor(ms / 1000) : null);
-// Магніт за трендом BTC 1h (21.12.2026, Богдан: «я буду слідкувати за цими сетапами і дивитись їх на графіку»): кожен сетап, що пройшов фільтр,
-// сам малюється позицією (вхід / стоп / тейк, потім вихід і R). Позначка mg:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (mg-drawn.json).
-let MG_DONE = new Set(readJ(F('mg-drawn.json'), []));
-function mgItem(e) {
-  const sg = e.side === 'L' ? 1 : -1, p0 = e.p0 || e.p, done = e.st === 'done';
-  return { k: 'pos', side: e.side, tu: sec(e.t), entry: +p0, stop: +(p0 * (1 - sg * e.stopPct / 100)).toPrecision(7), tp1: null, tp2: +(p0 * (1 + sg * e.tpPct / 100)).toPrecision(7), c: e.c,
-    lbl: e.kind === 'MGW' ? 'магніт · стіна' : 'магніт · ' + (e.mode === 'flat' ? 'флет' : 'тренд'), from: e.id, mg: 1, st: done ? 'closed' : 'open', endu: sec(e.t + 8 * 3600e3), tfu: sec(e.t), ttp1u: null,
-    tcu: done ? sec(e.tEnd) : null, exit: done && e.exitP != null ? +e.exitP : null, res: done ? e.how : null, R: done ? e.R : null };
-}
-function mgDraw() {
-  if (!SWP || !SWP.mgDraw) return;
-  const now = Date.now(), keep = new Map();
-  for (const e of SWP.mgDraw()) if (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3)) keep.set(e.id, e);
-  const coins = new Set([...keep.values()].map(e => e.c));
-  for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.mg)) coins.add(c);
-  let ch = 0;
-  for (const c of coins) {
-    const old = (DRAW[c] && DRAW[c].items) || [], items = [];
-    for (const x of old) { if (!x.mg) { items.push(x); continue; } const e = keep.get(x.from); if (e) items.push(mgItem(e)); }
-    for (const e of keep.values()) { if (e.c !== c || MG_DONE.has(e.id) || items.some(x => x.from === e.id)) continue; items.push(mgItem(e)); }
-    if (JSON.stringify(items) !== JSON.stringify(old)) { DRAW[c] = { t: Date.now(), items }; ch++; }
-  }
-  const done = [...keep.keys()].filter(id => MG_DONE.has(id) || Object.values(DRAW).some(v => (v.items || []).some(x => x.from === id)));
-  if (done.length !== MG_DONE.size || done.some(id => !MG_DONE.has(id))) { MG_DONE = new Set(done); writeJ(F('mg-drawn.json'), done); }
-  if (ch) { writeJ(F('drawings.json'), DRAW); log('магніт за трендом: малюнки змінено, монет', ch); }
-}
+// Магніт (MG, MGF, MGW) прибрано 28.12.2026: PF 0,92 / 0,76 / 0,58. Старий код — у git до цього коміту; журнали liq-model.json, mg-trend.json, mg-wall.json лишились на сервері.
+// Його позиції (mg:1) прибираємо з графіка один раз при старті; ручні малюнки й позиції систем (sy:1) не чіпаємо.
+{ let n = 0; for (const c in DRAW) { const old = (DRAW[c] && DRAW[c].items) || [], items = old.filter(x => !x.mg); if (items.length !== old.length) { n += old.length - items.length; DRAW[c] = { t: Date.now(), items }; } }
+  if (n) { writeJ(F('drawings.json'), DRAW); log('магніт прибрано з графіка, позицій', n); } }
 
 // ---------- тестові позиції систем на графіку (25.12.2026, Богдан: «хай заодно малює позиції на графіку. Так ще і я буду дивитись») ----------
 // Відкриті угоди «Мозку», «Компаса 3», «Затиснутих шортів», «Натовпу в пастці» і прогноз «Бік BTC» по монетах списку. Позначка sy:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (sys-drawn.json).
@@ -309,8 +285,6 @@ http.createServer(async (req, res) => {
     if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [], hn: x.hn || null }) : !LIST.includes(c) ? send(res, 400, { ok: false, err: 'вкажи монету зі списку: /hits?c=BTC' }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
     // 17.12.2026: хто домінує за 1 год по кожній монеті (для підсвітки назв монет угорі сторінки): [купили $, продали $] усі 6 бірж, спот, перп
     if (u === '/flow1h') { const f = readJ(F('flow1h.json'), null); if (!f) return send(res, 503, { ok: false }); const o = {}; for (const [c, V] of Object.entries(f.coins || {})) { const a = [0, 0, 0, 0, 0, 0]; for (const [v, x] of Object.entries(V)) { const k = ['bs', 'os', 'cb'].includes(v) ? 2 : 4; a[0] += x[0]; a[1] += x[1]; a[k] += x[0]; a[k + 1] += x[1]; } o[c] = a; } return send(res, 200, { t: f.t, since: f.since, coins: o }); }
-    if (u === '/mg-trend') return SWP && SWP.mgTrend ? send(res, 200, SWP.mgTrend()) : send(res, 503, { ok: false, err: 'магніт за трендом не працює' });
-    if (u === '/mg-wall') return SWP && SWP.mgWall ? send(res, 200, SWP.mgWall()) : send(res, 503, { ok: false, err: 'магніт + стіна не працює' });
     if (u === '/news') return NEWS ? send(res, 200, NEWS.get()) : send(res, 503, { ok: false, err: 'новини не працюють' });
     if (u === '/squeeze') return SQZ ? send(res, 200, SQZ.get()) : send(res, 503, { ok: false, err: '«затиснуті шорти» не працює' });
     if (u === '/compass') return CPS ? send(res, 200, CPS.get()) : send(res, 503, { ok: false, err: '«компас» не працює' });
@@ -323,7 +297,6 @@ http.createServer(async (req, res) => {
     if (u === '/crowd') return CRW ? send(res, 200, CRW.get()) : send(res, 503, { ok: false, err: '«натовп у пастці» не працює' });
     if (u === '/evening') return EVE ? send(res, 200, EVE.get()) : send(res, 503, { ok: false, err: '«вечір США» не працює' });
     if (u === '/flush') return FLU ? send(res, 200, FLU.get()) : send(res, 503, { ok: false, err: '«викид позицій» не працює' });
-    if (u === '/liq-model') return SWP ? send(res, 200, SWP.model(/[?&]all=1/.test(req.url))) : send(res, 503, { ok: false, err: 'модель не працює' });
     if (u === '/gdiv') return GDV ? send(res, 200, GDV.get()) : send(res, 503, { ok: false, err: 'журнал ДИВ золота не працює' });
     if (u === '/radar') return RAD ? send(res, 200, RAD.get()) : send(res, 503, { ok: false, err: 'радар не працює' });
     if (u === '/scores') { if (!SCO) return send(res, 503, { ok: false, err: 'журнал балів не працює' }); const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); return send(res, 200, SCO.get(c || null)); }
@@ -363,7 +336,7 @@ http.createServer(async (req, res) => {
       const b = await readBody(req, 3e5); const c = b && String(b.c || '').toUpperCase();
       if (!c || !/^[A-Z0-9]{1,12}$/.test(c) || !Array.isArray(b.items) || b.items.length > 300) return send(res, 400, { ok: false });
       const t = Math.min(+b.t || Date.now(), Date.now() + 6e4); if (who !== 'own') { const r = USR.setDraw(who, c, b.items, t); return send(res, r.ok ? 200 : 409, r); } if (DRAW[c] && DRAW[c].t > t) return send(res, 409, { ok: false, cur: DRAW[c] });
-      DRAW[c] = { t, items: b.items }; writeJ(F('drawings.json'), DRAW); return send(res, 200, { ok: true, t });
+      DRAW[c] = { t, items: b.items.filter(x => !(x && x.mg)) }; writeJ(F('drawings.json'), DRAW); return send(res, 200, { ok: true, t });
     }
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
@@ -397,7 +370,6 @@ try { if (!fs.existsSync(F('zh-ALL.done'))) { const a = fork(new URL('./archive.
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
-try { SWP = startSweeps({ LIST, F, log, J, readJ, writeJ, WALLS, ICE, sleep, pushAll, PAGE }); } catch (e) { log('свіпи не стартували', e.message); }
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
 try { SQZ = startSqueeze({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('затиснуті шорти не стартували', e.message); }
 try { CPS = startCompass({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('компас не стартував', e.message); }
