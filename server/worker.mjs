@@ -3,7 +3,7 @@
 // 1) Раз на ~5 хв знімає глибокі стакани по всьому списку монет і рахує стіни (±5%, кошики 0,1% ціни),
 //    пам'ятає, скільки кожна стіна стоїть, пише walls.json для аналізу та історію для майбутнього бектесту.
 // 4) Стежить за айсбергами/поповненням заявок на Binance Perp (iceberg.mjs) — поки лише запис і показ на графіку.
-// 5) Журнал сценаріїв коридору (scenario.mjs) і щоденний запис потоків ETF по фондах (etf-funds.mjs).
+// 5) Журнал сценаріїв коридору (scenario.mjs) і потоки ETF по фондах з Farside (etf-funds.mjs, HTTP /etf і /etf-funds).
 // 6) Потік спот/перп і OI кожні 5 хв (flow.mjs), півроку історії (backfill.mjs) + сирі файли для дослідження (/hist).
 // 7) Стрічка угод 4 бірж і живий стакан BTC/ETH/SOL — окремим процесом (tape.mjs → tape-proc.mjs).
 // HTTP за Caddy (HTTPS): /hist, /status, /capit (тіньова модель «капітуляція → відскок», з 16.12), /scores?c=BTC (журнал балів v1/mtp/v2, з 17.12), /gdiv («ДИВ золота» по ширині ринку, з 18.12), /radar (картки по монетах і копія Liga P3 «лонг-аномалії» — radar-p3.json, з 17.12), /walls, /icebergs, /scenarios, /etf-funds?a=bitcoin, /vapid, /subscribe, /test-push.
@@ -303,6 +303,7 @@ http.createServer(async (req, res) => {
     if (u === '/radar') return RAD ? send(res, 200, RAD.get()) : send(res, 503, { ok: false, err: 'радар не працює' });
     if (u === '/scores') { if (!SCO) return send(res, 503, { ok: false, err: 'журнал балів не працює' }); const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(); return send(res, 200, SCO.get(c || null)); }
     if (u === '/scenarios') return SCN ? send(res, 200, SCN.get()) : send(res, 503, { ok: false, err: 'журнал сценаріїв не працює' });
+    if (u === '/etf') { if (!ETFF) return send(res, 503, { ok: false }); return send(res, 200, ETFF.page()); }
     if (u === '/etf-funds') { if (!ETFF) return send(res, 503, { ok: false }); const a = new URL(req.url, 'http://x').searchParams.get('a') || 'bitcoin'; return send(res, 200, ETFF.get(a)); }
     if (u === '/icebergs') { if (!ICE) return send(res, 503, { ok: false, err: 'детектор айсбергів не працює' }); const q = new URL(req.url, 'http://x').searchParams; const c = (q.get('c') || '').toUpperCase(); if (q.get('near')) return send(res, 200, { status: ICE.status(), near: ICE.near() }); return send(res, 200, c ? ICE.get(c) : { status: ICE.status(), last24h: ICE.summary() }); }
     if (u === '/claim' && req.method === 'GET') return send(res, 200, { claimed: !!KEYH, mine: !!who, role: who === 'own' ? 'owner' : who ? 'user' : null, uid: who, name: who && who !== 'own' ? USR.name(who) : null, acct: who ? USR.acct(who) : null });

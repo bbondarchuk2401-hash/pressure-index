@@ -291,9 +291,9 @@ header h1{font-size:20px;margin:0}
 <div id="ea"></div>
 <div id="etop" class="ans"></div><details class="mo"><summary><b>Усі числа</b><span>за 5 і 20 днів, з запуску</span></summary><div class="kp" id="ek" style="margin-top:10px"></div></details>
 <section class="card"><h2>По днях: зелене — зайшли, червоне — вийшли</h2><div id="ech"></div></section>
-<section class="card" style="margin-top:12px"><h2 id="eth">Фонди</h2><div class="scroll"><table class="et"><thead><tr><th>Тікер</th><th>Емітент</th><th>Потік за день</th><th>Активи (AUM)</th><th>Комісія</th></tr></thead><tbody id="etb"></tbody></table></div></section>
+<section class="card" style="margin-top:12px"><h2 id="eth">Фонди</h2><div class="scroll"><table class="et"><thead><tr><th>Тікер</th><th>Емітент</th><th>Потік за день</th><th>За 5 днів</th><th>Комісія</th></tr></thead><tbody id="etb"></tbody></table></div></section>
 
-<details class="hp"><summary>Звідки дані</summary><p class="mut sm" style="margin-top:12px">Джерело: DefiLlama (etfs.llama.fi). Потоки рахуються за торговий день біржі США і з'являються після закриття торгів, тому найсвіжіший день — вчорашній або попередній робочий. Оновлення раз на 10 хв.</p></details></main>
+<details class="hp"><summary>Звідки дані</summary><p class="mut sm" style="margin-top:12px">Джерело: таблиці Farside Investors (farside.co.uk), їх раз на годину збирає наш сервер. Потоки рахуються за торговий день біржі США і з'являються після закриття торгів, тому найсвіжіший повний день — вчорашній або попередній робочий. Свята й дні без звітів пропущено.</p></details></main>
 <main id="v-traders" hidden>
 <style>
 #tp{display:flex;gap:4px;margin:0 0 12px}#tp button{padding:7px 12px;border-radius:8px;border:1px solid var(--ln);color:var(--mut);font-size:13px;min-height:36px}#tp button.on{border-color:var(--v);color:var(--ink);background:#1c2230}
@@ -917,20 +917,25 @@ let EF=null,ES=null,ECH=null,EHS=null;st.ea=lget('lpi_ea','bitcoin');
 const fm=v=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':String(Math.round(a));return(v<0?'−':v>0?'+':'')+'$'+t};
 const fa=v=>'$'+(v>=1e9?(v/1e9).toFixed(2)+'B':(v/1e6).toFixed(0)+'M');
 function initEtfChart(){if(ECH||!window.LightweightCharts)return;ECH=LightweightCharts.createChart($('ech'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37'}});EHS=ECH.addHistogramSeries({priceFormat:{type:'custom',formatter:v=>fm(v)}});if(EF)renderEtf()}
-async function loadEtf(){$('es').textContent='завантаження…';try{const[sn,fl]=await Promise.all([J('https://etfs.llama.fi/snapshot'),J('https://etfs.llama.fi/flows')]);ES=sn;EF=fl;$('es').textContent='· перевірено '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});renderEtf()}catch(e){$('es').textContent='· помилка: '+e.message}}
+/* 29.12.2026: DefiLlama закрив безкоштовний доступ до ETF — дані збирає наш сервер прямо з Farside (/etf); останні лежать на пристрої */
+let EP=null;function etfUse(j){EP=j;EF=[];ES=[];for(const[id,a]of Object.entries(j.a)){for(const[d,v]of a.s)EF.push({gecko_id:id,day:d,total_flow_usd:v});for(const f of a.f)ES.push({asset:id,ticker:f.t,issuer:f.i,flows:f.l,w:f.w,all:f.all,fee:f.fee,aum_as_of:a.last})}renderEtf()}
+const etfT=t=>new Date(t).toLocaleString('uk-UA',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function loadEtf(){$('es').textContent='завантаження…';let j=null,er='';try{j=await J(SRV+'/etf');if(!j.ok){j=null;er='сервер ще збирає дані'}}catch(e){er='сервер не відповів'}
+ if(j)lset('lpi_etf',j);else j=lget('lpi_etf',null);if(!j){$('es').textContent='· '+er+', спробуй за хвилину';return}
+ etfUse(j);const old=Date.now()-j.t>216e5;$('es').textContent=er?`· ${er}, показую збережене за ${etfT(j.t)}`:old?`· Farside не відповідає, останні дані за ${etfT(j.t)}`:`· перевірено ${etfT(j.t)}`}
 function series(a){return EF.filter(x=>x.gecko_id===a).map(x=>({d:x.day.slice(0,10),v:+x.total_flow_usd||0})).sort((x,y)=>x.d<y.d?-1:1)}
 function renderEtf(){if(!EF)return;
  $('ea').innerHTML=ETFA.map(([id,t])=>{const f=series(id),l=f[f.length-1];return`<button data-a="${id}" class="${id===st.ea?'on':''}">${t}<b style="color:${col(l?l.v:0)}">${l?fm(l.v):'—'}</b><span class="mut sm">${l?l.d.split('-').reverse().join('.'):'нема даних'}</span></button>`}).join('');
  const f=series(st.ea),t=(ETFA.find(x=>x[0]===st.ea)||[,''])[1];if(!f.length){$('ek').innerHTML='';return}
  const sum=n=>f.slice(-n).reduce((a,x)=>a+x.v,0),all=f.reduce((a,x)=>a+x.v,0),l=f[f.length-1];
  let streak=0;const sg=Math.sign(l.v);for(let i=f.length-1;i>=0&&sg&&Math.sign(f[i].v)===sg;i--)streak++;
- const fund=(ES||[]).filter(x=>x.asset===st.ea).sort((x,y)=>(y.aum||0)-(x.aum||0)),aum=fund.reduce((a,x)=>a+(x.aum||0),0);
- {const a=Math.abs,v5=sum(5);$('etop').innerHTML=`<b class="${v5>0?'g':'r'}">${v5>0?'Гроші заходять у фонди':'Гроші виходять із фондів'} ${t}</b><span>За 5 торгових днів ${v5>0?'зайшло':'вийшло'} ${fm(a(v5)).replace('+','')}. Останній день, ${l.d.split('-').reverse().slice(0,2).join('.')}: ${l.v>0?'зайшло':'вийшло'} ${fm(a(l.v)).replace('+','')}.</span>`}
- const K=[['Останній день · '+l.d.split('-').reverse().join('.'),l.v],['5 торгових днів',sum(5)],['20 торгових днів',sum(20)],['З запуску',all]];
- $('ek').innerHTML=K.map(([n,v])=>`<div><span class="mut sm">${n}</span><b style="color:${col(v)}">${fm(v)}</b></div>`).join('')+`<div><span class="mut sm">Серія</span><b>${streak?streak+' '+(sg>0?'дн. припливу':'дн. відтоку'):'—'}</b></div><div><span class="mut sm">Активи всіх фондів ${t}</span><b>${aum?fa(aum):'—'}</b></div>`;
+ const fund=(ES||[]).filter(x=>x.asset===st.ea).sort((x,y)=>Math.abs(y.w||0)-Math.abs(x.w||0)),ea=EP&&EP.a[st.ea]||{},pt=ea.part;
+ {const a=Math.abs,v5=sum(5);$('etop').innerHTML=`<b class="${v5>0?'g':'r'}">${v5>0?'Гроші заходять у фонди':v5<0?'Гроші виходять із фондів':'Без руху у фондах'} ${t}</b><span>За 5 торгових днів ${v5?(v5>0?'зайшло ':'вийшло ')+fm(a(v5)).replace('+',''):'без руху'}. Останній день, ${l.d.split('-').reverse().slice(0,2).join('.')}: ${l.v?(l.v>0?'зайшло ':'вийшло ')+fm(a(l.v)).replace('+',''):'без руху'}.</span>`}
+ const K=[['Останній день · '+l.d.split('-').reverse().join('.'),l.v],['5 торгових днів',sum(5)],...(f.length>=20?[['20 торгових днів',sum(20)]]:[]),...(ea.full?[['З запуску',all]]:[])];
+ $('ek').innerHTML=K.map(([n,v])=>`<div><span class="mut sm">${n}</span><b style="color:${col(v)}">${fm(v)}</b></div>`).join('')+`<div><span class="mut sm">Серія</span><b>${streak?streak+' '+(sg>0?'дн. припливу':'дн. відтоку'):'—'}</b></div>${pt?`<div><span class="mut sm">${pt.d.split('-').reverse().join('.')} · ще не все, ${pt.n} з ${pt.of} фондів</span><b style="color:${col(pt.v)}">${fm(pt.v)}</b></div>`:''}`;
  if(EHS){EHS.setData(f.slice(-180).map(x=>({time:x.d,value:x.v,color:x.v>=0?'rgba(46,194,126,.85)':'rgba(229,83,75,.85)'})));ECH.timeScale().fitContent()}
  $('eth').textContent=`Фонди ${t} · ${fund.length} шт. · потік за ${fund[0]&&fund[0].aum_as_of?fund[0].aum_as_of.split('-').reverse().join('.'):'останній день'}`;
- $('etb').innerHTML=fund.map(x=>`<tr><td><b>${esc(x.ticker)}</b></td><td>${esc(x.issuer||'')}</td><td style="color:${col(+x.flows||0)}">${x.flows==null?'—':fm(+x.flows)}</td><td>${x.aum?fa(+x.aum):'—'}</td><td>${x.pct_fee!=null?esc(x.pct_fee)+'%':'—'}</td></tr>`).join('');
+ $('etb').innerHTML=fund.map(x=>`<tr><td><b>${esc(x.ticker)}</b></td><td>${esc(x.issuer||'')}</td><td style="color:${col(+x.flows||0)}">${x.flows==null?'—':fm(+x.flows)}</td><td style="color:${col(+x.w||0)}">${x.w==null?'—':fm(+x.w)}</td><td>${esc(x.fee||'—')}</td></tr>`).join('');
 }
 $('ea').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.ea=b.dataset.a;lset('lpi_ea',st.ea);renderEtf()});
 setInterval(()=>{if(EF)loadEtf()},600000);
