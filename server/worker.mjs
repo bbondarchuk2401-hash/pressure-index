@@ -28,6 +28,7 @@ import { startCrowd } from './crowd.mjs'; // «натовп у пастці» (2
 import { startSqueeze } from './squeeze.mjs'; // «затиснуті шорти», лонг (24.12.2026)
 import { startQuiet } from './quiet.mjs'; // «тихий злам», шорт (24.12.2026)
 import { startCompass } from './compass.mjs'; // «Компас 3», лонг і шорт + шанс дійти до рівня (24.12.2026)
+import { startDuo } from './duo.mjs'; // паперовий рахунок 945 $: «Бібліотека» BTC+ETH і «Натовп проти тренду» (29.12.2026)
 import { startSide } from './side.mjs'; // «Бік BTC»: усі дані разом → один прогноз (25.12.2026)
 import { startWhales } from './whales.mjs'; // «Великі гаманці» Hyperliquid: запис і папір (25.12.2026)
 import { startBrain } from './brain.mjs'; // «Мозок»: вчиться обирати монету, розбирає кожну угоду (24.12.2026)
@@ -47,7 +48,7 @@ const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
 let TAPE = null, SCO = null, DERIV = null, RAD = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12)
-let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null, SHF = null, SIM = null;
+let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null, SHF = null, SIM = null, DUO = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
 const SCAN_MIN = +ENV.SCAN_MIN || 5, WIN = 0.05, MIN_R = 3;
@@ -243,11 +244,11 @@ const sec = ms => (ms ? Math.floor(ms / 1000) : null);
 // Відкриті угоди «Мозку», «Компаса 3», «Затиснутих шортів», «Натовпу в пастці» і прогноз «Бік BTC» по монетах списку. Позначка sy:1 — чіпаємо лише свої; закриті тримаємо 72 год; стерте гумкою не повертається (sys-drawn.json).
 let SY_DONE = new Set(readJ(F('sys-drawn.json'), []));
 function sysItem(e, name) { const L = e.side === 'L', sd = e.id.startsWith('SD-'), done = e.st === 'done', R = done ? (sd ? (e.win ? 1 : -1) : e.R) : null;
-  return { k: 'pos', side: e.side, tu: sec(e.tIn), entry: +e.p, stop: +(sd ? (L ? e.dn : e.up) : e.sl), tp1: null, tp2: +(sd ? (L ? e.up : e.dn) : e.tp), c: e.c || 'BTC', lbl: name, from: e.id, sy: 1, st: done ? 'closed' : 'open', endu: null, tfu: sec(e.tIn), ttp1u: null,
+  return { k: 'pos', side: e.side, tu: sec(e.tIn), entry: +e.p, stop: +(sd ? (L ? e.dn : e.up) : e.sl), tp1: null, tp2: sd ? +(L ? e.up : e.dn) : e.tp == null ? null : +e.tp, c: e.c || 'BTC', lbl: name, from: e.id, sy: 1, st: done ? 'closed' : 'open', endu: null, tfu: sec(e.tIn), ttp1u: null,
     tcu: done ? sec(e.tEnd) : null, exit: done ? +(sd ? (e.hit === 'L' ? e.up : e.hit === 'S' ? e.dn : L ? e.dn : e.up) : e.exitP) : null, res: done ? (sd ? (e.win ? 'влучив' : 'промах') : e.how) : null, R: R == null ? null : +(+R).toFixed(2) }; }
 function sysDraw() {
   const now = Date.now(), keep = new Map(), own = new Set(LIST);
-  for (const [S, name] of [[BRN, 'Мозок'], [CPS, 'Компас'], [SQZ, 'Затиснуті шорти'], [CRW, 'Натовп у пастці'], [SDE, 'прогноз'], [SIM && { get: () => ({ list: SIM.chart() }) }, 'Радар позицій']]) { let L = []; try { L = S ? S.get().list : []; } catch {} for (const e of L || []) if (own.has(e.c || 'BTC') && e.id && e.tIn && (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3))) keep.set(e.id, sysItem(e, name)); }
+  for (const [S, name] of [[BRN, 'Мозок'], [CPS, 'Компас'], [SQZ, 'Затиснуті шорти'], [CRW, 'Натовп у пастці'], [SDE, 'прогноз'], [DUO, 'Натовп проти тренду'], [SIM && { get: () => ({ list: SIM.chart() }) }, 'Радар позицій']]) { let L = []; try { L = S ? S.get().list : []; } catch {} for (const e of L || []) if (own.has(e.c || 'BTC') && e.id && e.tIn && (e.st === 'open' || (e.st === 'done' && e.tEnd && now - e.tEnd < AUTO_KEEP_H * 3600e3))) keep.set(e.id, sysItem(e, name)); }
   const coins = new Set([...keep.values()].map(x => x.c)); for (const c in DRAW) if ((DRAW[c].items || []).some(x => x.sy)) coins.add(c);
   let ch = 0; for (const c of coins) { const old = (DRAW[c] && DRAW[c].items) || [], items = old.filter(x => !x.sy || keep.has(x.from)).map(x => x.sy ? keep.get(x.from) : x);
     for (const [id, x] of keep) if (x.c === c && !SY_DONE.has(id) && !items.some(q => q.from === id)) items.push(x);
@@ -280,6 +281,7 @@ http.createServer(async (req, res) => {
     if (u === '/similar') { if (!SIM) return send(res, 503, { ok: false, err: 'радар позицій не працює' });
       if (req.method === 'POST') { if (who !== 'own') return send(res, 403, { ok: false, err: 'відповідає лише власник' }); const r = SIM.decide(await readBody(req)); return send(res, r.ok ? 200 : r.code, r); }
       return send(res, 200, SIM.get()); }
+    if (u === '/duo') return DUO ? send(res, 200, DUO.get()) : send(res, 503, { ok: false, err: 'паперовий рахунок не працює' });
     if (u === '/idx2') return IX2 ? send(res, 200, IX2.get()) : send(res, 503, { ok: false, err: 'два індекси не працюють' });
     // «Удари по стіні» (26.12): живі стіни ф'ючерсів Binance [бік, ціна, $, вік с, ×, найбільший $, з'їдено угодами $, ударів] і зниклі за годину
     if (u === '/hits') { const c = (new URL(req.url, 'http://x').searchParams.get('c') || '').toUpperCase(), L = readJ(F('livewalls.json'), null), x = L && L.coins && L.coins[c]; return x ? send(res, 200, { t: x.t, mid: x.mid, w: x.w, h: x.h || [], hn: x.hn || null }) : !LIST.includes(c) ? send(res, 400, { ok: false, err: 'вкажи монету зі списку: /hits?c=BTC' }) : send(res, 503, { ok: false, err: 'стакан ще збирається' }); }
@@ -373,6 +375,7 @@ try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }
 try { SQZ = startSqueeze({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('затиснуті шорти не стартували', e.message); }
 try { CPS = startCompass({ LIST, F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('компас не стартував', e.message); }
+try { DUO = startDuo({ LIST, F, log, J, readJ, writeJ, sleep }); } catch (e) { log('паперовий рахунок не стартував', e.message); }
 try { SDE = startSide({ F, log, J, readJ, writeJ, sleep, pushAll, PAGE }); } catch (e) { log('бік BTC не стартував', e.message); }
 try { WHL = startWhales({ F, log, readJ, writeJ, sleep }); } catch (e) { log('великі гаманці не стартували', e.message); }
 try { BRN = startBrain({ LIST, F, log, J, readJ, writeJ, sleep, MODEL: new URL('../brain/model.json', import.meta.url), NORM: new URL('../brain/norm.json', import.meta.url).pathname }); } catch (e) { log('мозок не стартував', e.message); }
