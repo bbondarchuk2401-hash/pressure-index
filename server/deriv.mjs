@@ -51,7 +51,7 @@ export function startDeriv({ LIST, F, log, J, sleep, fs, onMin }) {
     for (;;) {
       const t0 = Date.now();
       try { await five(); } catch (e) { bad('5 хв', e); }
-      try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^deriv-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
+      try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^deriv-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 180 * 864e5) fs.unlinkSync(F(f)); } } catch {}
       await sleep(Math.max(10e3, 300e3 - (Date.now() - t0)));
     }
   })();

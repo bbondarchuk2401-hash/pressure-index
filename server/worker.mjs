@@ -17,6 +17,7 @@ import { startEtfFunds } from './etf-funds.mjs';
 import { startFlow } from './flow.mjs';
 import { startBackfill } from './backfill.mjs';
 import { startTape } from './tape.mjs';
+import { startPack, listDays, has, openGzip } from './pack.mjs'; // стиснення запису, зберігання 180 діб (30.12.2026)
 import { startScores } from './scores.mjs';
 import { startDeriv } from './deriv.mjs';
 import { startRadar } from './radar.mjs';
@@ -47,7 +48,7 @@ const webpush = require('./vendor/web-push.cjs');
 const ENV = process.env;
 const LIST = (ENV.WALL_COINS || 'BTC,ETH,SOL,XRP,BNB,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,NEAR,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
 const DIR = ENV.DATA_DIR || '/var/lib/pi';
-let TAPE = null, SCO = null, DERIV = null, RAD = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12)
+let PACK = null, TAPE = null, SCO = null, DERIV = null, RAD = null, GDV = null; // GDV — «ДИВ золота» по ширині ринку (gdiv.mjs, з 18.12)
 let FLU = null, EVE = null, CRW = null, SQZ = null, QBK = null, CPS = null, NEWS = null, BRN = null, SDE = null, SPT = null, WHL = null, USR = null, IX2 = null, SHF = null, SIM = null, DUO = null;
  // TAPE — стрічка угод і живий стакан (tape.mjs → tape-proc.mjs); SCO — журнал трьох бальних схем (scores.mjs, з 17.12)
 const PAGE = 'https://bbondarchuk2401-hash.github.io/pressure-index/';
@@ -206,8 +207,6 @@ async function scanLoop() {
     const t0 = Date.now();
     for (const c of LIST) { try { await scanCoin(c); } catch (e) { log('scan', c, e.message); } await sleep(4000); }
     WALLS.t = Date.now(); writeJ(F('walls.json'), WALLS); writeJ(F('walls-state.json'), WS); writeJ(F('walls-gone.json'), GONE);
-    // історію тримаємо 60 днів
-    try { for (const f of fs.readdirSync(DIR)) { const m = f.match(/^hist-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {}
     log('стіни', Object.keys(WALLS.coins).length, 'монет за', Math.round((Date.now() - t0) / 1000), 'с');
     try { RAD && RAD.update(); } catch (e) { log('радар', e.message); }
     await sleep(Math.max(10e3, SCAN_MIN * 6e4 - (Date.now() - t0)));
@@ -272,7 +271,7 @@ http.createServer(async (req, res) => {
   const u = req.url.split('?')[0];
   try {
     const who = req.headers['x-key'] ? (USR ? USR.who(req) : keyOk(req) ? 'own' : null) : null; // own — власник, id — людина з кабінетом, null — гість
-    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, sys: SYS() });
+    if (u === '/status') return send(res, 200, { ok: true, started: STARTED, now: Date.now(), coins: LIST.length, wallsAt: WALLS.t, wallCoins: Object.keys(WALLS.coins).length, venues: VSTAT, subs: SUBS.length, icebergs: ICE ? ICE.status() : null, tape: TAPE ? TAPE.status() : null, deriv: DERIV ? DERIV.status() : null, pack: PACK ? PACK.status() : null, sys: SYS() });
     if (u === '/capit') { const j = readJ(F('capit.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); }
     if (u === '/small') { const j = readJ(F('small.json'), null); return j ? send(res, 200, j) : send(res, 503, { ok: false, err: 'журнал ще порожній' }); } // «проти дрібних» (small.mjs, 22.12)
     if (u === '/walls') return send(res, 200, WALLS);
@@ -344,9 +343,9 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, fs.readdirSync(DIR).filter(n => /^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(n)).map(n => ({ f: n, size: fs.statSync(F(n)).size })));
-      if (!/^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !fs.existsSync(F(f))) return send(res, 404, { ok: false });
-      res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; fs.createReadStream(F(f)).pipe(zlib.createGzip({ level: 6 })).pipe(res); return;
+      if (!f) return send(res, 200, listDays(DIR, /^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/));
+      if (!/^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !has(F(f))) return send(res, 404, { ok: false });
+      res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; openGzip(F(f)).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });
     if (u === '/subscribe' && req.method === 'POST') {
@@ -371,6 +370,7 @@ try { startBackfill({ LIST, F, log, J, sleep, fs }); } catch (e) { log('півр
 try { startMetricsBf({ LIST, F, log, J, sleep, fs }); } catch (e) { log('рік OI не стартував', e.message); }
 try { if (!fs.existsSync(F('zh-ALL.done'))) { const a = fork(new URL('./archive.mjs', import.meta.url), [DIR, LIST.join(',')], { execArgv: ['--max-old-space-size=160'] }); a.on('error', e => log('архів', e.message)); } } catch (e) { log('архів не стартував', e.message); }
 try { TAPE = startTape({ F, log, fs }); } catch (e) { log('стрічка угод не стартувала', e.message); }
+try { PACK = startPack({ DIR, log, sleep }); } catch (e) { log('стиснення не стартувало', e.message); }
 try { SCO = startScores({ LIST, F, log, J, sleep, WALLS }); } catch (e) { log('журнал балів не стартував', e.message); }
 try { RAD = startRadar({ LIST, F, log, J, readJ, writeJ, WALLS, fs }); } catch (e) { log('радар не стартував', e.message); }
 try { NEWS = startNews({ LIST, F, log, readJ, writeJ, sleep }); } catch (e) { log('новини не стартували', e.message); }

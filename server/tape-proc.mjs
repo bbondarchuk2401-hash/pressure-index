@@ -23,7 +23,7 @@
 //   далекі рівні при цьому не стираються. Події стін wev: BTC/ETH/SOL — що прожили ≥ 2 с (як раніше), решта — ≥ 30 с або з'їдені.
 //   livewalls.json (раз на 30 с) — стіни живого стакану, що стоять ≥ 60 с: worker додає їх у /walls (поле lw) та в hist.
 //   Ліквідації OKX (канал liquidation-orders, v='op').
-// Стан: tape-stat.json щохвилини. Зберігаємо 30 днів; події стін wev — 14 днів (≈2 000/хв ≈ 170 МБ/добу).
+// Стан: tape-stat.json щохвилини. Зберігаємо 180 днів, закриті доби стискає pack.mjs (30.12.2026; до того — 30 днів, wev 14).
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -37,7 +37,7 @@ const F = n => `${DIR}/${n}`;
 const LIST = (process.env.WALL_COINS || 'BTC,ETH,SOL,ADA,SUI,ZEC,XLM,AVAX,TAO,ONDO,WLD,AAVE,HYPE,XRP,NEAR,BNB,UNI,LINK,QNT,BCH,LTC,HBAR,TRX,APT,ICP,DOT,MORPHO,SKY,LDO,VVV').split(',');
 const BOOK_COINS = LIST.slice(); // з 17.12 — усі монети (було BTC, ETH, SOL)
 const OLD3 = new Set(['BTC', 'ETH', 'SOL']);
-const SL = 10e3, BIG = 25000, KEEP_DAYS = 30;
+const SL = 10e3, BIG = 25000;
 const log = (...a) => console.log(new Date().toISOString(), '[стрічка]', ...a);
 const day = t => new Date(t).toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -451,9 +451,7 @@ setInterval(() => {
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
   stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
-  // 17.12: запобіжник диска — якщо вільно < 4 ГБ, видаляємо найстаріший wev (події стін найоб'ємніші)
-  try { const fsS = fs.statfsSync(DIR), free = fsS.bavail * fsS.bsize; if (free < 4e9) { const w = fs.readdirSync(DIR).filter(f => /^wev-\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort(); if (w.length > 1) { fs.unlinkSync(F(w[0])); errLog('диск', 'вільно ' + (free / 1e9).toFixed(1) + ' ГБ — видалено ' + w[0]); } } } catch {}
-  try { for (const f of fs.readdirSync(DIR)) { const mm = f.match(/^(tape|big|liq|book|wev)-(\d{4}-\d\d-\d\d)\.jsonl$/); if (mm && Date.now() - Date.parse(mm[2]) > (mm[1] === 'wev' ? 14 : KEEP_DAYS) * 864e5) fs.unlinkSync(F(f)); } } catch {}
+  // стиснення, строк зберігання (180 діб) і запобіжник диска — pack.mjs у worker (30.12.2026)
 }, 60e3);
 // 27.12.2026: саме on, а не once — systemd при перезапуску шле SIGTERM двічі, і після once другий сигнал обривав запис (зник рядок dig- за 10:00 UTC 27.12). dig- пишемо першим: його не відновити.
 process.on('SIGTERM', () => { try { dgFlush(true); } catch {} try { flush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });

@@ -2,6 +2,7 @@
 // Правила записані ДО першого результату: claude/plan-2026-12-26-shelves-range-replay.md. Опис ринку, не сигнал.
 import { createRequire } from 'node:module';
 import readline from 'node:readline';
+import { has, openPlain } from './pack.mjs'; // старші доби стиснуті
 const require = createRequire(import.meta.url);
 export const G = 0.0005, WINB = 3, WIDE = 0.08; // сітка 0,05 % (логарифмічна, спільна для всіх бірж), полиця = 3 кошики, ±8 %
 export const SH_RULES = { x: 0.007, hz: 8, hi: 60, minAge: 10, again: 4, top: 5, review: '2027-01-16', need: 200 };
@@ -93,14 +94,14 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
     const q = S.skew[c]; return { sh: sh == null ? null : +sh.toFixed(3), d, min: Math.round((now - q.t0) / 6e4), least: q.st || 0, psh: psh == null ? null : +psh.toFixed(3) };
   }
   setInterval(() => { const now = Date.now(); for (const k in S.hit) if (now - S.hit[k].t > SH_RULES.again * 36e5) delete S.hit[k]; writeJ(F('shelf-state3.json'), S); }, 60e3);
-  setTimeout(() => { try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^shelf-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 60 * 864e5) fs.unlinkSync(F(f)); } } catch {} }, 90e3);
+  setTimeout(() => { try { for (const f of fs.readdirSync(F('.').replace(/\/\.$/, ''))) { const m = f.match(/^shelf-(\d{4}-\d\d-\d\d)\.jsonl$/); if (m && Date.now() - Date.parse(m[1]) > 180 * 864e5) fs.unlinkSync(F(f)); } } catch {} }, 90e3);
 
   // повтор дня: [t, ціна, спот [[бік, ціна, $, найбільша $, оцінка|null]…], ф'ючерси […]]
   const RC = new Map(); let rq = Promise.resolve();
   const merge = L => ['a', 'b'].flatMap(s => { const A = L.filter(w => w[0] === s).sort((x, y) => y[2] - x[2]), o = []; for (const w of A) { const z = o.find(q => Math.abs(q[1] / w[1] - 1) <= 0.0015); if (z) z[2] += w[2]; else o.push([s, w[1], w[2], w[2], null]); } return o.sort((x, y) => y[2] - x[2]).slice(0, 4); });
   async function dayRows(d, c) {
     const today = d === new Date().toISOString().slice(0, 10), key = d + c, h = RC.get(key); if (h && (!today || Date.now() - h.t < 5 * 6e4)) return h.v;
-    const rd = async (f, tag, fn) => { const o = []; if (!fs.existsSync(F(f))) return o; const rl = readline.createInterface({ input: fs.createReadStream(F(f)), crlfDelay: Infinity }); for await (const l of rl) if (l.includes(tag)) { try { o.push(fn(JSON.parse(l))); } catch {} } return o; };
+    const rd = async (f, tag, fn) => { const o = []; if (!has(F(f))) return o; const rl = readline.createInterface({ input: openPlain(F(f)), crlfDelay: Infinity }); for await (const l of rl) if (l.includes(tag)) { try { o.push(fn(JSON.parse(l))); } catch {} } return o; };
     const N = await rd(`shelf-${d}.jsonl`, `,"${c}",`, x => [x[0], x[2], x[3] || [], x[4] || []]), t0 = N.length ? N[0][0] : Infinity;
     let O = []; if (!N.length || t0 % 864e5 > 15 * 6e4) O = (await rd(`hist-${d}.jsonl`, `"c":"${c}"`, x => x.t < t0 ? [x.t, x.mid, merge((x.sw || []).map(w => [w[0], w[1], w[2]])), merge((x.lw || []).length ? x.lw.map(w => [w[0], w[1], w[2]]) : (x.pw || []).map(w => [w[0], w[1], w[2]]))] : null)).filter(Boolean);
     const v = [...O, ...N]; RC.set(key, { t: Date.now(), v }); while (RC.size > 6) RC.delete(RC.keys().next().value); return v;
