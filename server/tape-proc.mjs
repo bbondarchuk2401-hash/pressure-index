@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const WS = require('./vendor/ws.cjs');
+import { startSec } from './sec.mjs'; // посекундний запис: з'їли чи зняли (30.12.2026)
 import { startCapit } from './capit.mjs';
 import { startSmall } from './small.mjs';
 import { big } from './shelf.mjs';
@@ -47,7 +48,7 @@ const stat = { pid: process.pid, since: Date.now(), msg: {}, perMin: {}, reconne
 // gaps[v] = { n: пропусків, miss: угод пропущено, got: дозавантажено, fail: не вдалось, last: 'ГГ:ХХ:СС монета скільки' }
 const gapStat = v => stat.gaps[v] || (stat.gaps[v] = { n: 0, miss: 0, got: 0, fail: 0, last: '' });
 const errLog = (where, e) => { const m = `${new Date().toISOString().slice(11, 19)} ${where}: ${e && e.message || e}`; stat.err.unshift(m); stat.err.length = Math.min(stat.err.length, 20); log(m); };
-const out = { tape: [], big: [], liq: [], book: [] }; // події стін wev з 24.12.2026 не пишемо (170 МБ/добу без користі)
+const out = { tape: [], big: [], liq: [], book: [], sec: [], burst: [] }; // події стін wev з 24.12.2026 не пишемо (170 МБ/добу без користі)
 // СТИСЛИЙ ЗАПИС (24.12.2026, Богдан: «не розумію навіщо ти записуєш… не розуміючи як на ньому працювати»): dig-РРРР-ММ.jsonl, раз на 5 хв по монеті, НЕ СТИРАЄТЬСЯ (≈ 1–2 МБ/добу).
 //   Питання, заради якого пишемо: чи допомагають великі угоди, ліквідації і стіни обирати монету краще, ніж це вже робить «Мозок». Перевірка — 1.05.2027 або після 320 угод «Мозку».
 //   [t, монета, [спот купили, продали], [перп купили, продали], [великі ≥ 25 000 $: спот к, п, перп к, п], [ліквідовано лонгів, шортів], угод, [знімків стакану, mid, біди ±0,25 %, аски ±0,25 %, біди ±1 %, аски ±1 %], найбільша стіна знизу [ціна, $, вік с], зверху]
@@ -59,6 +60,11 @@ function dgFlush(all) { const by = {}, now = Date.now(); for (const [k, d] of DG
 setInterval(() => { try { dgFlush(false); } catch (e) { errLog('стислий запис', e); } }, 20e3);
 const CAP = startCapit({ F, LIST, log }); // тіньова модель «капітуляція → відскок» (16.12.2026)
 const SML = startSmall({ F, LIST, log }); // тіньовий журнал «проти дрібних» (22.12.2026)
+// посекундний запис BTC, ETH, SOL (sec.mjs, 30.12.2026); добовий ряд хвилинних цін для порога «удару» переживає перезапуск у sec-state.json
+let SEC = null; try { let st = {}; try { st = JSON.parse(fs.readFileSync(F('sec-state.json'), 'utf8')); } catch {} SEC = startSec({ COINS: [...OLD3], out, state: st }); } catch (e) { errLog('посекундний запис', e); }
+const secSave = () => { if (!SEC) return; fs.writeFileSync(F('sec-state.json') + '.tmp', JSON.stringify(SEC.state())); fs.renameSync(F('sec-state.json') + '.tmp', F('sec-state.json')); };
+setInterval(() => { try { SEC && SEC.run(Date.now()); } catch (e) { errLog('посекундний запис', e); } }, 500);
+setInterval(() => { try { secSave(); } catch (e) { errLog('посекундний запис', e); } }, 5 * 60e3);
 
 // ---------- угоди → 10-секундні зрізи ----------
 const EDGES = [100, 1e3, 1e4, 1e5];
@@ -93,6 +99,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   fm(c, v, T, usd, sell);
   if (v === 'bp' && !bf) { hitWall(c, price, usd, sell); const mi = Math.floor(T / 6e4), h = MHL[c] || (MHL[c] = []), z = h[h.length - 1]; if (!z || mi > z[0]) { h.push([mi, price, price]); if (h.length > 20) h.shift(); } else if (mi === z[0]) { if (price > z[1]) z[1] = price; if (price < z[2]) z[2] = price; } }
   { const d = dgOf(c, T); if (d) { const i = (SPOT.has(v) ? 0 : 2) + (sell ? 1 : 0); d.f[i] += usd; d.n++; if (usd >= BIG) d.g[i] += usd; } }
+  if (SEC && !bf && OLD3.has(c)) try { SEC.onTrade(c, v, T, price, usd, sell); } catch (e) { errLog('посекундний запис', e); }
   try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
@@ -263,7 +270,7 @@ async function coinbase() {
 }
 
 // ---------- живий стакан Binance ф'ючерсів (з 17.12 — усі 30 монет) ----------
-// diff-потік 500 мс; знімок REST (1000 рівнів, вага 20) — при старті і при пропуску оновлень, не частіше 1/хв на монету,
+// diff-потік 500 мс (BTC, ETH, SOL — 100 мс, з 30.12.2026); знімок REST (1000 рівнів, вага 20) — при старті і при пропуску оновлень, не частіше 1/хв на монету,
 // загальна черга знімків — 1 на 2,5 с. Знімок замінює лише рівні в межах свого діапазону; далекі рівні, що прийшли з diff-потоку,
 // лишаються (саме там далекі полиці — як у TradeFuck). Рівні далі ±5 % від ціни прибираються.
 const BOOK_WIN = 0.08, WALL_WIN = 0.05, SNAP_MIN_MS = 60e3;
@@ -300,7 +307,7 @@ function liveBook(c) {
       for (const e of B.buf) if (e.u > s.lastUpdateId) apply(e);
       // B.last не чіпаємо: його веде onDiff (номер останнього застосованого повідомлення). Якщо ставити тут lastUpdateId знімка,
       // наступне pu з ним не збігається → хибний «пропуск» і перезапит щохвилини (17.12, перші 7 хв: 5 знімків на монету).
-      B.ready = true; S.ready = true; S.snaps++;
+      B.ready = true; S.ready = true; S.snaps++; if (SEC) SEC.reset(c);
     } finally { B.inSnap = false; B.buf = []; }
   };
   function apply(e) {
@@ -309,8 +316,10 @@ function liveBook(c) {
   }
   B.onDiff = e => {
     if (B.inSnap) B.buf.push(e);
-    if (B.last && e.pu !== B.last && !B.inSnap) { S.gaps++; snapReq(B); } // пропуск — перезапит знімка (не частіше 1/хв)
+    const gap = B.last && e.pu !== B.last && !B.inSnap; if (gap) { S.gaps++; snapReq(B); } // пропуск — перезапит знімка (не частіше 1/хв)
+    const sc = SEC && OLD3.has(c) && B.ready && !B.inSnap; let ch = null; if (sc) try { ch = SEC.pre(c, B, e); } catch (x) { errLog('посекундний запис', x); }
     apply(e); B.last = e.u;
+    if (ch) try { SEC.post(c, B, e, ch, gap); } catch (x) { errLog('посекундний запис', x); }
   };
   B.onOpen = () => { B.last = 0; snapReq(B); };
   function bestMid() {
@@ -370,7 +379,7 @@ function liveBooks() {
   // 3 з'єднання по 10 монет
   for (let i = 0; i < BOOK_COINS.length; i += 10) {
     const grp = BOOK_COINS.slice(i, i + 10);
-    socket('стакан ' + grp[0] + '…', 'wss://fstream.binance.com/public/stream?streams=' + grp.map(c => c.toLowerCase() + 'usdt@depth@500ms').join('/'), {
+    socket('стакан ' + grp[0] + '…', 'wss://fstream.binance.com/public/stream?streams=' + grp.map(c => c.toLowerCase() + (OLD3.has(c) ? 'usdt@depth@100ms' : 'usdt@depth@500ms')).join('/'), {
       onOpen: () => { for (const c of grp) BK[c + 'USDT'].onOpen(); },
       onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = BK[e.s]; if (B) B.onDiff(e); },
     });
@@ -449,12 +458,12 @@ setInterval(() => {
   stat.perMin = { t: new Date().toISOString().slice(0, 16), ...stat.msg }; stat.msg = {};
   stat.rssMB = Math.round(process.memoryUsage().rss / 1048576);
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
-  stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
+  stat.sec = SEC ? SEC.stat() : null; stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
   // стиснення, строк зберігання (180 діб) і запобіжник диска — pack.mjs у worker (30.12.2026)
 }, 60e3);
 // 27.12.2026: саме on, а не once — systemd при перезапуску шле SIGTERM двічі, і після once другий сигнал обривав запис (зник рядок dig- за 10:00 UTC 27.12). dig- пишемо першим: його не відновити.
-process.on('SIGTERM', () => { try { dgFlush(true); } catch {} try { flush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });
+process.on('SIGTERM', () => { try { dgFlush(true); } catch {} try { SEC && SEC.end(); secSave(); } catch {} try { flush(true); } catch {} try { spotSave(); } catch {} process.exit(0); });
 process.on('uncaughtException', e => errLog('uncaught', e));
 process.on('unhandledRejection', e => errLog('rejection', e));
 

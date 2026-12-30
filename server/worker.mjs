@@ -343,8 +343,8 @@ http.createServer(async (req, res) => {
     // сирі файли історії для дослідження «що передує руху» (лише читання, gzip): /hist — список, /hist?f=hist-2026-12-15.jsonl
     if (u === '/hist') {
       const f = new URL(req.url, 'http://x').searchParams.get('f');
-      if (!f) return send(res, 200, listDays(DIR, /^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/));
-      if (!/^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !has(F(f))) return send(res, 404, { ok: false });
+      if (!f) return send(res, 200, listDays(DIR, /^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar|sec|burst)-[\d-]+\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/));
+      if (!/^(brain-rows|brain-lab|side-rows|dig|similar|whale-moves|whale-pos|whale-set)-\d{4}-\d\d\.jsonl$|^(hist|flow|tape|big|liq|book|wev|deriv|radar|sec|burst)-\d{4}-\d\d-\d\d\.jsonl$|^flow-bf\.jsonl$|^macro-hist\.jsonl$|^(bf[67]|mx|fr|ka|ma|kb|mb|kc|kd|md|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.jsonl$|^(?:[km][abcd]|sh|fu|cb|dv|z[kfmh])-[A-Z0-9]+\.done$/.test(f) || !has(F(f))) return send(res, 404, { ok: false });
       res.setHeader('Content-Type', 'application/gzip'); res.statusCode = 200; openGzip(F(f)).pipe(res); return;
     }
     if (u === '/vapid') return send(res, 200, { key: VAPID.publicKey });

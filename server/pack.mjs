@@ -1,5 +1,5 @@
 // Стиснення запису (30.12.2026, Богдан: «хай стискає і продовжує записувати»).
-// Закриті доби tape, book, big, liq, wev, hist, shelf (≥ 4 діб) і deriv (≥ 10 діб) → ФАЙЛ.jsonl.gz, без втрат: після стиснення розпаковуємо
+// Закриті доби tape, book, big, liq, wev, hist, shelf, sec, burst (≥ 4 діб) і deriv (≥ 10 діб) → ФАЙЛ.jsonl.gz, без втрат: після стиснення розпаковуємо
 // й порівнюємо з оригіналом побайтно (cmp), і лише тоді оригінал прибираємо. По одному файлу, найнижчий пріоритет (nice 19), пауза між файлами.
 // Зберігаємо KEEP_DAYS діб (до середини червня 2027). Якщо на диску < 2 ГБ — прибираємо найстаріше: події стін, далі стакан, далі угоди.
 // Назовні нічого не змінилось: /hist показує ті самі імена .jsonl, /hist?f=… віддає gzip.
@@ -8,8 +8,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFile } from 'node:child_process';
 export const KEEP_DAYS = 180, FREE_MIN = 2e9;
-export const PACK_AGE = { tape: 4, book: 4, big: 4, liq: 4, wev: 4, hist: 4, shelf: 4, deriv: 10 }; // deriv за 7 діб читає idx2 при старті
-const RX = /^(tape|book|big|liq|wev|hist|shelf|deriv)-(\d{4}-\d\d-\d\d)\.jsonl(\.gz)?$/, DAY = 864e5;
+export const PACK_AGE = { tape: 4, book: 4, big: 4, liq: 4, wev: 4, hist: 4, shelf: 4, sec: 4, burst: 4, deriv: 10 }; // deriv за 7 діб читає idx2 при старті
+const RX = /^(tape|book|big|liq|wev|hist|shelf|deriv|sec|burst)-(\d{4}-\d\d-\d\d)\.jsonl(\.gz)?$/, DAY = 864e5;
 const SH = 'set -e; nice -n 19 gzip -6 -c "$1" > "$1.gz.tmp"; nice -n 19 gzip -dc "$1.gz.tmp" | cmp -s - "$1"; mv "$1.gz.tmp" "$1.gz"';
 export const age = (d, now = Date.now()) => (now - Date.parse(d)) / DAY;
 
