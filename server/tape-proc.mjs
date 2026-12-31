@@ -86,9 +86,11 @@ setInterval(() => {
   for (const [k, m] of FM) { let b = 0, s2 = 0, b15 = 0, s15 = 0; for (const [mi, x] of m) { if (mi <= cut) { m.delete(mi); continue; } b += x[0]; s2 += x[1]; if (mi > cut15) { b15 += x[0]; s15 += x[1]; } } const [c, v] = k.split('|'); (o[c] ||= {})[v] = [Math.round(b), Math.round(s2)]; (c15[c] ||= {})[v] = [Math.round(b15), Math.round(s15)]; }
   try { fs.writeFileSync(F('flow1h.json') + '.tmp', JSON.stringify({ t: Date.now(), since: stat.since, coins: o, c15 })); fs.renameSync(F('flow1h.json') + '.tmp', F('flow1h.json')); } catch (e) { errLog('flow1h', e); }
 }, 30e3);
+const LAG = {}; // найбільше запізнення угоди за хвилину, мс, по майданчиках; хвилини із запізненням > 5 с або процесором > 70 % — у stat.hot (31.12.2026)
+stat.hot = [];
 function trade(c, v, T, price, usd, sell, bf) {
   if (!(price > 0) || !(usd > 0)) return;
-  if (!bf) { stat.msg[v] = (stat.msg[v] || 0) + 1; stat.last[v] = Date.now(); }
+  if (!bf) { const now = Date.now(), l = now - T; stat.msg[v] = (stat.msg[v] || 0) + 1; stat.last[v] = now; if (l > (LAG[v] || 0)) LAG[v] = l; }
   const s = Math.floor(T / SL) * SL, k = `${s}|${c}|${v}`;
   let a = acc.get(k);
   if (!a) { a = { t: s, c, v, o: price, h: price, l: price, cl: price, b: 0, s: 0, nb: 0, ns: 0, bb: [0, 0, 0, 0, 0], sb: [0, 0, 0, 0, 0] }; acc.set(k, a); }
@@ -99,7 +101,7 @@ function trade(c, v, T, price, usd, sell, bf) {
   fm(c, v, T, usd, sell);
   if (v === 'bp' && !bf) { hitWall(c, price, usd, sell); const mi = Math.floor(T / 6e4), h = MHL[c] || (MHL[c] = []), z = h[h.length - 1]; if (!z || mi > z[0]) { h.push([mi, price, price]); if (h.length > 20) h.shift(); } else if (mi === z[0]) { if (price > z[1]) z[1] = price; if (price < z[2]) z[2] = price; } }
   { const d = dgOf(c, T); if (d) { const i = (SPOT.has(v) ? 0 : 2) + (sell ? 1 : 0); d.f[i] += usd; d.n++; if (usd >= BIG) d.g[i] += usd; } }
-  if (SEC && !bf && OLD3.has(c)) try { SEC.onTrade(c, v, T, price, usd, sell); } catch (e) { errLog('посекундний запис', e); }
+  if (SEC && OLD3.has(c)) try { SEC.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('посекундний запис', e); }
   try { SML.onTrade(c, v, T, price, usd, sell, bf); } catch (e) { errLog('small', e); }
   if (!bf) try { CAP.onTrade(c, v, T, price, usd); } catch (e) { errLog('capit', e); } // дозавантажені (старі) угоди моделі не даємо
 }
@@ -122,16 +124,18 @@ function socket(name, url, { onOpen, onMsg, onClose, ping, pingMs = 10e3, staleM
 
 // ---------- дозавантаження пропущених угод (17.12.2026) ----------
 // Черга по одній задачі; Binance спот aggTrades — вага 4, ф'ючерси — 20 (пауза 1 с між сторінками ≈ 1 200 ваги/хв), OKX — 10 запитів/с max.
-const GQ = []; let gBusy = false;
-function gapJob(job) { GQ.push(job); if (!gBusy) gRun(); }
-async function gRun() {
-  gBusy = true;
-  while (GQ.length) {
-    const j = GQ.shift(), gs = gapStat(j.v);
+// 31.12.2026: черга окрема на кожну біржу (довге дозавантаження OKX не тримає Binance); done — що зробити після задачі, навіть невдалої.
+const GQ = {};
+function gapJob(job) { const k = job.v[0], Q = GQ[k] || (GQ[k] = { a: [], busy: false }); Q.a.push(job); if (!Q.busy) gRun(Q); }
+async function gRun(Q) {
+  Q.busy = true;
+  while (Q.a.length) {
+    const j = Q.a.shift(), gs = gapStat(j.v);
     try { const n = await j.run(); gs.got += n; log('дозавантажено', j.v, j.c, n, 'угод'); }
     catch (e) { gs.fail++; errLog('дозавантаження ' + j.v + ' ' + j.c, e); if (/429|418/.test(e.message)) await sleep(120e3); }
+    finally { try { j.done && j.done(); } catch {} }
   }
-  gBusy = false;
+  Q.busy = false;
 }
 const hhmmss = () => new Date().toISOString().slice(11, 19);
 function noteGap(v, c, miss) { const gs = gapStat(v); gs.n++; gs.miss += miss; gs.last = `${hhmmss()} ${c} ${miss}`; }
@@ -140,8 +144,9 @@ function noteGap(v, c, miss) { const gs = gapStat(v); gs.n++; gs.miss += miss; g
 const BLAST = {}; // v|SYM -> останній номер угоди
 function binanceFill(v, sym, from, to) {
   const c = sym.slice(0, -4), base = v === 'bp' ? 'https://fapi.binance.com/fapi/v1/aggTrades' : 'https://api.binance.com/api/v3/aggTrades';
-  const MAXP = v === 'bp' ? 40 : 80, gapMs = v === 'bp' ? 1000 : 300;
-  return { v, c, run: async () => {
+  const MAXP = v === 'bp' ? 150 : 200, gapMs = v === 'bp' ? 1500 : 300; // 31.12: було 40 сторінок — на BTC не вистачило (дірки 00:12 і 03:01)
+  if (v === 'bp' && SEC) SEC.hold(c, 1);
+  return { v, c, done: () => { if (v === 'bp' && SEC) SEC.hold(c, -1); }, run: async () => {
     let id = from, n = 0;
     for (let pg = 0; pg < MAXP && id <= to; pg++) {
       const a = await J(`${base}?symbol=${sym}&fromId=${id}&limit=1000`);
@@ -155,7 +160,6 @@ function binanceFill(v, sym, from, to) {
   } };
 }
 function binance() {
-  const st = m => LIST.map(c => `${c.toLowerCase()}usdt@aggTrade`).concat(m === 'bp' ? ['!forceOrder@arr'] : []).join('/');
   const handler = v => raw => {
     const d = JSON.parse(raw).data; if (!d) return;
     if (d.e === 'aggTrade') {
@@ -172,15 +176,20 @@ function binance() {
       const p = +o.ap || +o.p; liq(c, 'bp', o.T, o.S === 'SELL' ? 'L' : 'S', p, p * (+o.z || +o.q));
     }
   };
-  socket('Binance спот', 'wss://stream.binance.com:9443/stream?streams=' + st('bs'), { onMsg: handler('bs') });
+  // 31.12.2026: одне з'єднання на 30 монет у гарячі хвилини не встигало (угоди запізнювались на 30–300 с, щодня з 18.12). Тепер BTC і ETH — окремо, решта — групами.
+  const st = G => G.map(c => `${c.toLowerCase()}usdt@aggTrade`).join('/');
+  for (const G of groups(1)) socket('Binance спот ' + gName(G), 'wss://stream.binance.com:9443/stream?streams=' + st(G), { onMsg: handler('bs') });
   // ф'ючерси: шлях /market (так само працює iceberg.mjs з 14.12)
-  socket('Binance ф\'ючерси', 'wss://fstream.binance.com/market/stream?streams=' + st('bp'), { onMsg: handler('bp') });
+  groups(3).forEach((G, i, A) => socket('Binance ф\'ючерси ' + gName(G), 'wss://fstream.binance.com/market/stream?streams=' + st(G) + (i === A.length - 1 ? '/!forceOrder@arr' : ''), { onMsg: handler('bp') }));
 }
+// групи з'єднань: BTC | ETH | решта монет, поділена на n частин
+function groups(n) { const r = LIST.slice(2), k = Math.ceil(r.length / n); return [[LIST[0]], [LIST[1]], ...Array.from({ length: n }, (_, i) => r.slice(i * k, (i + 1) * k))].filter(G => G.length); }
+const gName = G => G.length > 1 ? G[0] + '…' : G[0];
 
 // Bybit ф'ючерси: угоди + allLiquidation
 function bybit() {
-  const args = LIST.flatMap(c => [`publicTrade.${c}USDT`, `allLiquidation.${c}USDT`]);
-  socket('Bybit', 'wss://stream.bybit.com/v5/public/linear', {
+  for (const G of groups(2)) { const args = G.flatMap(c => [`publicTrade.${c}USDT`, `allLiquidation.${c}USDT`]);
+  socket('Bybit ' + gName(G), 'wss://stream.bybit.com/v5/public/linear', {
     ping: JSON.stringify({ op: 'ping' }),
     onOpen: ws => { for (let i = 0; i < args.length; i += 10) ws.send(JSON.stringify({ op: 'subscribe', args: args.slice(i, i + 10) })); },
     onMsg: raw => {
@@ -188,7 +197,7 @@ function bybit() {
       if (j.topic.startsWith('publicTrade.')) for (const x of j.data) { const p = +x.p; trade(x.s.slice(0, -4), 'yp', +x.T, p, p * +x.v, x.S === 'Sell'); }
       else if (j.topic.startsWith('allLiquidation.')) for (const x of j.data) { const p = +x.p; liq(x.s.slice(0, -4), 'yp', +x.T, x.S === 'Buy' ? 'L' : 'S', p, p * +x.v); }
     },
-  });
+  }); }
 }
 
 // OKX спот і своп (розмір свопу — у контрактах, множимо на ctVal) + ліквідації свопів (з 17.12).
@@ -197,13 +206,15 @@ function bybit() {
 async function okx() {
   const ct = {};
   try { const r = await J('https://www.okx.com/api/v5/public/instruments?instType=SWAP'); for (const x of r.data || []) if (x.settleCcy === 'USDT') ct[x.instId] = +x.ctVal; } catch (e) { errLog('OKX ctVal', e); }
-  const args = LIST.flatMap(c => [{ channel: 'trades', instId: `${c}-USDT` }].concat(ct[`${c}-USDT-SWAP`] ? [{ channel: 'trades', instId: `${c}-USDT-SWAP` }] : []));
-  args.push({ channel: 'liquidation-orders', instType: 'SWAP' });
+  // 31.12.2026: своп BTC | своп ETH | решта свопів двома частинами | увесь спот і ліквідації; між відкриттями 0,5 с (OKX: ≤ 3 з'єднання за секунду)
+  const SETS = groups(2).map(G => [gName(G), G.filter(c => ct[`${c}-USDT-SWAP`]).map(c => ({ channel: 'trades', instId: `${c}-USDT-SWAP` }))]).filter(x => x[1].length);
+  SETS.push(['спот', LIST.map(c => ({ channel: 'trades', instId: `${c}-USDT` })).concat([{ channel: 'liquidation-orders', instType: 'SWAP' }])]);
+  for (const [gn, args] of SETS) { await sleep(500);
   const LAST = {}, CUT = {}; // instId -> останній tradeId; CUT — останній tradeId перед обривом
   const emit = (x, bf) => { const id = x.instId, sw = id.endsWith('-SWAP'), c = id.split('-')[0], p = +x.px, q = +x.sz * (sw ? (ct[id] || 0) : 1); trade(c, sw ? 'op' : 'os', +x.ts, p, p * q, x.side === 'sell', bf); };
   const fill = (id, from, to) => ({ v: id.endsWith('-SWAP') ? 'op' : 'os', c: id.split('-')[0], run: async () => {
     let after = to, n = 0;
-    for (let pg = 0; pg < 50; pg++) {
+    for (let pg = 0; pg < 400; pg++) { // 31.12: було 50 сторінок по 100 угод — у гарячі хвилини не вистачало
       const r = await J(`https://www.okx.com/api/v5/market/history-trades?instId=${id}&type=1&after=${after}&limit=100`);
       const a = r.data || []; if (!a.length) break;
       let stop = false;
@@ -214,7 +225,7 @@ async function okx() {
     gapStat(id.endsWith('-SWAP') ? 'op' : 'os').fail++;
     return n;
   } });
-  socket('OKX', 'wss://ws.okx.com:8443/ws/v5/public', {
+  socket('OKX ' + gn, 'wss://ws.okx.com:8443/ws/v5/public', {
     ping: 'ping', pingMs: 10e3,
     onOpen: ws => { for (let i = 0; i < args.length; i += 20) ws.send(JSON.stringify({ op: 'subscribe', args: args.slice(i, i + 20) })); },
     onClose: () => { for (const k in LAST) CUT[k] = LAST[k]; },
@@ -241,7 +252,7 @@ async function okx() {
         emit(x, false);
       }
     },
-  });
+  }); }
 }
 
 // Coinbase (USD-пари, лише ті, що існують)
@@ -376,9 +387,9 @@ function liveBook(c) {
 }
 function liveBooks() {
   const BK = {}; for (const c of BOOK_COINS) BK[c + 'USDT'] = liveBook(c);
-  // 3 з'єднання по 10 монет
-  for (let i = 0; i < BOOK_COINS.length; i += 10) {
-    const grp = BOOK_COINS.slice(i, i + 10);
+  // 4 з'єднання: BTC, ETH, SOL (100 мс) окремо, решта по 9 (31.12.2026; було 3 по 10)
+  for (const [a, b] of [[0, 3], [3, 12], [12, 21], [21, BOOK_COINS.length]]) {
+    const grp = BOOK_COINS.slice(a, b); if (!grp.length) continue;
     socket('стакан ' + grp[0] + '…', 'wss://fstream.binance.com/public/stream?streams=' + grp.map(c => c.toLowerCase() + (OLD3.has(c) ? 'usdt@depth@100ms' : 'usdt@depth@500ms')).join('/'), {
       onOpen: () => { for (const c of grp) BK[c + 'USDT'].onOpen(); },
       onMsg: raw => { const j = JSON.parse(raw), e = j.data || j; if (e.e !== 'depthUpdate') return; const B = BK[e.s]; if (B) B.onDiff(e); },
@@ -458,6 +469,7 @@ setInterval(() => {
   stat.perMin = { t: new Date().toISOString().slice(0, 16), ...stat.msg }; stat.msg = {};
   stat.rssMB = Math.round(process.memoryUsage().rss / 1048576);
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
+  { const o = {}; let hot = stat.cpuPct > 70, n = 0; for (const v in LAG) { o[v] = +(LAG[v] / 1e3).toFixed(1); if (v !== 'cb' && LAG[v] > 5e3) hot = true; LAG[v] = 0; } for (const v in stat.perMin) if (v !== 't' && !v.endsWith('L')) n += stat.perMin[v]; stat.lag = o; if (hot) { stat.hot.push([stat.perMin.t, stat.cpuPct, n, o]); if (stat.hot.length > 60) stat.hot.shift(); } }
   stat.sec = SEC ? SEC.stat() : null; stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
   // стиснення, строк зберігання (180 діб) і запобіжник диска — pack.mjs у worker (30.12.2026)
