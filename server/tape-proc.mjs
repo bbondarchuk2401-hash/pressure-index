@@ -25,6 +25,7 @@
 //   Ліквідації OKX (канал liquidation-orders, v='op').
 // Стан: tape-stat.json щохвилини. Зберігаємо 180 днів, закриті доби стискає pack.mjs (30.12.2026; до того — 30 днів, wev 14).
 import fs from 'node:fs';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const WS = require('./vendor/ws.cjs');
@@ -86,6 +87,9 @@ setInterval(() => {
   for (const [k, m] of FM) { let b = 0, s2 = 0, b15 = 0, s15 = 0; for (const [mi, x] of m) { if (mi <= cut) { m.delete(mi); continue; } b += x[0]; s2 += x[1]; if (mi > cut15) { b15 += x[0]; s15 += x[1]; } } const [c, v] = k.split('|'); (o[c] ||= {})[v] = [Math.round(b), Math.round(s2)]; (c15[c] ||= {})[v] = [Math.round(b15), Math.round(s15)]; }
   try { fs.writeFileSync(F('flow1h.json') + '.tmp', JSON.stringify({ t: Date.now(), since: stat.since, coins: o, c15 })); fs.renameSync(F('flow1h.json') + '.tmp', F('flow1h.json')); } catch (e) { errLog('flow1h', e); }
 }, 30e3);
+// 01.01.2027: де саме виникає запізнення — біржа (E − T), дорога й черга в сокеті (зараз − E), чи наш процесор (затримка циклу подій, найбільша частка процесора за 10 с)
+const LX = { ex: 0, net: 0, cpu10: 0 }; const ELD = monitorEventLoopDelay({ resolution: 20 }); ELD.enable();
+{ let c = process.cpuUsage(), t = Date.now(); setInterval(() => { const n = Date.now(), u = process.cpuUsage(c), p = (u.user + u.system) / 10 / (n - t); if (p > LX.cpu10) LX.cpu10 = p; c = process.cpuUsage(); t = n; }, 10e3); }
 const LAG = {}; // найбільше запізнення угоди за хвилину, мс, по майданчиках; хвилини із запізненням > 5 с або процесором > 70 % — у stat.hot (31.12.2026)
 stat.hot = [];
 function trade(c, v, T, price, usd, sell, bf) {
@@ -168,7 +172,7 @@ function binance() {
         if (d.a <= last) return; // уже є (повтор після перепідключення)
         if (d.a > last + 1) { const miss = d.a - last - 1; noteGap(v, d.s.slice(0, -4), miss); gapJob(binanceFill(v, d.s, last + 1, d.a - 1)); }
       }
-      BLAST[k] = d.a;
+      BLAST[k] = d.a; if (d.E) { if (d.E - d.T > LX.ex) LX.ex = d.E - d.T; const w = Date.now() - d.E; if (w > LX.net) LX.net = w; }
       const p = +d.p; trade(d.s.slice(0, -4), v, d.T, p, p * +d.q, d.m);
     }
     else if (d.e === 'forceOrder' && d.o && d.o.s.endsWith('USDT')) {
@@ -469,7 +473,8 @@ setInterval(() => {
   stat.perMin = { t: new Date().toISOString().slice(0, 16), ...stat.msg }; stat.msg = {};
   stat.rssMB = Math.round(process.memoryUsage().rss / 1048576);
   const cu = process.cpuUsage(cpu0); stat.cpuPct = Math.round((cu.user + cu.system) / 10 / (Date.now() - t0)); cpu0 = process.cpuUsage(); t0 = Date.now();
-  { const o = {}; let hot = stat.cpuPct > 70, n = 0; for (const v in LAG) { o[v] = +(LAG[v] / 1e3).toFixed(1); if (v !== 'cb' && LAG[v] > 5e3) hot = true; LAG[v] = 0; } for (const v in stat.perMin) if (v !== 't' && !v.endsWith('L')) n += stat.perMin[v]; stat.lag = o; if (hot) { stat.hot.push([stat.perMin.t, stat.cpuPct, n, o]); if (stat.hot.length > 60) stat.hot.shift(); } }
+  { const o = {}; let hot = stat.cpuPct > 70, n = 0; for (const v in LAG) { o[v] = +(LAG[v] / 1e3).toFixed(1); if (v !== 'cb' && LAG[v] > 5e3) hot = true; LAG[v] = 0; } for (const v in stat.perMin) if (v !== 't' && !v.endsWith('L')) n += stat.perMin[v]; stat.lag = o; const why = { ex: +(LX.ex / 1e3).toFixed(1), net: +(LX.net / 1e3).toFixed(1), loop: +(ELD.max / 1e9).toFixed(1), cpu10: Math.round(LX.cpu10) }; stat.why = why; LX.ex = LX.net = LX.cpu10 = 0; ELD.reset();
+    if (hot) { stat.hot.push([stat.perMin.t, stat.cpuPct, n, o, why]); if (stat.hot.length > 60) stat.hot.shift(); } }
   stat.sec = SEC ? SEC.stat() : null; stat.at = Date.now(); stat.capit = CAP.stat(); stat.small = SML.stat();
   try { fs.writeFileSync(F('tape-stat.json'), JSON.stringify(stat)); } catch {}
   // стиснення, строк зберігання (180 діб) і запобіжник диска — pack.mjs у worker (30.12.2026)
