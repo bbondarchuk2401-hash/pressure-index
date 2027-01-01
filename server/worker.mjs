@@ -281,6 +281,7 @@ http.createServer(async (req, res) => {
     if (u === '/similar') { if (!SIM) return send(res, 503, { ok: false, err: 'радар позицій не працює' });
       if (req.method === 'POST') { if (who !== 'own') return send(res, 403, { ok: false, err: 'відповідає лише власник' }); const r = SIM.decide(await readBody(req)); return send(res, r.ok ? 200 : r.code, r); }
       return send(res, 200, SIM.get()); }
+    if (u === '/terezy' && TRZ && /[?&]day=\d{4}-\d\d-\d\d(&|$)/.test(req.url)) return send(res, 200, TRZ.hist(new URL(req.url, 'http://x').searchParams.get('day')));
     if (u === '/terezy') return TRZ ? send(res, 200, TRZ.get()) : send(res, 503, { ok: false, err: '«терези» не працюють' });
     if (u === '/duo') return DUO ? send(res, 200, DUO.get()) : send(res, 503, { ok: false, err: 'паперовий рахунок не працює' });
     if (u === '/idx2') return IX2 ? send(res, 200, IX2.get()) : send(res, 503, { ok: false, err: 'два індекси не працюють' });
