@@ -32,7 +32,7 @@ const WS = require('./vendor/ws.cjs');
 import { startSec } from './sec.mjs'; // посекундний запис: з'їли чи зняли (30.12.2026)
 import { startCapit } from './capit.mjs';
 import { startSmall } from './small.mjs';
-import { big } from './shelf.mjs';
+import { big, FAR } from './shelf.mjs';
 
 const DIR = process.env.DATA_DIR || '/var/lib/pi';
 const F = n => `${DIR}/${n}`;
@@ -287,9 +287,15 @@ async function coinbase() {
 // ---------- живий стакан Binance ф'ючерсів (з 17.12 — усі 30 монет) ----------
 // diff-потік 500 мс (BTC, ETH, SOL — 100 мс, з 30.12.2026); знімок REST (1000 рівнів, вага 20) — при старті і при пропуску оновлень, не частіше 1/хв на монету,
 // загальна черга знімків — 1 на 2,5 с. Знімок замінює лише рівні в межах свого діапазону; далекі рівні, що прийшли з diff-потоку,
-// лишаються (саме там далекі полиці — як у TradeFuck). Рівні далі ±5 % від ціни прибираються.
+// лишаються (саме там далекі полиці — як у TradeFuck). Далі ±8 % від ціни тримаємо лише великі рівні (farClean, 01.01.2027).
 const BOOK_WIN = 0.08, WALL_WIN = 0.05, SNAP_MIN_MS = 60e3;
 const minUsd = c => (OLD3.has(c) ? 1e5 : 2e4);
+// 01.01.2027, далекі полиці (Богдан: «полки, які і далі стоять… так само, як на TradeFuck»): далі ±8 % тримаємо лише великі рівні (≥ 50 / 10 тис. $), −60…+100 %.
+// Біржа не віддає далекі рівні знімком (ф'ючерси — 1 000 рівнів), вони приходять лише зі змінами на рівні, тому список наповнюється поступово; f0 — звідки збираємо (переживає перезапуск до 10 хв).
+const farMin = c => minUsd(c) / 2;
+function farClean(M, side, mid, c) { const near = side === 'b' ? mid * (1 - BOOK_WIN) : mid * (1 + BOOK_WIN), end = side === 'b' ? mid * (1 - FAR.dn) : mid * (1 + FAR.up), m = farMin(c); for (const [p, q] of M) if (side === 'b' ? p < near && (p < end || p * q < m) : p > near && (p > end || p * q < m)) M.delete(p); }
+function farList(M, side, mid, c) { const near = side === 'b' ? mid * (1 - BOOK_WIN) : mid * (1 + BOOK_WIN), end = side === 'b' ? mid * (1 - FAR.dn) : mid * (1 + FAR.up), m = farMin(c), o = []; for (const [p, q] of M) if ((side === 'b' ? p < near && p >= end : p > near && p <= end) && p * q >= m) o.push([p, q]); return o.sort((x, y) => y[0] * y[1] - x[0] * x[1]).slice(0, 80); }
+let OLDLB = null; try { const x = JSON.parse(fs.readFileSync(F('livebook.json'), 'utf8')); if (Date.now() - x.t < 10 * 60e3) OLDLB = x; } catch {}
 const LW = {}; // c -> поточні стіни (для livewalls.json)
 const SQ = []; let sBusy = false;
 function snapReq(B) { if (B.snapQ) return; B.snapQ = true; SQ.push(B); if (!sBusy) sRun(); }
@@ -307,6 +313,7 @@ async function sRun() {
 function liveBook(c) {
   const sym = c + 'USDT';
   const B = { c, bids: new Map(), asks: new Map(), last: 0, ready: false, buf: [], walls: new Map(), flick: [0, 0], lastSnap: 0, snapQ: false, inSnap: false, hist: [], far: [] };
+  { const o = OLDLB && OLDLB.coins && OLDLB.coins[c]; B.f0 = (o && o.f0) || Date.now(); if (o && o.f0) { for (const [p, q] of o.fb || []) B.bids.set(p, q); for (const [p, q] of o.fa || []) B.asks.set(p, q); } }
   BKS[c] = B;
   const S = stat.books[c] = { ready: false, gaps: 0, snaps: 0, lv: 0 };
   B.snapshot = async () => {
@@ -381,12 +388,11 @@ function liveBook(c) {
     const sumA = bands.map(b => { let s = 0; for (const [p, q] of B.asks) if (p <= mid * (1 + b)) s += p * q; return Math.round(s); });
     const top = (mp, side) => [...mp].filter(([p]) => side === 'b' ? p >= mid * 0.98 : p <= mid * 1.02).map(([p, q]) => [p, Math.round(p * q)]).sort((x, y) => y[1] - x[1]).slice(0, 5);
     out.book.push([Date.now(), c, +mid.toPrecision(7), sumB, sumA, top(B.bids, 'b'), top(B.asks, 'a'), B.flick]); B.flick = [0, 0]; { const d = dgOf(c, Date.now()); if (d) { d.b[0]++; d.b[1] += mid; d.b[2] += sumB[0]; d.b[3] += sumA[0]; d.b[4] += sumB[2]; d.b[5] += sumA[2]; } }
-    for (const p of B.bids.keys()) if (p < mid * (1 - BOOK_WIN)) B.bids.delete(p);
-    for (const p of B.asks.keys()) if (p > mid * (1 + BOOK_WIN)) B.asks.delete(p);
+    farClean(B.bids, 'b', mid, c); farClean(B.asks, 'a', mid, c);
     S.lv = B.bids.size + B.asks.size;
   }, SL);
   // кошики 0,05 % (логарифмічна сітка shelf.mjs) у ±8 %: [кошик, сума $, найбільша заявка $, її ціна]
-  B.binned = () => { if (!B.ready) return null; const m = bestMid(); if (!m) return null; const lo = m.mid * (1 - BOOK_WIN), hi = m.mid * (1 + BOOK_WIN), f = (M, side) => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { if (side === 'b' ? p < m.mid * (1 - BOOK_WIN) : p > m.mid * (1 + BOOK_WIN)) continue; const u = p * q; if (u < thr) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); }; return { t: Date.now(), mid: +m.mid.toPrecision(8), b: f(B.bids, 'b'), a: f(B.asks, 'a') }; };
+  B.binned = () => { if (!B.ready) return null; const m = bestMid(); if (!m) return null; const lo = m.mid * (1 - BOOK_WIN), hi = m.mid * (1 + BOOK_WIN), f = (M, side) => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { if (side === 'b' ? p < m.mid * (1 - BOOK_WIN) : p > m.mid * (1 + BOOK_WIN)) continue; const u = p * q; if (u < thr) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); }; return { t: Date.now(), mid: +m.mid.toPrecision(8), b: f(B.bids, 'b'), a: f(B.asks, 'a'), f0: B.f0, fb: farList(B.bids, 'b', m.mid, c), fa: farList(B.asks, 'a', m.mid, c) }; };
   return B;
 }
 function liveBooks() {
@@ -409,7 +415,7 @@ function liveBooks() {
 // Лише для полиць (shelf.mjs); частки ±1 %, старі стіни й інші журнали як були.
 const SPOT_BOOK = ['BTC', 'ETH'], SBK = {}, SP_SAVE = 'spotbook.json';
 function spotBook(c, old) {
-  const B = { c, bids: new Map(old ? old.b : []), asks: new Map(old ? old.a : []), t0: old ? old.t0 : Date.now(), last: 0, ready: false, inSnap: false, buf: [], lastSnap: 0, snapQ: false, lv: 0 };
+  const B = { c, bids: new Map(old ? old.b : []), asks: new Map(old ? old.a : []), t0: old ? old.t0 : Date.now(), f0: (old && old.f0) || Date.now(), last: 0, ready: false, inSnap: false, buf: [], lastSnap: 0, snapQ: false, lv: 0 };
   SBK[c] = B; const S = stat.books[c + ' спот'] = { ready: false, gaps: 0, snaps: 0, lv: 0 };
   const put = (M, L) => { for (const [p, q] of L) { if (+q === 0) M.delete(+p); else M.set(+p, +q); } };
   const apply = e => { put(B.bids, e.b); put(B.asks, e.a); };
@@ -433,14 +439,14 @@ function spotBook(c, old) {
     for (const p of B.bids.keys()) if (p > bb) bb = p; for (const p of B.asks.keys()) if (p < ba) ba = p;
     if (!(bb < ba) || !isFinite(bb) || !isFinite(ba)) { snapReq(B); return null; }
     const mid = (bb + ba) / 2, lo = mid * (1 - BOOK_WIN), hi = mid * (1 + BOOK_WIN);
-    for (const p of B.bids.keys()) if (p < lo) B.bids.delete(p); for (const p of B.asks.keys()) if (p > hi) B.asks.delete(p);
+    farClean(B.bids, 'b', mid, c); farClean(B.asks, 'a', mid, c);
     S.lv = B.bids.size + B.asks.size;
-    const f = M => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { const u = p * q; if (u < thr) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); };
-    return { t: Date.now(), mid: +mid.toPrecision(8), full: Date.now() - B.t0 >= 36e5, b: f(B.bids), a: f(B.asks) };
+    const f = M => { const o = new Map(), thr = big(M, lo, hi); for (const [p, q] of M) { const u = p * q; if (u < thr || p < lo || p > hi) continue; const k = Math.floor(Math.log(p) / 0.0005), x = o.get(k); if (!x) o.set(k, [u, u, p]); else { x[0] += u; if (u > x[1]) { x[1] = u; x[2] = p; } } } return [...o].map(([k, x]) => [k, Math.round(x[0]), Math.round(x[1]), x[2]]); };
+    return { t: Date.now(), mid: +mid.toPrecision(8), full: Date.now() - B.t0 >= 36e5, b: f(B.bids), a: f(B.asks), f0: B.f0, fb: farList(B.bids, 'b', mid, c), fa: farList(B.asks, 'a', mid, c) };
   };
   return B;
 }
-function spotSave() { const o = {}; for (const c of SPOT_BOOK) { const B = SBK[c]; if (B && B.ready) o[c] = { t0: B.t0, b: [...B.bids], a: [...B.asks] }; } if (Object.keys(o).length) fs.writeFileSync(F(SP_SAVE), JSON.stringify({ t: Date.now(), coins: o })); }
+function spotSave() { const o = {}; for (const c of SPOT_BOOK) { const B = SBK[c]; if (B && B.ready) o[c] = { t0: B.t0, f0: B.f0, b: [...B.bids], a: [...B.asks] }; } if (Object.keys(o).length) fs.writeFileSync(F(SP_SAVE), JSON.stringify({ t: Date.now(), coins: o })); }
 function spotBooks() {
   let old = null; try { const x = JSON.parse(fs.readFileSync(F(SP_SAVE), 'utf8')); if (Date.now() - x.t < 10 * 60e3) old = x.coins; } catch {}
   try { fs.unlinkSync(F(SP_SAVE)); } catch {}

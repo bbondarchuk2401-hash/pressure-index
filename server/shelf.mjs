@@ -30,6 +30,31 @@ export function shelves(venues, mid, max = 8) {
   }
   return out;
 }
+// ---------- далекі полиці для 4 год, 8 год, 12 год і дня (01.01.2027, Богдан: «щоб було все так само, як на TradeFuck») ----------
+// Як у TradeFuck: великі заявки на всю глибину стакана, а не лише ±8 %. Рахуємо ОКРЕМО від ближніх полиць, щоб не зачепити журнал торкань (його правила записано 26.12).
+// Велика — від 1/6 середнього з 10 найбільших рівнів біржі в межах ±35 %; сусідні в 0,3 % складаємо; з кожної смуги відстані (до 5, 15, 35 % і далі) — до per найбільших на бік, не менших за 20 % найбільшої в межах 35 %.
+export const FAR = { dn: 0.6, up: 1, g: 0.001, win: 3, zone: 0.35, bands: [0.05, 0.15, 0.35], per: 3, floor: 0.2 };
+// venues: [{ k, b: [[ціна, $]…], a: …, lo, hi }], рівні в будь-якому порядку
+export function farShelves(venues, mid) {
+  const out = [], K = p => Math.floor(Math.log(p) / FAR.g);
+  for (const side of ['b', 'a']) {
+    const T = new Map(), ok = p => side === 'b' ? p < mid && p >= mid * (1 - FAR.dn) : p > mid && p <= mid * (1 + FAR.up), near = p => Math.abs(p / mid - 1) <= FAR.zone;
+    for (const v of venues) {
+      const L = v[side].filter(x => ok(x[0])), top = L.filter(x => near(x[0])).map(x => x[1]).sort((x, y) => y - x).slice(0, 10), thr = top.length ? top.reduce((a, x) => a + x, 0) / top.length / 6 : 0;
+      for (const [p, u] of L) { if (u < thr) continue; const k = K(p); let y = T.get(k); if (!y) T.set(k, y = { u: 0, m: 0, p: 0, v: {} }); y.u += u; y.v[v.k] = (y.v[v.k] || 0) + u; if (u > y.m) { y.m = u; y.p = p; } }
+    }
+    const W = [...T.keys()].map(k => { const o = { k, u: 0, m: 0, p: 0, v: {} }; for (let j = k; j < k + FAR.win; j++) { const x = T.get(j); if (!x) continue; o.u += x.u; for (const n in x.v) o.v[n] = (o.v[n] || 0) + x.v[n]; if (x.m > o.m) { o.m = x.m; o.p = x.p; } } return o; });
+    if (!W.length) continue;
+    const base = med(W.map(w => w.u)) || 1, used = new Set(), cnt = [0, 0, 0, 0], S = W.sort((x, y) => y.u - x.u), fl = FAR.floor * (S.find(w => near(w.p)) || S[0]).u;
+    for (const w of S) {
+      if (w.u < fl) break; const d = Math.abs(w.p / mid - 1), z = FAR.bands.filter(x => d > x).length; if (cnt[z] >= FAR.per) continue;
+      let ov = false; for (let j = w.k; j < w.k + FAR.win; j++) if (used.has(j)) ov = true; if (ov) continue; for (let j = w.k; j < w.k + FAR.win; j++) used.add(j);
+      cnt[z]++; const ks = Object.entries(w.v).sort((x, y) => y[1] - x[1]);
+      out.push({ s: side, p: w.p, u: Math.round(w.u), m: Math.round(w.m), v: ks.length, n: Math.max(ks.length, venues.filter(v => side === 'b' ? w.p >= v.lo : w.p <= v.hi).length), r: +(w.u / base).toFixed(1), vk: ks.filter(x => x[1] >= 0.1 * w.u).map(x => x[0]) });
+    }
+  }
+  return out;
+}
 export function score(w, ageH) { const a = 35 * Math.min(1, Math.log(1 + ageH) / Math.log(13)), v = w.n >= 2 ? 25 * Math.max(0, w.v - 1) / (w.n - 1) : 8, r = 20 * Math.min(1, Math.max(0, (w.r - 1) / 4)), b = 20 * Math.min(1, (w.b || 0) / 2); return Math.round(a + v + r + b); }
 // пам'ять полиць одного ринку монети: S — список; HL — [[хвилина, хай, лоу]…] нові від минулого разу; f — ціна ф'ючерсу / ціна цього ринку
 export function track(S, cur, HL, f, now) {
@@ -50,7 +75,7 @@ export function answer(e, HL) { const up = e.s === 'b' ? 1 : -1, W = e.P * (1 + 
 
 export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
   const WS = require('./vendor/ws.cjs');
-  const S = readJ(F('shelf-state3.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() });
+  const S = readJ(F('shelf-state3.json'), { mem: {}, skew: {}, last: {}, touch: [], done: {}, hit: {}, since: Date.now() }); if (!S.far) S.far = {};
   const CUR = {}, UP = Date.now(); let LB = null, LBt = 0;
   const live = () => { if (Date.now() - LBt > 20e3) { LB = readJ(F('livebook.json'), null); LBt = Date.now(); } return LB; };
   // Bybit: 1 000 рівнів — лише через потік: підписка → знімок → відписка
@@ -81,9 +106,25 @@ export function startShelf({ LIST, F, log, readJ, writeJ, fs, WALLS }) {
       const N = track(old, shelves(V, m), HL, f, now); S.mem[key] = N;
       R[nm] = { ven: V.map(v => [v.k, +((1 - v.lo / v.m) * 100).toFixed(1), +((v.hi / v.m - 1) * 100).toFixed(1)]), list: N.filter(w => !w.off).sort((x, y) => y.u - x.u).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: w.u, m: w.m, v: w.v, n: w.n, r: w.r, b: w.b, age: Math.round((now - w.t0) / 6e4), sc: w.sc })) };
     }
+    try { R.far = wide(c, ok, X, fresh, Y, fs1, skip, pm, sm, HL, now); } catch (e) { log('далекі полиці', c, e.message); }
     for (const e of S.touch.filter(e => e.c === c)) { const a = answer(e, HA) || (now - e.t > SH_RULES.hz * 36e5 ? 'n' : null); if (!a) continue; S.touch.splice(S.touch.indexOf(e), 1); const g = (e.sc >= SH_RULES.hi ? 'hi' : 'lo'), z = S.done[g] || (S.done[g] = { h: 0, x: 0, n: 0 }); z[a]++; const z2 = S.done[g + e.mk] || (S.done[g + e.mk] = { h: 0, x: 0, n: 0 }); z2[a]++; try { fs.appendFileSync(F('shelf-touch.jsonl'), JSON.stringify({ ...e, a, ta: now }) + '\n'); } catch {} }
     R.skew = skew(c, now); CUR[c] = R;
     try { const z = r => r ? ['a', 'b'].flatMap(s => r.list.filter(w => w.s === s).slice(0, 4)).map(w => [w.s, w.p, w.u, w.m, w.sc]) : null; fs.appendFileSync(F(`shelf-${new Date(now).toISOString().slice(0, 10)}.jsonl`), JSON.stringify([now, c, +R.mid.toPrecision(7), z(R.spot), z(R.perp)]) + '\n'); } catch (e) { log('полиці', e.message); }
+  }
+  // далекі полиці монети: спот — повні стакани Binance (5 000 рівнів; BTC, ETH — живий), OKX, Coinbase; ф'ючерси — живий Binance, OKX (5 000), Bybit (близько)
+  function wide(c, ok, X, fresh, Y, fs1, skip, pm, sm, HL, now) {
+    const R = {}, usd = L => L.map(([p, q]) => [p, p * q]), nb = k => k.replace(/ (Spot|Perp)$/, '');
+    const raw = (k, o) => { const d = o.deep || o, m = (d.b[0][0] + d.a[0][0]) / 2; return { k: nb(k), m, b: usd(d.b), a: usd(d.a), lo: d.b[d.b.length - 1][0], hi: d.a[d.a.length - 1][0] }; };
+    // живий стакан: до ±8 % — готові кошики (ціна найбільшої заявки, сума), далі — окремі великі рівні
+    const liv = (x, r) => { const g = (B, L) => [...B.map(([, u, , p]) => [p, u]), ...usd(L || [])]; return { k: 'Binance', m: x.mid, b: g(x.b, x.fb), a: g(x.a, x.fa), lo: x.mid * (1 - FAR.dn), hi: x.mid * (1 + FAR.up), lv: x.f0 || now, rl: r ? r.lo : null, rh: r ? r.hi : null }; };
+    const sp = ok.filter(o => /Spot/.test(o.k)).map(o => { const r = raw(o.k, o); return fs1 && o.k === 'Binance Spot' ? liv(Y, r) : r; }), pp = [];
+    { const o = ok.find(o => o.k === 'Binance Perp'); if (fresh) pp.push(liv(X, o ? raw(o.k, o) : null)); else if (o) pp.push(raw(o.k, o)); } for (const k of ['OKX Perp', 'Bybit Perp']) { const o = ok.find(o => o.k === k); if (o) pp.push(raw(k, o)); }
+    for (const [nm, V, m] of [['spot', sp, sm], ['perp', skip ? [] : pp, pm]]) {
+      if (!V.length || !m) continue; const key = c + '|' + nm, N = track(S.far[key] || [], farShelves(V, m), HL, pm && m ? pm / m : 1, now); S.far[key] = N;
+      // глибина: [біржа, вниз %, вгору %, звідки збираємо далекі рівні живого стакана (мс) | null]
+      R[nm] = { ven: V.map(v => [v.k, +Math.min(100, (1 - (v.rl || v.lo) / v.m) * 100).toFixed(1), +Math.min(999, ((v.rh || v.hi) / v.m - 1) * 100).toFixed(1), v.lv || null]), list: N.filter(w => !w.off).sort((x, y) => y.u - x.u).map(w => ({ s: w.s, p: +w.p.toPrecision(7), u: w.u, m: w.m, v: w.v, n: w.n, r: w.r, b: w.b, age: Math.round((now - w.t0) / 6e4), sc: w.sc, vk: w.vk })) };
+    }
+    return R;
   }
   function skew(c, now) {
     const W = WALLS.coins[c]; let b = 0, a = 0; for (const v of (W && W.vb) || []) if (/Spot/.test(v[0]) && v[7] != null) { b += v[7]; a += v[8]; }
