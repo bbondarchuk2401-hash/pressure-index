@@ -1,7 +1,7 @@
 // «ТЕРЕЗИ» — 01.01.2027 (Богдан: «Давай зробимо його як додатковий до вкладки ринок… інтегруючи в кожну монету»). Чиста математика без мережі.
 //  Той самий розрахунок, що в бектесті claude/plan-2027-01-01-terezy.md; звірено з ним по монетах. Ваги кварталу — terezy-weights.json (лише з минулого), наступні 01.04.2027.
 //  D = { t0 — година UTC першого стовпчика, n, C: [{ s, o, h, l, c, v, b, ls, oi, sv, sb }] }; усе погодинно, пропуск = NaN; main — монети, для яких є OI і спот.
-export const HR = 3600e3, DAY = 864e5;
+export const HR = 3600e3, DAY = 864e5, SLOT = 4 * HR; // з 01.01.2027, 10:15 усе раз на 4 год (Богдан: «Все роби 4 години»), було раз на добу
 export const NAMES = { 1: 'Натовп монети', 3: 'Ордери ф’ючерсів', 4: 'Ордери спота', 7: 'Сплеск обсягу', 8: 'Волатильність', 9: 'Місце в діапазоні', 10: 'Приріст OI', 13: 'Натовп ринку', 14: 'Ліквідність', 15: 'Натовп проти руху' };
 export const R = { dep: 945, n: 50, buf: 75, min: 5, cost: 0.001, sp: [2, 4, 7, 14], minVol: 5e6, ago: 60 };
 const ok = Number.isFinite, clip = (x, a, b) => Math.max(a, Math.min(b, x)), mean = L => { let s = 0, n = 0; for (const x of L) if (ok(x)) { s += x; n++; } return n ? s / n : NaN; };
@@ -45,7 +45,8 @@ export function sigma(x, i) { const px = k => ok(x.o[k + 1]) && x.o[k + 1] > 0 ?
 // цілі: бал / волатильність, сума модулів = 1
 export function target(D, i, out) { const w = new Map(); let g = 0; for (const x of D.C) { const e = out.get(x.s); if (!e) continue; const s = sigma(x, i), v = (typeof e === 'number' ? e : e.s) / s; if (ok(v)) { w.set(x.s, v); g += Math.abs(v); } } if (g) for (const [k, v] of w) w.set(k, v / g); return w; }
 // модельний портфель: чотири швидкості; M — масив чотирьох об'єктів { монета: частка }, r(s) — зміна ціни з минулого кроку, alive(s) — чи торгується
-export function step(M, w, r, alive) { const mo = {}; R.sp.forEach((v, j) => { const p = M[j] || {}, q = {}; for (const s of new Set([...Object.keys(p), ...w.keys()])) { if (!alive(s)) continue; const a = (p[s] || 0) * (1 + (r(s) || 0)), z = a + ((w.get(s) || 0) - a) / v; if (Math.abs(z) < 1e-7) continue; q[s] = z; mo[s] = (mo[s] || 0) + z / 4; } M[j] = q; }); return mo; }
+export function step(M, w, r, alive, h = 24) { const mo = {}; R.sp.forEach((d, j) => { const v = 1 / (1 - (1 - 1 / d) ** (h / 24)); // швидкості задано на добу, h — годин між кроками
+    const p = M[j] || {}, q = {}; for (const s of new Set([...Object.keys(p), ...w.keys()])) { if (!alive(s)) continue; const a = (p[s] || 0) * (1 + (r(s) || 0)), z = a + ((w.get(s) || 0) - a) / v; if (Math.abs(z) < 1e-7) continue; q[s] = z; mo[s] = (mo[s] || 0) + z / 4; } M[j] = q; }); return mo; }
 // рахунок: 50 найбільших часток (старі тримаємо, доки в перших 75 і бік той самий), сума позицій = рахунок, ордер від 5 $. pos — { монета: $ зараз }; повертає нові $
 export function rebalance(mo, pos, eq) { const L = Object.entries(mo).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), keep = L.filter(([s, v], k) => v && (k < R.n || (k < R.buf && pos[s] && Math.sign(pos[s]) === Math.sign(v)))), g = keep.reduce((a, [, v]) => a + Math.abs(v), 0), t = {}; for (const [s, v] of keep) { const u = v / g * eq; if (Math.abs(u) >= R.min) t[s] = u; }
   const o = {}; let to = 0, n = 0; for (const s of new Set([...Object.keys(pos), ...Object.keys(t)])) { const a = pos[s] || 0, b = t[s] || 0, x = (b === 0 && a !== 0) || Math.abs(b - a) >= R.min ? b : a; if (x !== a) { to += Math.abs(x - a); n++; } if (x) o[s] = x; } return { o, to, n }; }
