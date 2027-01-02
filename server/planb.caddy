@@ -1,0 +1,19 @@
+# «План Б»: лише роздача готових файлів. Журнал відвідувань не ведеться, тому адрес людей тут немає.
+__SITE__ {
+	root * /opt/planb/site
+	encode gzip
+	@sw path /sw.js
+	@page not path /sw.js
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+		Cache-Control no-cache
+		X-Robots-Tag noindex
+		-Server
+	}
+	header @page Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+	header @sw Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'"
+	header /manifest.webmanifest Content-Type application/manifest+json
+	file_server
+}

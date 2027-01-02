@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>План Б у Хелмі</title>
+<meta name="description" content="Чи встигнеш у Хелмі на поїзд до Варшави і що робити, якщо ні. Рахує за твоїм місцем, працює без інтернету.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+<section id="sign" class="ok"><div class="in">
+  <h1>Київ – Хелм – Варшава, поїзд 023К</h1>
+  <nav aria-label="Крок поїздки"><button type="button" data-s="1">У дорозі</button><button type="button" data-s="0">Перед поїздкою</button></nav>
+  <div aria-live="polite"><p id="say">Чи встигаєш?</p><p id="why"></p></div>
+  <div class="card" id="card" hidden></div>
+  <p id="note"></p>
+  <div id="pl" hidden><h2>Покажи касиру</h2><p lang="pl" id="plt"></p></div>
+  <div id="ask">
+    <button type="button" id="gps">Де я? Порахуй</button>
+    <p id="keep">Місце лишається в телефоні.</p>
+    <h2>Або натисни станцію</h2>
+    <div class="pick two" id="place"></div>
+    <div class="fine" id="fine" hidden><button type="button" id="less" aria-label="Менше на 10 хвилин">−10</button><output id="out"></output><button type="button" id="more" aria-label="Більше на 10 хвилин">+10</button></div>
+    <details><summary>Знаю затримку з табло УЗ</summary>
+      <div class="pick" id="pick"></div>
+      <p><a href="https://uz-vezemo.uz.gov.ua/delayform" target="_blank" rel="noopener noreferrer">Відкрити табло УЗ</a></p></details>
+  </div>
+  <label class="sel">Мій поїзд із Хелма<select id="mine"></select></label>
+</div></section>
+<section class="more"><div class="in">
+  <details open><summary>Два правила GPS</summary>
+    <ol>
+      <li>Місце рахується лише в телефоні: не надсилається, не зберігається й нікому не показується.</li>
+      <li>Сигнал можуть глушити або підміняти. Якщо точка далеко від колії, програма не вірить їй і просить натиснути станцію.</li>
+    </ol>
+    <p>Перше можна перевірити самому: увімкни авіарежим і натисни «Де я?». Програма порахує так само, бо інтернет їй не потрібен.</p>
+    <p>Програма також не вірить точці, якщо вона стрибає, застаріла, надто неточна або не збігається з розкладом.</p></details>
+  <details><summary>Усі поїзди з Хелма до Варшави</summary><div id="all"></div></details>
+  <details><summary>Як відкрити без інтернету</summary>
+    <p>Відкрий програму один раз удома й додай на початковий екран. Після цього вона запускається й рахує без звʼязку. Інтернет потрібен лише для обміну квитка.</p></details>
+  <details><summary>Звідки ці цифри</summary>
+    <p>Затримка – це «котра зараз година» мінус «о котрій поїзд має бути тут за розкладом». Між станціями час пораховано за відстанню, тому похибка 10–15 хвилин. Спосіб перевірено на розкладі поїзда 123: розбіжність до 5 хвилин. На пересадку закладено 10 хвилин.</p>
+    <p>Розклад 023К: poizdato.net, 02.01.2027. Ягодин – за старішим розкладом. Час стоянок на кордоні – оцінка. Від Дорогуська до Хелма 25 хвилин: стільки цю ділянку їде поїзд PKP 21010.</p>
+    <p>Поїзди з Хелма: PKP PLK через gdziejestpociag.pl, 02.01.2027. Перед поїздкою звір їх у застосунку PKP. Кружки – найбільша затримка рейсів 25.12–01.01 з табло УЗ через zatrumku.com.ua. Вісім рейсів – це мало, тому вони лише перевірка, а не прогноз.</p>
+    <p>Лінія колії: Natural Earth. Шрифт: Onest.</p></details>
+  <details><summary>Обмін квитка</summary>
+    <p>PKP міняє квиток до відправлення без відрахування, доплачується лише різниця в ціні. Перевірено 31.12.2026. Умови свого квитка глянь перед обміном.</p></details>
+</div></section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
