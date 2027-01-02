@@ -752,7 +752,13 @@ function renderSetup(){const m=st.pm;if(!m||m.c!==st.coin)return;const c=m.c,W=P
 /* графік */
 let CH=null,CS=null,CV=null,chKey='',WL=[],chLen=0,chFirst=0;
 const shGut=()=>{const m=$('ch').clientWidth<600;return SHM!=='tr'&&shView()?(+st.tf>=480?(m?[90,42]:[190,46]):m?[46,24]:[110,26]):[m?70:140,8]};
-const fitCh=()=>{if(!CH||!chLen)return;const n=DR.D&&DR.D.length||chLen,[a,b]=shGut();CH.timeScale().setVisibleLogicalRange({from:n-a,to:n+b});CH.priceScale('right').applyOptions({autoScale:true})};
+/* масштаб не стрибає сам (02.01.2027): програма виставляє його лише при зміні монети, таймфрейму, режиму полиць, відкритті вкладки або кнопкою «Вирівняти».
+   FIT: sh — чи були полиці, коли виставляли; u — людина вже рухала графік. SCR: межі цін, які беремо заради полиць, — рахуємо один раз і тримаємо, хоч набір полиць і змінюється. */
+const FIT={sh:false,u:false};let SCR={k:'',p:null};
+const scrKey=()=>st.coin+'|'+st.tf+'|'+SHM;
+function scrPs(){const sv=shView(),ws=sv||($('wl').checked&&st.wc===st.coin?st.walls||[]:[]);if(!ws.length)return null;const pl=DR.D&&DR.D.length?DR.D[DR.D.length-1].close:0,ps=ws.map(w=>w.p).filter(p=>!sv||Math.abs(p/pl-1)<=(+st.tf>=1440?.25:+st.tf>=480?.15:+st.tf>=60?.04:.02));return ps.length?[Math.min(...ps),Math.max(...ps)]:sv?[]:null}
+function scrNow(){if(RP.on)return scrPs();const k=scrKey();if(SCR.k!==k)SCR={k,p:null};if(!SCR.p&&!FIT.u)SCR.p=scrPs();return SCR.p}
+const fitCh=()=>{if(!CH||!chLen)return;FIT.sh=!!shView();FIT.u=false;SCR={k:'',p:null};const n=DR.D&&DR.D.length||chLen,[a,b]=shGut();CH.timeScale().setVisibleLogicalRange({from:n-a,to:n+b});CH.priceScale('right').applyOptions({autoScale:true})};
 const TF=[['5','5 хв'],['15','15 хв'],['60','1 год'],['240','4 год'],['480','8 год'],['720','12 год'],['1440','День']];
 /* свічки Bybit: 8 год біржа не віддає — складаємо з двох 4-годинних (00, 08, 16 UTC); день у Bybit — 'D', від 00:00 UTC, як на TradingView і TradeFuck */
 async function klTf(c,tf){const j=await J(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${c}USDT&interval=${{480:'240',1440:'D'}[tf]||tf}&limit=${+tf===480?1000:500}`),l=(j.result&&j.result.list||[]).slice().reverse();if(+tf!==480)return l;
@@ -764,17 +770,17 @@ $('tfs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 $('wl').addEventListener('change',drawWalls);$('fl').addEventListener('change',drawWalls);
 function initChart(){if(CH)return;if(!window.LightweightCharts)throw new Error('бібліотека графіка не завантажилась');
  CH=LightweightCharts.createChart($('ch'),{autoSize:true,layout:{background:{type:'solid',color:'#141a23'},textColor:'#8592a3',fontFamily:'Inter,system-ui,sans-serif'},grid:{vertLines:{color:'#1b222c'},horzLines:{color:'#1b222c'}},rightPriceScale:{borderColor:'#222b37'},timeScale:{borderColor:'#222b37',timeVisible:true,secondsVisible:false,rightOffset:8},crosshair:{mode:0}});
- CS=CH.addCandlestickSeries({upColor:'#2ec27e',downColor:'#e5534b',wickUpColor:'#2ec27e',wickDownColor:'#e5534b',borderVisible:false,autoscaleInfoProvider:orig=>{const r=orig();if(SHM==='tr')return r;const sv=shView(),ws=sv||($('wl').checked&&st.wc===st.coin?st.walls||[]:[]);if(!r||!ws.length)return r;const pl=DR.D&&DR.D.length?DR.D[DR.D.length-1].close:0,ps=ws.map(w=>w.p).filter(p=>!sv||Math.abs(p/pl-1)<=(+st.tf>=1440?.25:+st.tf>=480?.15:+st.tf>=60?.04:.02));if(!ps.length)return r;return{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,...ps),maxValue:Math.max(r.priceRange.maxValue,...ps)}}}});
- CV=CH.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});CH.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});drAttach()}
+ CS=CH.addCandlestickSeries({upColor:'#2ec27e',downColor:'#e5534b',wickUpColor:'#2ec27e',wickDownColor:'#e5534b',borderVisible:false,autoscaleInfoProvider:orig=>{const r=orig();if(SHM==='tr'||!r)return r;const q=scrNow();return q&&q.length?{...r,priceRange:{minValue:Math.min(r.priceRange.minValue,q[0]),maxValue:Math.max(r.priceRange.maxValue,q[1])}}:r}});
+ CV=CH.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});CH.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});for(const e of['pointerdown','touchstart','wheel'])$('ch').addEventListener(e,()=>{FIT.u=true},{passive:true,capture:true});drAttach()}
 async function loadChart(c){if($('v-chart').hidden)return;if(RP.on){if(c===RP.c)return;rpStop(true)}initChart();shLoad();const tf0=st.tf,l=await klTf(c,tf0);if(tf0!==st.tf)return;
  if(!l.length)throw new Error('нема свічок для '+c);if(c!==st.coin||RP.on)return;
  const off=-new Date().getTimezoneOffset()*60,px=+l[l.length-1][4],d=Math.max(2,Math.min(6,4-Math.floor(Math.log10(px))));
- CS.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});CH.applyOptions({timeScale:{timeVisible:+st.tf<1440}});
+ CS.applyOptions({priceFormat:{type:'price',precision:d,minMove:10**-d}});
  const k=c+st.tf,same=chKey===k,lr=same?CH.timeScale().getVisibleLogicalRange():null,nf=+l[0][0]/1000+off,sh=same&&chFirst?Math.round((nf-chFirst)/(+st.tf*60)):0;
  const bars=l.map(x=>({time:+x[0]/1000+off,open:+x[1],high:+x[2],low:+x[3],close:+x[4]}));CS.setData(bars);DR.T=bars.map(b=>b.time);DR.D=bars;DR.tf=+st.tf*60;rgCalc();drLoad(c);drUpd();if(DR.focus&&SHM!=='tr'){SHM='tr';drawWalls();shList()}if(DR.focus){const g=lgOf(DR.focus);DR.focus=null;setTimeout(()=>{if(g!=null)CH.timeScale().setVisibleLogicalRange({from:g-70,to:g+50})},0)}
  CV.setData(l.map(x=>({time:+x[0]/1000+off,value:+x[5],color:+x[4]>=+x[1]?'rgba(46,194,126,.35)':'rgba(229,83,75,.35)'})));
  $('cht').textContent=c+'USDT';
- chLen=l.length;chFirst=nf;if(!same){chKey=k;fitCh();CH.priceScale('right').applyOptions({autoScale:true})}else if(lr)CH.timeScale().setVisibleLogicalRange({from:lr.from-sh,to:lr.to-sh});
+ chLen=l.length;chFirst=nf;if(!same){chKey=k;CH.applyOptions({timeScale:{timeVisible:+st.tf<1440}});fitCh()}else if(lr)CH.timeScale().setVisibleLogicalRange({from:lr.from-sh,to:lr.to-sh});
  drawWalls();if(!same)shList();drawIce();loadIce(c)}
 function drawBal(){const o=st.bal;if(!o||o.c!==st.coin){$('bal').innerHTML='';return}
  const row=(lab,B,A,cls)=>{const t=B+A;if(!t)return`<div class="br ${cls||''}"><span>${lab}</span><span class="mut">нема даних</span><span></span></div>`;const sh=B/t,r=B>=A?B/A:A/B;const v=Math.abs(sh-.5)<.03?'<span class="mut">паритет</span>':`<span style="color:${sh>.5?'var(--g)':'var(--r)'}">${sh>.5?'покупці':'продавці'} ×${r>=10?r.toFixed(0):r.toFixed(1)}</span>`;
@@ -1617,7 +1623,7 @@ let WLK='',WLT=null;
 function shVis(V){if(!V||!V.some(w=>w.far))return V;const o=[];for(const w of V.slice().sort((a,b)=>b.u-a.u)){const y=yOf(w.p);if(y!=null&&o.some(q=>q.y!=null&&Math.abs(q.y-y)<17))continue;o.push({w,y})}return o.map(q=>q.w)}
 const shKey=V=>V.map(w=>w.s+w.p).sort().join();
 function shNear(){const L=shNow(),D=DR.D,px=D&&D.length?D[D.length-1].close:0;if(!L||!L.length)return null;/* ціна вже пройшла рівень — полицю пробито, не показуємо */return['a','b'].flatMap(s=>L.filter(w=>w.s===s&&(!px||(s==='b'?w.p<px:w.p>px))).sort((x,y)=>y.u-x.u).slice(0,3))}
-async function shLoad(){const c=st.coin;if(SH.c===c&&Date.now()-SH.t<45e3)return;SH.t=Date.now();if(SH.c!==c){SH.c=c;SH.d=null}try{const d=await J(SRV+'/shelves?c='+c);if(c!==st.coin)return;SH.d=d}catch(e){}if(!RP.on){const g=!!shView();drawWalls();shList();rgLine();if(g&&SH.f!==c+st.tf){SH.f=c+st.tf;fitCh()}}}
+async function shLoad(){const c=st.coin;if(SH.c===c&&Date.now()-SH.t<45e3)return;SH.t=Date.now();if(SH.c!==c){SH.c=c;SH.d=null}try{const d=await J(SRV+'/shelves?c='+c);if(c!==st.coin)return;SH.d=d}catch(e){}if(!RP.on){const g=!!shView();drawWalls();shList();rgLine();if(g&&!FIT.sh){if(FIT.u)FIT.sh=true;else fitCh()}}}
 function shDraw(){if(!CS)return false;const clr=()=>{for(const x of WL)CS.removePriceLine(x);WL=[]};if(SHM==='tr'){clr();DR.req&&DR.req();return true}const V=shVis(shView());if(!V)return false;clr();WLK=shKey(V);for(const w of V)WL.push(CS.createPriceLine({price:w.p,color:w.s==='b'?'#1f8f5f':'#b8443d',lineVisible:false,axisLabelVisible:true,title:''}));DR.req&&DR.req();return true}
 /* полиці малюються праворуч від останньої свічки: довжина смуги — розмір, підпис над нею; через свічки йде лише тонка лінія */
 function shPaint(x,hr,vr,W){const V=shVis(shView()),D=DR.D;if(!V||!D||!D.length)return;const wd=V.some(w=>w.far);if(wd&&shKey(V)!==WLK&&!WLT)WLT=setTimeout(()=>{WLT=null;shDraw()},120);const lx=xOf(D[D.length-1].time);if(lx==null)return;const H=$('ch').clientHeight,x0=Math.min(Math.max(0,lx*hr+12*hr),W-96*hr),P=V.map(w=>({w,y:yOf(w.p)})).filter(q=>q.y!=null&&q.y>-20&&q.y<H+20).sort((a,b)=>a.y-b.y),mx=Math.max(1,...P.map(q=>q.w.u));let last=-1e9;
